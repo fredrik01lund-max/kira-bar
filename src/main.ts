@@ -207,8 +207,8 @@ function goInside() {
   });
 }
 function goOutside() {
-  if (mode !== 'table') return;
-  if (fly) { pending = goOutside; return; }
+  if (!wantIn) return;
+  if (fly || mode !== 'table') { pending = goOutside; return; } // midt i en flytur: gå ut når kameraet er framme
   hideTable();
   closeMenu();
   menuBtn.hidden = true;
@@ -218,6 +218,7 @@ function goOutside() {
 }
 function showTable() {
   mode = 'table';
+  leaving = false;
   tableUI.classList.remove('off');
   refreshTableUI();
 }
@@ -305,6 +306,7 @@ function fillStrip(n: number) {
 
 /** Trykk som kommer mens kameraet flyr, utføres når det er framme. */
 let pending: (() => void) | null = null;
+let leaving = false; // på vei fra et stopp tilbake til bordet
 function openSection(n: number) {
   if (mode === 'street') return;
   if (fly) { if (mode === 'station') pending = () => openSection(n); return; }
@@ -326,6 +328,7 @@ function closePanel() {
   strip.classList.add('off');
   document.body.classList.remove('stop');
   section = 0;
+  leaving = true;
   flyTo(rigs.table, outside ? 2.2 : 1.3, false, showTable);
 }
 
@@ -353,9 +356,9 @@ function closePage() {
 
 // Tilbake-knappen på telefonen lukker det øverste laget (helside → stopp → bordet → gata) i stedet for å forlate siden
 const LEVEL: Record<string, number> = { in: 1, stop: 2, page: 3 };
-const level = () => (pageOpen ? 3 : mode === 'station' ? 2 : mode === 'table' ? 1 : 0);
+const level = () => (pageOpen ? 3 : mode === 'station' && !leaving ? 2 : wantIn ? 1 : 0);
 function closeTop() {
-  if (pageOpen) closePage(); else if (mode === 'station') closePanel(); else if (mode === 'table') goOutside();
+  if (pageOpen) closePage(); else if (mode === 'station' && !leaving) closePanel(); else goOutside();
 }
 function back() {
   if (history.state?.kira) history.back(); else closeTop();
