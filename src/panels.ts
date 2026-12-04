@@ -10,10 +10,11 @@ const photo = (file: string, alt: string, cap: string) =>
 export const openText = () => (isOpen(samuiHour()) ? 'Open now · until 02:00' : 'Opens at 14:00 · Pim is asleep');
 export const openClass = () => 'chip ' + (isOpen(samuiHour()) ? 'open' : 'closed');
 
-function group(g: Group, open: boolean) {
-  const rows = g.items.map(i =>
+const rows = (g: Group) => g.items.map(i =>
     `<li><span class="nm">${esc(i.name)}${i.pick ? ' <b class="pick" title="House favourite">★</b>' : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</span><span class="pr">${i.p ?? ''}</span></li>`).join('');
-  return `<details class="grp"${open ? ' open' : ''}><summary>${esc(g.title)}${g.note ? ` <small>${esc(g.note)}</small>` : ''}</summary><ul class="menu">${rows}</ul></details>`;
+
+function group(g: Group, open: boolean) {
+  return `<details class="grp"${open ? ' open' : ''}><summary>${esc(g.title)}${g.note ? ` <small>${esc(g.note)}</small>` : ''}</summary><ul class="menu">${rows(g)}</ul></details>`;
 }
 
 const BODY: Record<number, () => string> = {
@@ -95,11 +96,38 @@ const BODY: Record<number, () => string> = {
     <p class="fine">Outdoor seating · Kid-friendly</p>`,
 };
 
+/** Drikkemenyen som et menykort: hopp-knapper øverst, alle gruppene åpne under. */
+const menuCard = () => `
+    <nav class="cats" aria-label="Menu sections">${MENU.map((g, i) => `<button data-cat="${i}">${esc(g.title)}</button>`).join('')}</nav>
+    <p class="fine">Prices in Thai baht (฿). <b class="pick">★</b> = house favourite.</p>
+    ${MENU.map((g, i) => `<section class="card-grp" data-grp="${i}"><h3>${esc(g.title)}${g.note ? ` <small>${esc(g.note)}</small>` : ''}</h3><ul class="menu">${rows(g)}</ul></section>`).join('')}
+    ${photo('cocktails.jpg', 'Two cocktails on the bar at Kira', 'Made at the bar, one at a time.')}`;
+
+/**
+ * Stoppene i 3D-utgaven: én knapp under tittelen. page = åpner helsiden, link = lenke ut,
+ * table = tilbake til poolbordet, starter = bytter linja med en samtalestarter.
+ */
+export type Stop = { label: string; kind: 'page' | 'link' | 'table' | 'starter'; href?: string };
+export const STOPS: Record<number, Stop> = {
+  1: { label: 'Play pool', kind: 'table' },
+  2: { label: 'See the menu', kind: 'page' },
+  3: { label: 'See the food', kind: 'page' },
+  4: { label: 'Ask if your match is on', kind: 'link', href: INFO.facebook },
+  5: { label: 'Give me a starter', kind: 'starter' },
+  6: { label: 'Plan a birthday', kind: 'page' },
+  7: { label: 'This week on Facebook', kind: 'link', href: INFO.facebook },
+  8: { label: 'Map, hours and phone', kind: 'page' },
+};
+export const pageBody = (n: number) => (n === 2 ? menuCard() : BODY[n]());
+export { STARTERS };
+
 export const sectionBody = (n: number) => BODY[n]();
 export const ballChip = (n: number) => `<span class="ball" style="--c:${SECTIONS[n - 1].color}"><b>${n}</b></span>`;
 
 /** Kobler på knappene i innholdet (samtalestarter, bursdagsmelding). Kan kalles flere ganger. */
 export function wire(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('[data-cat]').forEach(b => b.addEventListener('click', () =>
+    root.querySelector(`[data-grp="${b.dataset.cat}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
   root.querySelectorAll<HTMLElement>('[data-starter]').forEach(el => {
     let i = Math.floor(Math.random() * STARTERS.length);
     const show = () => (el.textContent = STARTERS[i % STARTERS.length]);

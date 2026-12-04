@@ -15,41 +15,49 @@
   <div id="ui">
     <div id="brand">Kira Bar <i>&amp; Restaurant</i></div>
     <div id="stage">Preview</div>
-    <button id="menu-btn" class="btn ghost" hidden aria-expanded="false" aria-controls="menu">Menu</button>
-    <nav id="menu" hidden aria-label="Sections"></nav>
+    <button id="menu-btn" class="round" hidden aria-label="More" aria-expanded="false" aria-controls="menu">☰</button>
+    <div id="menu" hidden>
+      <button id="rack">Rack ’em again</button>
+      <button id="back">Back outside</button>
+      <a href="?plain">Everything on one page</a>
+    </div>
 
     <section id="street-ui">
       <h1 class="sr">Kira Bar &amp; Restaurant</h1>
       <p class="eyebrow">Bophut · Koh Samui</p>
-      <p class="tag">Pool. Cocktails. Sport.<br><span>And the unusual conversations you didn’t know you needed.</span></p>
       <p id="open-chip" class="chip"></p>
       <button id="enter" class="btn">Come in</button>
-      <p class="alt"><a href="?plain">Or read everything on one page</a></p>
     </section>
 
-    <section id="table-ui" hidden>
-      <p id="hint"></p>
-      <div class="row">
-        <button id="break" class="btn">Break!</button>
-        <button id="rack" class="btn ghost">Rack ’em again</button>
-        <button id="back" class="btn ghost">Back outside</button>
+    <section id="table-ui" class="off">
+      <button id="break" class="btn">Break!</button>
+      <nav id="balls" aria-label="Sections"></nav>
+    </section>
+
+    <button id="pim-bubble" class="off"></button>
+
+    <section id="strip" class="off" aria-labelledby="strip-title">
+      <header>
+        <span id="strip-ball"></span>
+        <h2 id="strip-title"></h2>
+        <button id="strip-close" class="round" aria-label="Back to the table">✕</button>
+      </header>
+      <p id="strip-line"></p>
+      <div class="go">
+        <button id="strip-prev" class="round">←</button>
+        <span id="strip-act"></span>
+        <button id="strip-next" class="round">→</button>
       </div>
     </section>
 
-    <div id="labels"></div>
-    <div id="pim-bubble" hidden><span id="pim-text"></span><small>Pim</small></div>
-
-    <aside id="panel" hidden role="dialog" aria-labelledby="panel-title">
+    <div id="shade" hidden></div>
+    <aside id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title">
       <header>
         <span id="panel-ball"></span>
         <div><h2 id="panel-title"></h2><p id="panel-line"></p></div>
-        <button id="panel-close" aria-label="Back to the table">✕</button>
+        <button id="panel-close" class="round" aria-label="Close">✕</button>
       </header>
       <div id="panel-body" tabindex="-1"></div>
-      <footer>
-        <button id="panel-prev" class="btn ghost dark"></button>
-        <button id="panel-next" class="btn ghost dark"></button>
-      </footer>
     </aside>
   </div>
 

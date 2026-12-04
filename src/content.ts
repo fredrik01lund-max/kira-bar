@@ -13,14 +13,14 @@ export const INFO = {
 };
 
 export const SECTIONS = [
-  { n: 1, color: '#f6c81a', title: 'Pim & pool', line: 'Looks sweet. Plays mean.' },
-  { n: 2, color: '#1f6fd1', title: 'Cocktails', line: 'Handmade, with a Thai kick.' },
-  { n: 3, color: '#e23b2e', title: 'Food', line: 'Pim’s kitchen — mostly in the daytime.' },
-  { n: 4, color: '#7a3fb0', title: 'Sport', line: 'On the screens, with a cold one.' },
-  { n: 5, color: '#ff6a2b', title: 'Conversations', line: 'The unusual ones you didn’t know you needed.' },
-  { n: 6, color: '#1f9d55', title: 'Birthdays', line: 'Your birthday, Pim’s rules.' },
-  { n: 7, color: '#8d2b2b', title: 'Quiz & karaoke', line: 'Bring your voice. Or at least your confidence.' },
-  { n: 8, color: '#15151a', title: 'Find us', line: 'Main Road, Bophut — look for the blue neon.' },
+  { n: 1, short: 'Pim', color: '#f6c81a', title: 'Pim & pool', line: 'Looks sweet. Plays mean.' },
+  { n: 2, short: 'Cocktails', color: '#1f6fd1', title: 'Cocktails', line: 'Handmade, with a Thai kick.' },
+  { n: 3, short: 'Food', color: '#e23b2e', title: 'Food', line: 'Pim’s kitchen — mostly in the daytime.' },
+  { n: 4, short: 'Sport', color: '#7a3fb0', title: 'Sport', line: 'On the screens, with a cold one.' },
+  { n: 5, short: 'Talk', color: '#ff6a2b', title: 'Conversations', line: 'The unusual ones you didn’t know you needed.' },
+  { n: 6, short: 'Birthdays', color: '#1f9d55', title: 'Birthdays', line: 'Your birthday, Pim’s rules.' },
+  { n: 7, short: 'Quiz', color: '#8d2b2b', title: 'Quiz & karaoke', line: 'Bring your voice. Or at least your confidence.' },
+  { n: 8, short: 'Find us', color: '#15151a', title: 'Find us', line: 'Main Road, Bophut — look for the blue neon.' },
 ];
 
 /** p = pris i baht. pick = anbefalt på menyen (tommel opp). */
@@ -132,8 +132,9 @@ export const STARTERS = [
 /** Det Pim sier ved bordet. */
 export const PIM_LINES = {
   hello: 'Fancy a game? 😇',
+  how: 'Pull the white ball back, then let go.',
   back: 'Back for more?',
   aim: 'No pressure…',
   shot: 'Ooh.',
-  rest: ['Not bad. Pick a ball, I’ll show you around.', 'Cute shot. Tap a ball.', 'Beginner’s luck? Pick a ball.'],
+  rest: ['Not bad.', 'Cute shot.', 'Beginner’s luck?'],
 };
