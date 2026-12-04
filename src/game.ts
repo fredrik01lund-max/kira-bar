@@ -4,7 +4,13 @@ import { GAME_LINES as T } from './content';
 export type Side = 'you' | 'pim';
 /** Farten kula får av et støt med styrke 0–1 (samme formel som i Table). */
 export const shotSpeed = (power: number) => 3.5 + power * 13.5;
-const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
+let last = '';
+const pick = (a: string | string[]): string => {
+  if (typeof a === 'string') return a;
+  let s = a[Math.floor(Math.random() * a.length)];
+  if (s === last) s = a[(a.indexOf(s) + 1) % a.length];
+  return (last = s);
+};
 
 /**
  * Et parti mot Pim. Regler: du støter først. Kule i hull = 1 poeng og nytt støt. Svart 8 skal sist og gir 2.
@@ -78,7 +84,7 @@ export class Game {
     if (!keep) this.turn = other;
     t.locked = this.turn === 'pim';
     if (this.turn === 'pim') this.think = 1.5;
-    if (me === 'you') this.say(scratch ? T.youScratch : early8 ? T.early8 : keep ? pick(T.youPot) : pick(T.youMiss), 3);
+    if (me === 'you') this.say(scratch ? pick(T.youScratch) : early8 ? T.early8 : keep ? pick(T.youPot) : pick(T.youMiss), 4);
     else {
       this.say(scratch ? T.pimScratch : early8 ? T.pimEarly8 : keep ? pick(T.pimPot) : pick(T.pimMiss), 3);
       if (keep) this.onPimPot();

@@ -1,9 +1,11 @@
 import { INFO, MENU, SECTIONS, STARTERS, type Group } from './content';
 import { samuiHour, isOpen } from './util';
+import { showMatches } from './matches';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const ext = (href: string, label: string, cls = 'btn ghost dark') => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${label}</a>`;
 const call = (label = `Call ${INFO.phone}`) => `<a class="btn small" href="${INFO.phoneHref}">${label}</a>`;
+const msg = (label = 'Message Pim') => ext(INFO.messenger, label, 'btn small');
 const photo = (file: string, alt: string, cap: string) =>
   `<figure><img src="${import.meta.env.BASE_URL}img/${file}" alt="${esc(alt)}" loading="lazy" width="675" height="900"><figcaption>${esc(cap)}</figcaption></figure>`;
 
@@ -42,15 +44,10 @@ const BODY: Record<number, () => string> = {
     <p>There’s no food menu online yet. <b>Ask Pim what’s cooking today.</b></p>
     <div class="actions">${call()}</div>`,
   4: () => `
-    <p class="lead">Kira is a sports bar first.</p>
-    <p>Sport on the screens, cold drinks at the bar and a pool table right behind you for half-time.</p>
-    <ul class="facts">
-      <li><span>📺</span> Sport on the TVs</li>
-      <li><span>🎱</span> Pool and darts between matches</li>
-      <li><span>👨‍👩‍👧</span> Family and friends welcome</li>
-    </ul>
-    <p>Want to know if your match is on? Call or message and ask.</p>
-    <div class="actions">${call()}${ext(INFO.facebook, 'Message on Facebook')}</div>`,
+    <div data-matches></div>
+    <p>Want one of them on the screen — or a match that’s not on the list? Tell Pim.</p>
+    <div class="actions">${msg()}${call('Call Pim')}</div>
+    <p class="fine">Pool and darts for half-time. Family and friends welcome.</p>`,
   5: () => `
     <p class="lead">“Kira is the place for the unusual conversations you didn’t know you needed.”</p>
     <p>The local sports bar for family and friends — visitors and people who live here, at the same bar.</p>
@@ -62,22 +59,8 @@ const BODY: Record<number, () => string> = {
     <p class="fine">Take it to the bar. Results not guaranteed.</p>`,
   6: () => `
     <p class="lead">Yes — you can celebrate your birthday at Kira.</p>
-    <p>Tell Pim the date and how many you are, and she’ll take it from there.</p>
-    <form class="bday" data-bday onsubmit="return false">
-      <label>Whose birthday?<input name="who" autocomplete="off" placeholder="Name"></label>
-      <div class="two">
-        <label>Date<input name="date" type="date"></label>
-        <label>How many?<input name="n" type="number" min="1" max="200" inputmode="numeric" placeholder="8"></label>
-      </div>
-      <label>Anything else?<input name="extra" autocomplete="off" placeholder="Cake, favourite song, surprise…"></label>
-      <label>Your message<textarea name="msg" rows="4" readonly></textarea></label>
-    </form>
-    <div class="actions">
-      <button class="btn small" data-copy>Copy message</button>
-      ${call('Call Pim')}
-      ${ext(INFO.facebook, 'Open Facebook')}
-    </div>
-    <p class="fine" data-copied>Nothing is sent from this page. Copy the message and send it the way you like.</p>`,
+    <p>Tell Pim the date and how many you are. She answers herself and takes it from there.</p>
+    <div class="actions big">${msg('Message Pim on Messenger')}${call('Call Pim')}</div>`,
   7: () => `
     <p class="lead">Quiz nights. Karaoke nights. Sometimes a happy hour.</p>
     <p>The days and times change, so we don’t print them here. Check Facebook or ask Pim what’s on this week.</p>
@@ -107,14 +90,14 @@ const menuCard = () => `
  * Stoppene i 3D-utgaven: én knapp under tittelen. page = åpner helsiden, link = lenke ut,
  * table = tilbake til poolbordet, starter = bytter linja med en samtalestarter.
  */
-export type Stop = { label: string; kind: 'page' | 'link' | 'table' | 'starter'; href?: string };
+export type Stop = { label: string; kind: 'page' | 'link' | 'table' | 'starter' | 'contact'; href?: string };
 export const STOPS: Record<number, Stop> = {
   1: { label: 'Challenge Pim', kind: 'table' },
   2: { label: 'See the menu', kind: 'page' },
   3: { label: 'See the food', kind: 'page' },
-  4: { label: 'Ask if your match is on', kind: 'link', href: INFO.facebook },
+  4: { label: 'Matches today', kind: 'page' },
   5: { label: 'Give me a starter', kind: 'starter' },
-  6: { label: 'Plan a birthday', kind: 'page' },
+  6: { label: 'Message Pim', kind: 'contact', href: INFO.messenger },
   7: { label: 'This week on Facebook', kind: 'link', href: INFO.facebook },
   8: { label: 'Map, hours and phone', kind: 'page' },
 };
@@ -124,7 +107,7 @@ export { STARTERS };
 export const sectionBody = (n: number) => BODY[n]();
 export const ballChip = (n: number) => `<span class="ball" style="--c:${SECTIONS[n - 1].color}"><b>${n}</b></span>`;
 
-/** Kobler på knappene i innholdet (samtalestarter, bursdagsmelding). Kan kalles flere ganger. */
+/** Kobler på knappene i innholdet (samtalestarter, kampliste). Kan kalles flere ganger. */
 export function wire(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>('[data-cat]').forEach(b => b.addEventListener('click', () =>
     root.querySelector(`[data-grp="${b.dataset.cat}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
@@ -134,33 +117,5 @@ export function wire(root: HTMLElement) {
     show();
     el.parentElement!.querySelector('[data-next-starter]')!.addEventListener('click', () => { i++; show(); });
   });
-  root.querySelectorAll<HTMLFormElement>('[data-bday]').forEach(form => {
-    const f = (k: string) => form.elements.namedItem(k) as HTMLInputElement;
-    const build = () => {
-      const who = f('who').value.trim(), n = f('n').value.trim(), extra = f('extra').value.trim();
-      let date = '';
-      if (f('date').value) date = new Date(f('date').value + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      f('msg').value = [
-        `Hi Pim! We’d like to celebrate ${who ? who + '’s' : 'a'} birthday at Kira.`,
-        date ? `Date: ${date}.` : 'Date: (not decided yet).',
-        n ? `We’ll be about ${n} people.` : '',
-        extra ? `Also: ${extra}` : '',
-        'Is that possible?',
-      ].filter(Boolean).join('\n');
-    };
-    form.addEventListener('input', build);
-    build();
-    const scope = form.parentElement!;
-    scope.querySelector('[data-copy]')?.addEventListener('click', async () => {
-      const note = scope.querySelector<HTMLElement>('[data-copied]')!;
-      try {
-        await navigator.clipboard.writeText(f('msg').value);
-        note.textContent = 'Copied. Paste it into a message to Pim — or just call.';
-      } catch {
-        f('msg').removeAttribute('readonly');
-        f('msg').select();
-        note.textContent = 'Select the message above and copy it.';
-      }
-    });
-  });
+  root.querySelectorAll<HTMLElement>('[data-matches]').forEach(showMatches);
 }

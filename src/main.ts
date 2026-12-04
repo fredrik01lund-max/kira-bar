@@ -4,7 +4,7 @@ import { buildStreet, SIGN_STEPS } from './street';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
 import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
-import { SECTIONS, PIM_LINES, GAME_LINES } from './content';
+import { INFO, SECTIONS, PIM_LINES, GAME_LINES } from './content';
 import { pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
 import { easeInOut, samuiHour, isOpen } from './util';
 import { Game } from './game';
@@ -311,8 +311,14 @@ function fillStrip(n: number) {
   $('strip-prev').setAttribute('aria-label', `Previous: ${prev.title}`);
   $('strip-next').setAttribute('aria-label', `Next: ${next.title}`);
   const act = $('strip-act');
+  act.classList.remove('two');
   if (stop.kind === 'link') {
     act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label} ↗</a>`;
+    return;
+  }
+  act.classList.toggle('two', stop.kind === 'contact');
+  if (stop.kind === 'contact') {
+    act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label} ↗</a><a class="btn small ghost dark" href="${INFO.phoneHref}">Call</a>`;
     return;
   }
   act.innerHTML = `<button class="btn small">${stop.label}</button>`;
