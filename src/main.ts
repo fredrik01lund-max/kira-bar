@@ -238,8 +238,11 @@ menuBtn.addEventListener('click', () => {
   menuBtn.setAttribute('aria-expanded', String(!menu.hidden));
 });
 
+/** Trykk som kommer mens kameraet flyr, utføres når det er framme. */
+let pending: (() => void) | null = null;
 function openSection(n: number) {
-  if (fly || mode === 'street') return;
+  if (mode === 'street') return;
+  if (fly) { if (mode === 'station') pending = () => openSection(n); return; }
   closeMenu();
   hideTable();
   const s = SECTIONS[n - 1];
@@ -262,7 +265,8 @@ function openSection(n: number) {
   flyTo(rigs.st[n - 1], n === 8 || outside ? 2.2 : 1.5, n === 8, () => {});
 }
 function closePanel() {
-  if (mode !== 'station' || fly) return;
+  if (mode !== 'station') return;
+  if (fly) { pending = closePanel; return; }
   panel.hidden = true;
   document.body.classList.remove('panel-open');
   section = 0;
@@ -407,6 +411,7 @@ function frame(now: number) {
       fly = null;
       setCam(f.to);
       f.done();
+      if (pending) { const p = pending; pending = null; p(); }
     }
   }
 
