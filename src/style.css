@@ -212,3 +212,8 @@ body.plain #c, body.plain #ui { display: none; }
 .actions.big { display: grid; gap: 10px; }
 .actions.big .btn { padding-top: 16px; padding-bottom: 16px; font-size: 17px; text-align: center; }
 #strip-act.two { grid-template-columns: 1fr auto; gap: 8px; }
+
+/* Kraftmåler mens du drar */
+#power { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 14px; height: 160px; border-radius: 9px; background: rgba(8, 10, 30, .55); border: 2px solid rgba(255, 255, 255, .75); overflow: hidden; pointer-events: none; }
+#power i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--k, 0%); background: linear-gradient(to top, #6fd36f, #ffd23f 55%, #ff4a2e) bottom / 100% 156px no-repeat; }
+#power[hidden] { display: none; }

@@ -134,7 +134,7 @@ export const STARTERS = [
 /** Pims replikker i boblen. Hun snakker engelsk slik en thai gjør det: korte setninger, «na» og «ka». Vennlig, aldri harselas. */
 export const PIM_LINES = {
   hello: 'Sawasdee ka! Play pool with me? 😇',
-  how: 'Pull white ball back, then let go na.',
+  how: 'Drag back to aim, let go to shoot na.',
   back: 'You come back! Play again?',
   aim: 'No pressure na…',
   shot: 'Oooh!',

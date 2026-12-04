@@ -7,6 +7,16 @@ export const L = 5, W = 2.5, R = 0.185, FELT_Y = 1.5;
 /** Bordet er modellert stort og skaleres ned i rommet. LEG_DROP forlenger beina så høyden stemmer. */
 export const TS = 0.57, LEG_DROP = 0.65;
 const RAIL = 0.34, CUSH = 0.12, MAX_PULL = 1.8;
+/** Sikting: dødsone og fullt utslag, målt i skjermhøyder (NDC). */
+const DEAD = 0.03, FULL = 0.62;
+
+/** Legger en flat strek fra (x1, z1) til (x2, z2) på filten. */
+function place(m: THREE.Mesh, x1: number, z1: number, x2: number, z2: number) {
+  const dx = x2 - x1, dz = z2 - z1;
+  m.position.set((x1 + x2) / 2, FELT_Y + 0.014, (z1 + z2) / 2);
+  m.scale.x = Math.max(Math.hypot(dx, dz), 0.001);
+  m.rotation.y = -Math.atan2(dz, dx);
+}
 
 export { SECTIONS };
 
@@ -41,12 +51,24 @@ export class Table {
   onAim = () => {};
   onSelect = (_n: number) => {};
   onPot = (_i: number) => {};
+  /** Kraften mens du drar (0–1), −1 når du slipper. */
+  onPower = (_k: number) => {};
+  /** Trykk uten å dra, utenfor kulene. */
+  onMiss = () => {};
+  /** Parti i gang: kulene er ikke meny, hele skjermen er sikting. */
+  playing = false;
   /** Låst = du kan ikke støte (Pims tur, eller partiet er slutt). */
   locked = false;
 
   private aimHolder = new THREE.Group();
   private cue: THREE.Mesh;
-  private dots: THREE.Mesh[] = [];
+  private guide = new THREE.Group();
+  private segs: THREE.Mesh[] = [];
+  private ghost: THREE.Mesh;
+  private dragged = false;
+  private power = 0;
+  private down = new THREE.Vector2();
+  private downP = new THREE.Vector3();
   private aiming = false;
   private pull = 0;
   private dir = new THREE.Vector2(1, 0);
@@ -120,14 +142,16 @@ export class Table {
     tip.position.y = -1.6;
     this.cue.add(tip);
     this.aimHolder.add(this.cue);
-    const dm = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 });
-    for (let i = 0; i < 9; i++) {
-      const d = new THREE.Mesh(new THREE.CircleGeometry(0.035, 12), dm);
-      d.rotation.x = -Math.PI / 2;
-      d.position.set(R + 0.22 + i * 0.26, -R + 0.012, 0);
-      this.aimHolder.add(d);
-      this.dots.push(d);
+    const gm = (o: number) => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: o, depthWrite: false });
+    for (const [w, o] of [[0.05, 0.95], [0.07, 1], [0.045, 0.6]]) {
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(1, w).rotateX(-Math.PI / 2), gm(o));
+      this.guide.add(s);
+      this.segs.push(s);
     }
+    this.ghost = new THREE.Mesh(new THREE.RingGeometry(R * 0.74, R, 32).rotateX(-Math.PI / 2), gm(0.9));
+    this.guide.add(this.ghost);
+    this.guide.visible = false;
+    g.add(this.guide);
     this.aimHolder.visible = false;
     g.scale.setScalar(TS);
     g.position.y = LEG_DROP * TS;
@@ -153,6 +177,7 @@ export class Table {
     this.strike = 0;
     this.aiming = false;
     this.aimHolder.visible = false;
+    this.guide.visible = false;
   }
 
   /** Legg en kule tilbake på bordet, på nærmeste ledige plass ved (x, z). */
@@ -192,43 +217,89 @@ export class Table {
     if (!this.atRest || this.locked) return false;
     const p = this.hit(ndc, cam);
     if (!p) return false;
-    const c = this.pool.balls[0];
     this.candidate = -1;
-    if (Math.hypot(p.x - c.x, p.z - c.z) < 0.6) {
-      this.aiming = true;
-      this.pull = 0;
-      this.onAim();
-      return true;
+    if (!this.playing) {
+      // utenfor et parti er kulene menyen: trykk på en kule velger den
+      let best = R * 2.4;
+      for (let i = 1; i <= 8; i++) {
+        if (this.pool.balls[i].out) continue;
+        const d = Math.hypot(p.x - this.pool.balls[i].x, p.z - this.pool.balls[i].z);
+        if (d < best) { best = d; this.candidate = i; }
+      }
+      if (this.candidate > 0) return true;
     }
-    let best = R * 2.4;
-    for (let i = 1; i <= 8; i++) {
-      if (this.pool.balls[i].out) continue;
-      const d = Math.hypot(p.x - this.pool.balls[i].x, p.z - this.pool.balls[i].z);
-      if (d < best) { best = d; this.candidate = i; }
-    }
-    return this.candidate > 0;
+    // ellers: dra hvor som helst på skjermen for å sikte, som i et poolspill på telefonen
+    this.aiming = true;
+    this.dragged = false;
+    this.power = 0;
+    this.pull = 0;
+    this.down.copy(ndc);
+    this.downP.copy(p);
+    return true;
   }
 
   pointerMove(ndc: THREE.Vector2, cam: THREE.Camera) {
     if (!this.aiming) return;
+    const aspect = (cam as THREE.PerspectiveCamera).aspect || 1;
+    // Kraften følger fingeren på skjermen (en tredel av skjermhøyden = fullt støt), retningen følger bordet.
+    const len = Math.hypot((ndc.x - this.down.x) * aspect, ndc.y - this.down.y);
+    if (len < DEAD && !this.dragged) return;
+    if (!this.dragged) { this.dragged = true; this.onAim(); }
     const p = this.hit(ndc, cam);
-    if (!p) return;
-    const c = this.pool.balls[0];
-    const dx = p.x - c.x, dz = p.z - c.z, len = Math.hypot(dx, dz);
-    this.pull = clamp(len, 0, MAX_PULL);
-    if (len > 0.08) this.dir.set(-dx / len, -dz / len);
+    if (p) {
+      const dx = p.x - this.downP.x, dz = p.z - this.downP.z, l = Math.hypot(dx, dz);
+      if (l > 0.03) this.dir.set(-dx / l, -dz / l);
+    }
+    this.power = clamp((len - DEAD) / FULL, 0, 1);
+    this.pull = this.power * MAX_PULL;
     this.showAim(this.pull);
+    this.showGuide();
+    this.onPower(this.power);
   }
 
   pointerUp() {
     if (this.aiming) {
       this.aiming = false;
-      if (this.pull > 0.25) this.shoot(this.pull / MAX_PULL, 0.09);
-      else this.aimHolder.visible = false;
+      this.guide.visible = false;
+      this.onPower(-1);
+      if (this.dragged && this.power > 0.06) this.shoot(this.power, 0.09);
+      else { this.aimHolder.visible = false; if (!this.dragged) this.onMiss(); }
     } else if (this.candidate > 0 && this.atRest) {
       this.onSelect(this.candidate);
     }
     this.candidate = -1;
+  }
+
+  /** Siktelinja: hvor den hvite treffer, og hvor kula den treffer går. */
+  private showGuide() {
+    const b = this.pool.balls, c = b[0], dx = this.dir.x, dz = this.dir.y;
+    let t = Infinity, hit = -1;
+    if (dx > 1e-6) t = Math.min(t, (L / 2 - R - c.x) / dx); else if (dx < -1e-6) t = Math.min(t, (-L / 2 + R - c.x) / dx);
+    if (dz > 1e-6) t = Math.min(t, (W / 2 - R - c.z) / dz); else if (dz < -1e-6) t = Math.min(t, (-W / 2 + R - c.z) / dz);
+    for (let i = 1; i <= 8; i++) {
+      if (b[i].out) continue;
+      const ox = b[i].x - c.x, oz = b[i].z - c.z, proj = ox * dx + oz * dz;
+      if (proj <= 0) continue;
+      const perp2 = ox * ox + oz * oz - proj * proj;
+      if (perp2 >= 4 * R * R) continue;
+      const ti = proj - Math.sqrt(4 * R * R - perp2);
+      if (ti < t) { t = ti; hit = i; }
+    }
+    t = Math.max(t, 0);
+    const gx = c.x + dx * t, gz = c.z + dz * t;
+    const [line, obj, cueLine] = this.segs;
+    this.guide.visible = true;
+    place(line, c.x + dx * R, c.z + dz * R, gx, gz);
+    this.ghost.position.set(gx, FELT_Y + 0.014, gz);
+    obj.visible = cueLine.visible = hit > 0;
+    if (hit > 0) {
+      const nx = (b[hit].x - gx) / (2 * R), nz = (b[hit].z - gz) / (2 * R), along = dx * nx + dz * nz;
+      const lo = 0.25 + along * 0.95;
+      place(obj, b[hit].x + nx * R, b[hit].z + nz * R, b[hit].x + nx * (R + lo), b[hit].z + nz * (R + lo));
+      const tx = dx - nx * along, tz = dz - nz * along, tl = Math.hypot(tx, tz);
+      cueLine.visible = tl > 0.08;
+      if (cueLine.visible) place(cueLine, gx + (tx / tl) * R, gz + (tz / tl) * R, gx + (tx / tl) * (R + tl * 0.7), gz + (tz / tl) * (R + tl * 0.7));
+    }
   }
 
   /** Knappen «Break!»: rett fram med litt tilfeldig vinkel. */
@@ -252,6 +323,7 @@ export class Table {
   }
 
   private shoot(power: number, dur: number) {
+    this.guide.visible = false;
     this.speed = 3.5 + power * 13.5;
     this.strike = this.strikeDur = dur;
     this.strikeFrom = this.pull;
@@ -267,8 +339,6 @@ export class Table {
     this.aimHolder.rotation.y = Math.atan2(-this.dir.y, this.dir.x);
     this.cue.position.set(-(R + 0.05 + pull) - 1.6, 0.06 + pull * 0.05, 0);
     this.cue.rotation.z = Math.PI / 2 + 0.03 + pull * 0.03;
-    const n = Math.round((pull / MAX_PULL) * this.dots.length);
-    this.dots.forEach((d, i) => (d.visible = i < n));
   }
 
   update(dt: number, cam: THREE.Camera) {

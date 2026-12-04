@@ -234,6 +234,8 @@ function refreshTableUI() {
   const playing = game.active || game.over;
   breakBtn.textContent = table.broken ? 'Shoot!' : 'Break!';
   breakBtn.disabled = !table.atRest || table.locked;
+  breakBtn.hidden = playing; // mot Pim sikter og støter du selv
+  table.playing = playing;
   playBtn.hidden = game.active;
   playBtn.textContent = game.over ? 'Play again' : 'Play Pim';
   scoreEl.hidden = !playing;
@@ -423,6 +425,9 @@ addEventListener('keydown', e => {
 table.onAim = () => { select(0); if (!game.active) say(PIM_LINES.aim, 2); };
 table.onShot = () => { select(0); if (game.active) game.shot(); else say(PIM_LINES.shot, 1.5); pim.setHalo(false); refreshTableUI(); };
 table.onPot = i => game.pot(i);
+table.onMiss = () => select(0);
+const powerEl = $('power');
+table.onPower = k => { powerEl.hidden = k < 0; if (k >= 0) powerEl.style.setProperty('--k', `${Math.round(k * 100)}%`); };
 table.onRest = () => {
   if (game.active) game.rest();
   else if (!game.over) { say(PIM_LINES.rest[Math.floor(Math.random() * PIM_LINES.rest.length)]); pim.wave(clock, 1.4); }
