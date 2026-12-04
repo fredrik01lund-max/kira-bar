@@ -262,7 +262,7 @@ function select(n: number) {
   if (!n) { if (bubble.classList.contains('go')) bubble.classList.add('off'); return; }
   sayNext = null;
   const s = SECTIONS[n - 1];
-  bubble.innerHTML = `<span>${amp(s.title)}?</span><i aria-hidden="true">→</i>`;
+  bubble.innerHTML = `<span>${amp(PIM_LINES.go(s.title))}</span><i aria-hidden="true">→</i>`;
   bubble.setAttribute('aria-label', `Go to ${s.title}`);
   bubble.classList.remove('off');
   bubble.classList.add('go');
