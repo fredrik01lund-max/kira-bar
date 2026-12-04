@@ -1,0 +1,139 @@
+/**
+ * Alt innhold på ett sted. Bare fakta som er bekreftet: adresse, telefon, åpningstider (Google-profilen),
+ * priser og navn (drikkemenyen), og det eieren har fortalt. Ikke legg til tider, tilbud eller retter som ikke er bekreftet.
+ */
+export const INFO = {
+  name: 'Kira Bar & Restaurant',
+  address: ['17, 20-22 Main Road', 'Bophut, Koh Samui', 'Surat Thani 84320, Thailand'],
+  phone: '+66 95 421 1287',
+  phoneHref: 'tel:+66954211287',
+  hours: '14:00–02:00, every day',
+  facebook: 'https://www.facebook.com/p/kira-bar-restaurant-61572102791082/',
+  maps: 'https://www.google.com/maps/search/?api=1&query=Kira+bar+%26+restaurant+Bophut+Koh+Samui',
+};
+
+export const SECTIONS = [
+  { n: 1, color: '#f6c81a', title: 'Pim & pool', line: 'Looks sweet. Plays mean.' },
+  { n: 2, color: '#1f6fd1', title: 'Cocktails', line: 'Handmade, with a Thai kick.' },
+  { n: 3, color: '#e23b2e', title: 'Food', line: 'Pim’s kitchen — mostly in the daytime.' },
+  { n: 4, color: '#7a3fb0', title: 'Sport', line: 'On the screens, with a cold one.' },
+  { n: 5, color: '#ff6a2b', title: 'Conversations', line: 'The unusual ones you didn’t know you needed.' },
+  { n: 6, color: '#1f9d55', title: 'Birthdays', line: 'Your birthday, Pim’s rules.' },
+  { n: 7, color: '#8d2b2b', title: 'Quiz & karaoke', line: 'Bring your voice. Or at least your confidence.' },
+  { n: 8, color: '#15151a', title: 'Find us', line: 'Main Road, Bophut — look for the blue neon.' },
+];
+
+/** p = pris i baht. pick = anbefalt på menyen (tommel opp). */
+export type Item = { name: string; p?: number | string; note?: string; pick?: boolean };
+export type Group = { title: string; note?: string; items: Item[] };
+
+export const MENU: Group[] = [
+  {
+    title: 'Premium cocktails',
+    items: [
+      { name: 'Gin & Tonic', p: 180, note: 'Base price. Or pick your own gin and tonic: 80 + your gin (6 cl).' },
+      { name: 'Mojito', p: 200, note: 'Classic · Mango · Strawberry · Passion fruit' },
+      { name: 'Kira Fire Garden', p: 200, note: 'Chilli rum, lemongrass syrup, citrus juice, pink Smirnoff', pick: true },
+      { name: 'Pornstar Martini', p: 250, note: 'Vodka, vanilla, fresh passion fruit, citrus', pick: true },
+      { name: 'Amaretto Sour', p: 250, note: 'Disaronno, fresh lime, syrup, egg white', pick: true },
+      { name: 'Whiskey Sour', p: 250, note: 'Whiskey, fresh lime, syrup, egg white' },
+      { name: 'Old Fashioned', p: 250, note: 'Premium whiskey, brown sugar, bitters, orange peel' },
+    ],
+  },
+  {
+    title: 'Kira cocktails',
+    items: [
+      { name: 'Cuba Libre', p: 180 },
+      { name: 'Sex on the Beach', p: 190, pick: true },
+      { name: 'Mai Tai', p: 190, pick: true },
+      { name: 'Vodka Red Bull', p: 160 },
+      { name: 'Piña Colada', p: 200 },
+      { name: 'Blue Hawaii', p: 200 },
+      { name: 'Margarita', p: 200, note: 'Spicy or normal', pick: true },
+      { name: 'Apple Martini', p: 200, pick: true },
+      { name: 'Screwdriver', p: 200 },
+      { name: 'Aperol Spritz', p: 200 },
+      { name: 'Tequila Sunrise', p: 200 },
+      { name: 'Moscow Mule', p: 200, pick: true },
+      { name: 'Black Russian', p: 200 },
+      { name: 'White Russian', p: 200 },
+      { name: 'Long Island Iced Tea', p: 250 },
+    ],
+  },
+  {
+    title: 'Gin',
+    items: [
+      { name: 'Gilbey’s', p: 150 }, { name: 'Gordon’s', p: 180 }, { name: 'Bombay Sapphire', p: 200 },
+      { name: 'Tanqueray', p: 250 }, { name: 'The Botanist Islay', p: 280, pick: true }, { name: 'Hendrick’s', p: 280 },
+      { name: 'Roku Gin (Japan)', p: 300 }, { name: 'Hendrick’s Grand Cabaret', p: 300, pick: true },
+    ],
+  },
+  {
+    title: 'Whiskey',
+    items: [
+      { name: 'Hong Thong', p: 130, pick: true }, { name: 'Johnnie Walker Black Label', p: 180 }, { name: 'Jameson', p: 200 },
+      { name: 'Jack Daniel’s', p: 200 }, { name: 'Chivas Regal', p: 250 }, { name: 'Monkey Shoulder', p: 270, pick: true },
+    ],
+  },
+  {
+    title: 'Rum & liqueur',
+    items: [
+      { name: 'Sangsom', p: 130, pick: true }, { name: 'Havana Club', p: 160 }, { name: 'Bacardi', p: 160 },
+      { name: 'Flor de Caña', p: 240, pick: true }, { name: 'Disaronno Amaretto', p: 190 },
+    ],
+  },
+  {
+    title: 'Beer',
+    note: 'Large / small',
+    items: [
+      { name: 'Chang', p: '160 / 100' }, { name: 'Leo', p: '160 / 100' }, { name: 'Singha', p: '160 / 100' },
+      { name: 'Tiger', p: '– / 100' }, { name: 'San Miguel', p: 120 }, { name: 'Heineken', p: 120 }, { name: 'Heineken 0.0%', p: 120 },
+    ],
+  },
+  {
+    title: 'Shots',
+    items: [
+      { name: 'Peppermint', p: 130 }, { name: 'Tequila Rose', p: 160 }, { name: 'B-52', p: 180 }, { name: 'Fireball', p: 180 },
+      { name: 'Jäger Bomb', p: 180 }, { name: 'Jägermeister', p: 180 }, { name: 'Sambuca', p: 180 }, { name: 'Baileys', p: 180 },
+    ],
+  },
+  {
+    title: 'Wine & cider',
+    items: [
+      { name: 'White wine, glass', p: 200 }, { name: 'Red wine, glass', p: 200 }, { name: 'Moose cider', p: 120 }, { name: 'Smirnoff Ice', p: 120 },
+    ],
+  },
+  {
+    title: 'Soft drinks',
+    items: [
+      { name: 'Juice', p: 80, note: 'Orange · Apple · Cranberry · Pineapple · Passion fruit · Young coconut' },
+      { name: 'Coca-Cola / Coke Zero', p: 60 }, { name: 'Fanta', p: 60, note: 'Orange or strawberry' }, { name: 'Sprite', p: 60 },
+      { name: 'Schweppes', p: 60 }, { name: 'Soda water', p: 60 }, { name: 'Red Bull', p: 60 }, { name: 'Fever-Tree tonic', p: 90 }, { name: 'Water', p: 30 },
+    ],
+  },
+];
+
+/** Små samtalestartere til «Conversations»-kula. */
+export const STARTERS = [
+  'What’s the most useless talent you have?',
+  'Which meal would you fly back to Samui for?',
+  'What’s a rule you break every single time?',
+  'Who taught you to play pool — and do they regret it?',
+  'What did you believe as a kid for far too long?',
+  'If the next round had to be named after you, what’s in it?',
+  'What’s the best bad decision you ever made on holiday?',
+  'Which song do you know every word of, against your will?',
+  'What would your nine-year-old self think of your job?',
+  'Pineapple on pizza: defend your answer in ten words.',
+  'What’s the smallest thing that can make your whole day?',
+  'Which sport would you be worst at in the Olympics?',
+];
+
+/** Det Pim sier ved bordet. */
+export const PIM_LINES = {
+  hello: 'Fancy a game? 😇',
+  back: 'Back for more?',
+  aim: 'No pressure…',
+  shot: 'Ooh.',
+  rest: ['Not bad. Pick a ball, I’ll show you around.', 'Cute shot. Tap a ball.', 'Beginner’s luck? Pick a ball.'],
+};

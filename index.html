@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1030">
+  <title>Kira Bar &amp; Restaurant – sports bar, pool &amp; cocktails in Bophut, Koh Samui</title>
+  <meta name="description" content="Kira Bar & Restaurant in Bophut, Koh Samui. Pool, handmade cocktails, live sport – open 14:00–02:00 every day.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="c" aria-hidden="true"></canvas>
+
+  <div id="ui">
+    <div id="brand">Kira Bar <i>&amp; Restaurant</i></div>
+    <div id="stage">Preview</div>
+    <button id="menu-btn" class="btn ghost" hidden aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav id="menu" hidden aria-label="Sections"></nav>
+
+    <section id="street-ui">
+      <h1 class="sr">Kira Bar &amp; Restaurant</h1>
+      <p class="eyebrow">Bophut · Koh Samui</p>
+      <p class="tag">Pool. Cocktails. Sport.<br><span>And the unusual conversations you didn’t know you needed.</span></p>
+      <p id="open-chip" class="chip"></p>
+      <button id="enter" class="btn">Come in</button>
+      <p class="alt"><a href="?plain">Or read everything on one page</a></p>
+    </section>
+
+    <section id="table-ui" hidden>
+      <p id="hint"></p>
+      <div class="row">
+        <button id="break" class="btn">Break!</button>
+        <button id="rack" class="btn ghost">Rack ’em again</button>
+        <button id="back" class="btn ghost">Back outside</button>
+      </div>
+    </section>
+
+    <div id="labels"></div>
+    <div id="pim-bubble" hidden><span id="pim-text"></span><small>Pim</small></div>
+
+    <aside id="panel" hidden role="dialog" aria-labelledby="panel-title">
+      <header>
+        <span id="panel-ball"></span>
+        <div><h2 id="panel-title"></h2><p id="panel-line"></p></div>
+        <button id="panel-close" aria-label="Back to the table">✕</button>
+      </header>
+      <div id="panel-body" tabindex="-1"></div>
+      <footer>
+        <button id="panel-prev" class="btn ghost dark"></button>
+        <button id="panel-next" class="btn ghost dark"></button>
+      </footer>
+    </aside>
+  </div>
+
+  <main id="plain" hidden></main>
+
+  <noscript><p style="color:#fff;padding:24px">Kira Bar &amp; Restaurant · 17, 20-22 Main Road, Bophut, Koh Samui · Open 14:00–02:00 every day · +66 95 421 1287</p></noscript>
+  <script type="module" src="/src/boot.ts"></script>
+</body>
+</html>
