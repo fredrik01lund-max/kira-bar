@@ -140,3 +140,19 @@ export const PIM_LINES = {
   rest: ['Not bad na!', 'So cute shot!', 'Lucky lucky!', 'Same same… but I win.'],
   go: (title: string) => `${title} na?`,
 };
+
+/** Pims replikker når dere spiller et parti. */
+export const GAME_LINES = {
+  start: 'OK! You break first na.',
+  rules: 'First to 5 wins. Black ball last ka — it counts 2.',
+  youPot: ['Oh! Good shot na.', 'Wow, you can play!', 'Hmm. Not bad ka.'],
+  youMiss: ['My turn na 😇', 'You miss! My turn.', 'Thank you ka. My turn.'],
+  youScratch: 'White ball in hole! My turn na.',
+  early8: 'Black ball is last ka! My turn.',
+  pimPot: ['Easy na.', 'One more ka.', 'Same same.', 'I play every day na.'],
+  pimMiss: ['Oh no… your turn ka.', 'Aiya! Your turn.', 'I let you play na.'],
+  pimScratch: 'Oops! Your turn ka.',
+  pimEarly8: 'Oops, black ball too early. Your turn ka.',
+  pimWins: 'I win ka! You buy drink? 😇',
+  youWin: 'You win?! Lucky lucky… one more game!',
+};

@@ -4,9 +4,10 @@ import { buildStreet, SIGN_STEPS } from './street';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
 import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
-import { SECTIONS, PIM_LINES } from './content';
+import { SECTIONS, PIM_LINES, GAME_LINES } from './content';
 import { pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
 import { easeInOut, samuiHour, isOpen } from './util';
+import { Game } from './game';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -216,9 +217,11 @@ function goOutside() {
   wantIn = false;
   flyTo(rigs.street, 2.4, true, () => { mode = 'street'; streetUI.classList.remove('out'); });
 }
+let wantGame = false; // «Challenge Pim» på stoppet: start partiet når kameraet er tilbake ved bordet
 function showTable() {
   mode = 'table';
   leaving = false;
+  if (wantGame) { wantGame = false; startGame(); }
   tableUI.classList.remove('off');
   refreshTableUI();
 }
@@ -228,9 +231,30 @@ function hideTable() {
   select(0);
 }
 function refreshTableUI() {
+  const playing = game.active || game.over;
   breakBtn.textContent = table.broken ? 'Shoot!' : 'Break!';
-  breakBtn.disabled = !table.atRest;
+  breakBtn.disabled = !table.atRest || table.locked;
+  playBtn.hidden = game.active;
+  playBtn.textContent = game.over ? 'Play again' : 'Play Pim';
+  scoreEl.hidden = !playing;
+  if (playing) {
+    const on = (who: 'you' | 'pim') => (game.active && game.turn === who ? ' class="on"' : '');
+    scoreEl.innerHTML = `<span${on('you')}>You</span><b>${game.score.you} – ${game.score.pim}</b><span${on('pim')}>Pim</span>`;
+  }
 }
+
+// ---------- Parti mot Pim ----------
+const game = new Game(table);
+const playBtn = $<HTMLButtonElement>('play'), scoreEl = $('score');
+game.onChange = refreshTableUI;
+game.say = (s, secs) => { select(0); say(s, secs); };
+game.onPimPot = () => pim.wave(clock, 1.2);
+/** Nytt parti: Pim sier at du støter først, og så reglene i én setning. */
+function startGame() {
+  game.start();
+  sayNext = { s: GAME_LINES.rules, secs: 7 };
+}
+playBtn.addEventListener('click', () => { closeMenu(); startGame(); });
 
 // ---------- Pims boble: kort replikk som forsvinner, eller knapp til kula du har valgt ----------
 let bubbleUntil = 0;
@@ -295,7 +319,7 @@ function fillStrip(n: number) {
   const btn = act.firstElementChild as HTMLButtonElement;
   btn.addEventListener('click', () => {
     if (stop.kind === 'page') openPage();
-    else if (stop.kind === 'table') back();
+    else if (stop.kind === 'table') { wantGame = true; back(); }
     else {
       starter = starter < 0 ? Math.floor(Math.random() * STARTERS.length) : (starter + 1) % STARTERS.length;
       $('strip-line').textContent = STARTERS[starter];
@@ -390,19 +414,21 @@ addEventListener('keydown', e => {
   if (!menu.hidden) closeMenu(); else if (mode === 'station') back();
 });
 
-table.onAim = () => { select(0); say(PIM_LINES.aim, 2); };
-table.onShot = () => { select(0); say(PIM_LINES.shot, 1.5); pim.setHalo(false); refreshTableUI(); };
+table.onAim = () => { select(0); if (!game.active) say(PIM_LINES.aim, 2); };
+table.onShot = () => { select(0); if (game.active) game.shot(); else say(PIM_LINES.shot, 1.5); pim.setHalo(false); refreshTableUI(); };
+table.onPot = i => game.pot(i);
 table.onRest = () => {
-  say(PIM_LINES.rest[Math.floor(Math.random() * PIM_LINES.rest.length)]);
-  pim.wave(clock, 1.4);
+  if (game.active) game.rest();
+  else if (!game.over) { say(PIM_LINES.rest[Math.floor(Math.random() * PIM_LINES.rest.length)]); pim.wave(clock, 1.4); }
   refreshTableUI();
 };
-table.onSelect = n => { if (n === sel) openSection(n); else select(n); };
+// under et parti er kulene spillekuler, ikke meny (kulehylla nederst virker som før)
+table.onSelect = n => { if (game.active || game.over) return; if (n === sel) openSection(n); else select(n); };
 
 $('enter').addEventListener('click', goInside);
 $('back').addEventListener('click', () => { closeMenu(); back(); });
 breakBtn.addEventListener('click', () => table.breakShot());
-$('rack').addEventListener('click', () => { closeMenu(); select(0); table.rack(); pim.setHalo(false); refreshTableUI(); });
+$('rack').addEventListener('click', () => { closeMenu(); select(0); game.stop(); pim.setHalo(false); refreshTableUI(); });
 
 // Peker/berøring på bordet
 const ndc = new THREE.Vector2();
@@ -455,7 +481,7 @@ function place(el: HTMLElement, p: THREE.Vector3, keepIn = false) {
   if (keepIn) {
     const hw = el.offsetWidth / 2 + 8;
     x = Math.max(hw, Math.min(innerWidth - hw, x));
-    y = Math.max(el.offsetHeight + 56, y);
+    y = Math.max(el.offsetHeight + (scoreEl.hidden ? 56 : 106), y);
   }
   el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
 }
@@ -504,6 +530,7 @@ function frame(now: number) {
   }
 
   table.update(dt, camera);
+  if (mode === 'table' && !fly) game.update(dt);
 
   if (sel) {
     const bp = table.meshes[sel].position;
@@ -525,4 +552,4 @@ fillStrip(1); // så stripa har riktig høyde når kameraet regnes ut
 layout();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__kira = { table, goInside, goOutside, openSection, closePanel, openPage, back, select, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
+if (import.meta.env.DEV) (window as any).__kira = { table, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };

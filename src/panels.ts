@@ -109,7 +109,7 @@ const menuCard = () => `
  */
 export type Stop = { label: string; kind: 'page' | 'link' | 'table' | 'starter'; href?: string };
 export const STOPS: Record<number, Stop> = {
-  1: { label: 'Play pool', kind: 'table' },
+  1: { label: 'Challenge Pim', kind: 'table' },
   2: { label: 'See the menu', kind: 'page' },
   3: { label: 'See the food', kind: 'page' },
   4: { label: 'Ask if your match is on', kind: 'link', href: INFO.facebook },

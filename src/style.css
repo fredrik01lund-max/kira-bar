@@ -68,7 +68,15 @@ body.inside #ui::before { opacity: 1; }
 @media (min-width: 620px) {
   #balls { grid-template-columns: repeat(8, 1fr); max-width: 720px; margin: 0 auto; }
 }
-@media (min-width: 940px) { #break { right: calc(50% - 450px); bottom: 10px; } }
+#play { position: absolute; left: 8px; bottom: calc(100% + 8px); width: 66px; height: 66px; padding: 0; border-radius: 50%; font-size: 14px; line-height: 1.1; background: var(--pasjon); box-shadow: 0 5px 0 #6f1f4b, 0 10px 24px rgba(0, 0, 0, .4); }
+#play:active { box-shadow: 0 1px 0 #6f1f4b; }
+@media (min-width: 940px) { #break { right: calc(50% - 450px); bottom: 10px; } #play { left: calc(50% - 450px); bottom: 10px; } }
+/* Poengtavla under et parti */
+#score { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 50%; transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; padding: 7px 16px; border-radius: 99px; background: rgba(11, 16, 48, .88); border: 1.5px solid rgba(127, 212, 255, .4); font: 600 15px var(--sans); color: #cfd8ff; }
+#score b { font-size: 20px; color: #fff; font-variant-numeric: tabular-nums; }
+#score .on { color: var(--gull); }
+#score .on::before { content: "● "; font-size: 10px; vertical-align: middle; }
+body.stop #score { display: none; }
 @media (min-width: 620px) and (max-height: 480px) {
   #balls button { min-height: 52px; }
   #balls .ball { width: 30px; height: 30px; }

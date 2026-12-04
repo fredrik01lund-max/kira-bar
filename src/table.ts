@@ -40,6 +40,9 @@ export class Table {
   onShot = () => {};
   onAim = () => {};
   onSelect = (_n: number) => {};
+  onPot = (_i: number) => {};
+  /** Låst = du kan ikke støte (Pims tur, eller partiet er slutt). */
+  locked = false;
 
   private aimHolder = new THREE.Group();
   private cue: THREE.Mesh;
@@ -133,7 +136,8 @@ export class Table {
 
   rack() {
     const b = this.pool.balls;
-    const set = (i: number, x: number, z: number) => { b[i].x = x; b[i].z = z; b[i].vx = b[i].vz = 0; };
+    const set = (i: number, x: number, z: number) => { b[i].x = x; b[i].z = z; b[i].vx = b[i].vz = 0; b[i].out = false; };
+    this.pool.potted.length = 0;
     set(0, -1.45, 0);
     const dx = R * 2 * 0.87 + 0.004, dz = R * 2 + 0.006, x0 = 0.85;
     const rows = [[1], [2, 3], [4, 8, 5], [6, 7]];
@@ -142,12 +146,37 @@ export class Table {
     this.meshes.forEach((m, i) => {
       m.position.set(b[i].x, FELT_Y + R, b[i].z);
       m.quaternion.copy(up);
+      m.visible = true;
     });
     this.atRest = true;
     this.broken = false;
     this.strike = 0;
     this.aiming = false;
     this.aimHolder.visible = false;
+  }
+
+  /** Legg en kule tilbake på bordet, på nærmeste ledige plass ved (x, z). */
+  respot(i: number, x: number, z: number) {
+    const b = this.pool.balls;
+    const free = (px: number, pz: number) => b.every((o, k) => k === i || o.out || Math.hypot(o.x - px, o.z - pz) > R * 2.05);
+    let px = x, pz = z;
+    search: for (let ring = 0; ring < 12; ring++) for (let k = 0; k < 8; k++) {
+      px = clamp(x + Math.cos(k * 0.785) * ring * 0.2, -L / 2 + R, L / 2 - R);
+      pz = clamp(z + Math.sin(k * 0.785) * ring * 0.2, -W / 2 + R, W / 2 - R);
+      if (free(px, pz)) break search;
+    }
+    Object.assign(b[i], { x: px, z: pz, vx: 0, vz: 0, out: false });
+    this.meshes[i].position.set(px, FELT_Y + R, pz);
+    this.meshes[i].visible = true;
+  }
+
+  /** Støt i en bestemt retning (Pim, eller «Shoot!» med siktehjelp). */
+  aimShot(angle: number, power: number, dur: number) {
+    if (!this.atRest) return;
+    this.dir.set(Math.cos(angle), Math.sin(angle));
+    this.pull = 0.5 + power;
+    this.showAim(this.pull);
+    this.shoot(power, dur);
   }
 
   /** Treffpunkt på bordflata i bordets egne koordinater. */
@@ -160,7 +189,7 @@ export class Table {
   }
 
   pointerDown(ndc: THREE.Vector2, cam: THREE.Camera) {
-    if (!this.atRest) return false;
+    if (!this.atRest || this.locked) return false;
     const p = this.hit(ndc, cam);
     if (!p) return false;
     const c = this.pool.balls[0];
@@ -173,6 +202,7 @@ export class Table {
     }
     let best = R * 2.4;
     for (let i = 1; i <= 8; i++) {
+      if (this.pool.balls[i].out) continue;
       const d = Math.hypot(p.x - this.pool.balls[i].x, p.z - this.pool.balls[i].z);
       if (d < best) { best = d; this.candidate = i; }
     }
@@ -203,7 +233,7 @@ export class Table {
 
   /** Knappen «Break!»: rett fram med litt tilfeldig vinkel. */
   breakShot() {
-    if (!this.atRest) return;
+    if (!this.atRest || this.locked) return;
     const c = this.pool.balls[0];
     let a = (Math.random() - 0.5) * 0.08;
     if (this.broken) {
@@ -211,13 +241,14 @@ export class Table {
       let best = Infinity;
       for (let i = 1; i <= 8; i++) {
         const b = this.pool.balls[i], d = Math.hypot(b.x - c.x, b.z - c.z);
+        if (b.out) continue;
         if (d < best) { best = d; a = Math.atan2(b.z - c.z, b.x - c.x); }
       }
     }
     this.dir.set(Math.cos(a), Math.sin(a));
     this.pull = 1.5;
     this.showAim(this.pull);
-    this.shoot(0.92, 0.38);
+    this.shoot(this.broken ? 0.6 : 0.92, 0.38);
   }
 
   private shoot(power: number, dur: number) {
@@ -255,6 +286,7 @@ export class Table {
       }
     }
     this.pool.step(dt);
+    for (const i of this.pool.potted.splice(0)) { this.meshes[i].visible = false; this.onPot(i); }
     const q = new THREE.Quaternion(), axis = new THREE.Vector3();
     balls.forEach((b, i) => {
       const m = this.meshes[i];

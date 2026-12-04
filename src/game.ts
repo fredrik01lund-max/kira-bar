@@ -1,0 +1,154 @@
+import type { Table } from './table';
+import { GAME_LINES as T } from './content';
+
+export type Side = 'you' | 'pim';
+/** Farten kula får av et støt med styrke 0–1 (samme formel som i Table). */
+export const shotSpeed = (power: number) => 3.5 + power * 13.5;
+const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
+
+/**
+ * Et parti mot Pim. Regler: du støter først. Kule i hull = 1 poeng og nytt støt. Svart 8 skal sist og gir 2.
+ * Hvit i hull, bom eller svart for tidlig = turen går over. Først til 5 poeng (av 9) vinner.
+ */
+export class Game {
+  active = false;
+  over = false;
+  turn: Side = 'you';
+  score = { you: 0, pim: 0 };
+  /** Hvor ofte Pim bommer med vilje-aktig unøyaktighet (0–1). Lavt tall = vanskelig å slå. */
+  missRate = 0.06;
+  onChange = () => {};
+  say = (_s: string, _secs?: number) => {};
+  onPimPot = () => {};
+
+  private pots: number[] = [];
+  private live = false;
+  private think = 0;
+
+  constructor(private table: Table) {}
+
+  start() {
+    const t = this.table;
+    t.rack();
+    t.pool.pockets = true;
+    t.locked = false;
+    this.active = true; this.over = false; this.turn = 'you'; this.live = false;
+    this.score = { you: 0, pim: 0 };
+    this.say(T.start, 4);
+    this.onChange();
+  }
+  /** Avslutt partiet og legg kulene opp igjen med stengte hull. */
+  stop() {
+    const t = this.table;
+    this.active = this.over = false;
+    this.live = false;
+    t.pool.pockets = false;
+    t.locked = false;
+    t.rack();
+    this.onChange();
+  }
+
+  shot() { this.pots = []; this.live = true; }
+  pot(i: number) { this.pots.push(i); }
+
+  /** Kulene har stoppet: tell poeng og finn ut hvem sin tur det er. */
+  rest() {
+    if (!this.active || !this.live) return;
+    this.live = false;
+    const t = this.table, balls = t.pool.balls, me = this.turn, other: Side = me === 'you' ? 'pim' : 'you';
+    const scratch = this.pots.includes(0);
+    let gained = this.pots.filter(i => i >= 1 && i <= 7).length;
+    let early8 = false;
+    if (this.pots.includes(8)) {
+      if ([1, 2, 3, 4, 5, 6, 7].some(i => !balls[i].out)) { early8 = true; t.respot(8, 1.25, 0); }
+      else gained += 2;
+    }
+    this.score[me] += gained;
+    if (scratch) t.respot(0, -1.45, 0);
+
+    if (this.score.you >= 5 || this.score.pim >= 5) {
+      this.active = false; this.over = true;
+      t.locked = true;
+      this.say(this.score.pim >= 5 ? T.pimWins : T.youWin, 9);
+      if (this.score.pim >= 5) this.onPimPot();
+      this.onChange();
+      return;
+    }
+    const keep = gained > 0 && !scratch && !early8;
+    if (!keep) this.turn = other;
+    t.locked = this.turn === 'pim';
+    if (this.turn === 'pim') this.think = 1.5;
+    if (me === 'you') this.say(scratch ? T.youScratch : early8 ? T.early8 : keep ? pick(T.youPot) : pick(T.youMiss), 3);
+    else {
+      this.say(scratch ? T.pimScratch : early8 ? T.pimEarly8 : keep ? pick(T.pimPot) : pick(T.pimMiss), 3);
+      if (keep) this.onPimPot();
+    }
+    this.onChange();
+  }
+
+  update(dt: number) {
+    if (!this.active || this.turn !== 'pim' || this.live || !this.table.atRest) return;
+    this.think -= dt;
+    if (this.think > 0) return;
+    const s = this.pickShot();
+    let a = s.a;
+    if (s.sure && Math.random() < this.missRate) a += (Math.random() < 0.5 ? -1 : 1) * (0.025 + Math.random() * 0.03);
+    this.table.aimShot(a, s.p, 0.55);
+  }
+
+  /** Kulene som er lov å senke nå: fargene først, svart til slutt. */
+  private legal() {
+    const b = this.table.pool.balls;
+    const c = [1, 2, 3, 4, 5, 6, 7].filter(i => !b[i].out);
+    return c.length ? c : [8];
+  }
+
+  /** Rette støt mot hull, lettest vinkel først. */
+  private candidates() {
+    const pool = this.table.pool, cue = pool.balls[0], out: { a: number; cut: number }[] = [];
+    for (const i of this.legal()) {
+      const b = pool.balls[i];
+      for (const h of pool.holes) {
+        let ux = h.x - b.x, uz = h.z - b.z;
+        const ul = Math.hypot(ux, uz); ux /= ul; uz /= ul;
+        const gx = b.x - ux * 2 * pool.r, gz = b.z - uz * 2 * pool.r; // der hvit må treffe
+        const vx = gx - cue.x, vz = gz - cue.z, vl = Math.hypot(vx, vz);
+        const cut = (vx * ux + vz * uz) / vl;
+        if (cut > 0.2) out.push({ a: Math.atan2(vz, vx), cut });
+      }
+    }
+    return out.sort((p, q) => q.cut - p.cut);
+  }
+
+  /** Prøv støtet på en kopi av bordet. */
+  private sim(a: number, p: number) {
+    const s = this.table.pool.clone(), v = shotSpeed(p);
+    s.balls[0].vx = Math.cos(a) * v; s.balls[0].vz = Math.sin(a) * v;
+    for (let i = 0; i < 900 && (i < 2 || s.moving); i++) s.step(1 / 60);
+    const scratch = s.potted.includes(0);
+    const colours = s.potted.filter(i => i >= 1 && i <= 7).length;
+    const left = [1, 2, 3, 4, 5, 6, 7].some(i => !s.balls[i].out);
+    const eight = s.potted.includes(8);
+    const bad = scratch || (eight && left);
+    return { good: !bad && (colours > 0 || eight), bad };
+  }
+
+  /** Pim velger støt: det første som går i hull også når hun sikter ørlite feil. Ellers et trygt støt. */
+  pickShot(): { a: number; p: number; sure: boolean } {
+    const cands = this.candidates().slice(0, 36);
+    let half: { a: number; p: number } | null = null, safe: { a: number; p: number } | null = null;
+    for (const c of cands) {
+      for (const p of [0.3, 0.5, 0.75]) {
+        const mid = this.sim(c.a, p);
+        if (!mid.bad && !safe && p === 0.3) safe = { a: c.a, p };
+        if (!mid.good) continue;
+        if (this.sim(c.a - 0.006, p).good && this.sim(c.a + 0.006, p).good) return { a: c.a, p, sure: true };
+        half ??= { a: c.a, p };
+      }
+    }
+    if (half) return { ...half, sure: true };
+    if (safe) return { ...safe, sure: false };
+    const cue = this.table.pool.balls[0], b = this.table.pool.balls[this.legal()[0]];
+    return { a: Math.atan2(b.z - cue.z, b.x - cue.x), p: 0.35, sure: false };
+  }
+}

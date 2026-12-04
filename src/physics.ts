@@ -1,9 +1,29 @@
-export interface Ball { x: number; z: number; vx: number; vz: number }
+export interface Ball { x: number; z: number; vx: number; vz: number; out?: boolean }
 
-/** Enkel 2D-fysikk for poolkuler: like tunge kuler, vant rundt hele bordet (hullene er stengt). */
+/** Hullene fanger en kule når midten kommer nærmere enn dette. */
+const PR_CORNER = 0.33, PR_SIDE = 0.3;
+
+/** Enkel 2D-fysikk for poolkuler: like tunge kuler, vant rundt hele bordet. Hullene er åpne bare når `pockets` er på. */
 export class Pool {
   balls: Ball[] = [];
-  constructor(public halfL: number, public halfW: number, public r: number) {}
+  /** Åpne hull (i spill mot Pim). Ellers er de stengt, fordi kulene også er menyen. */
+  pockets = false;
+  /** Kuler som har gått i hull siden sist lista ble tømt (indekser). */
+  potted: number[] = [];
+  readonly holes: { x: number; z: number; r: number }[];
+  constructor(public halfL: number, public halfW: number, public r: number) {
+    this.holes = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) this.holes.push({ x: sx * halfL, z: sz * halfW, r: PR_CORNER });
+    for (const sz of [-1, 1]) this.holes.push({ x: 0, z: sz * (halfW + 0.05), r: PR_SIDE });
+  }
+
+  /** Kopi til å regne på (Pim prøver støtet i hodet før hun skyter). */
+  clone() {
+    const p = new Pool(this.halfL, this.halfW, this.r);
+    p.pockets = this.pockets;
+    p.balls = this.balls.map(b => ({ ...b }));
+    return p;
+  }
 
   step(dt: number) {
     let t = Math.min(dt, 0.05);
@@ -17,7 +37,9 @@ export class Pool {
 
   private sub(h: number) {
     const { balls, r, halfL, halfW } = this;
-    for (const b of balls) {
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      if (b.out) continue;
       b.x += b.vx * h;
       b.z += b.vz * h;
       const s = Math.hypot(b.vx, b.vz);
@@ -27,14 +49,21 @@ export class Pool {
         b.vx *= ns / s;
         b.vz *= ns / s;
       }
+      if (this.pockets && this.holes.some(p => (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < p.r * p.r)) {
+        b.out = true; b.vx = b.vz = 0;
+        this.potted.push(i);
+        continue;
+      }
       if (b.x > halfL - r) { b.x = halfL - r; b.vx = -Math.abs(b.vx) * 0.8; }
       if (b.x < -halfL + r) { b.x = -halfL + r; b.vx = Math.abs(b.vx) * 0.8; }
       if (b.z > halfW - r) { b.z = halfW - r; b.vz = -Math.abs(b.vz) * 0.8; }
       if (b.z < -halfW + r) { b.z = -halfW + r; b.vz = Math.abs(b.vz) * 0.8; }
     }
     for (let i = 0; i < balls.length; i++) {
+      if (balls[i].out) continue;
       for (let j = i + 1; j < balls.length; j++) {
         const a = balls[i], b = balls[j];
+        if (b.out) continue;
         const dx = b.x - a.x, dz = b.z - a.z;
         const d2 = dx * dx + dz * dz;
         if (d2 >= 4 * r * r || d2 === 0) continue;
@@ -52,6 +81,6 @@ export class Pool {
   }
 
   get moving() {
-    return this.balls.some(b => b.vx * b.vx + b.vz * b.vz > 1e-4);
+    return this.balls.some(b => !b.out && b.vx * b.vx + b.vz * b.vz > 1e-4);
   }
 }
