@@ -271,7 +271,8 @@ const game = new Game(table);
 const playBtn = $<HTMLButtonElement>('play'), scoreEl = $('score');
 game.onChange = refreshTableUI;
 game.say = (s, secs) => { select(0); say(s, secs); };
-game.onPimPot = () => (game.over ? pim.cheer(clock, 4.2) : pim.wave(clock, 1.2)); // vinner hun, jubler hun
+game.onPimPot = () => { if (game.over) pim.cheer(clock, 4.2); else { pim.wave(clock, 1.2); pim.react('smug', clock, 1.6); } }; // vinner hun, jubler hun; ellers et lurt smil
+game.onYouPot = () => pim.react('surprise', clock, 1.1); // senker du en kule, blir hun overrasket
 /** Nytt parti: Pim sier at du støter først, og så reglene i én setning. */
 function startGame() {
   game.start();
@@ -334,6 +335,7 @@ function makeCard(youWon: boolean) {
 const closeCard = () => { card.hidden = true; };
 game.onEnd = youWon => {
   addGame(youWon);
+  if (youWon) pim.react('surprise', clock, 2.2);
   setTimeout(() => { if (game.over && mode === 'table') makeCard(youWon); }, 2600);
 };
 $('card-close').addEventListener('click', closeCard);

@@ -26,6 +26,8 @@ export class Game {
   onChange = () => {};
   say = (_s: string, _secs?: number) => {};
   onPimPot = () => {};
+  /** Du senket en kule og får fortsette. */
+  onYouPot = () => {};
   /** Partiet er slutt. */
   onEnd = (_youWon: boolean) => {};
 
@@ -87,7 +89,7 @@ export class Game {
     if (!keep) this.turn = other;
     t.locked = this.turn === 'pim';
     if (this.turn === 'pim') this.think = 1.5;
-    if (me === 'you') this.say(scratch ? pick(T.youScratch) : early8 ? T.early8 : keep ? pick(T.youPot) : pick(T.youMiss), 4);
+    if (me === 'you') { this.say(scratch ? pick(T.youScratch) : early8 ? T.early8 : keep ? pick(T.youPot) : pick(T.youMiss), 4); if (keep) this.onYouPot(); }
     else {
       this.say(scratch ? T.pimScratch : early8 ? T.pimEarly8 : keep ? pick(T.pimPot) : pick(T.pimMiss), 3);
       if (keep) this.onPimPot();

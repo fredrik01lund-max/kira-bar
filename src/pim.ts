@@ -81,6 +81,106 @@ export function buildPim() {
   const qUp = new THREE.Quaternion(), qFo = new THREE.Quaternion(), qT = new THREE.Quaternion(), hl = new THREE.Quaternion(), tw = new THREE.Quaternion(), qS = new THREE.Quaternion();
   const QI = new THREE.Quaternion();
 
+  // ---- Ansiktet. Modellen har ingen ledd i ansiktet, så uttrykkene lages slik:
+  // munnen formes (to former oppå nettet: smil og åpen munn), og øyelokkene tegnes oppå teksturen der øynene er.
+  // Målene er i modellens egne mål (1,6 høy, ansiktet mot +z).
+  const faceU = { value: new THREE.Vector4() }; // venstre øye lukket, høyre øye lukket, glad bue, åpen munn
+  let faceMesh: THREE.SkinnedMesh | null = null;
+  const FACE_GLSL = /* glsl */`
+  #ifdef USE_MAP
+  {
+    float front = step(0.09, vRest.z);
+    // øyelokk: hud tegnes over øyet ovenfra (og nedenfra når det lukkes helt), med en mørk vippestrek i kanten
+    float sx = vRest.x + 0.0006;
+    vec2 d = vec2((abs(sx) - 0.03756) / 0.0235, (vRest.y - 1.3942) / 0.0125);
+    float cl = sx < 0.0 ? uFace.x : uFace.y;
+    if (front > 0.5 && cl > 0.001 && abs(d.x) < 1.3 && abs(d.y) < 1.5) {
+      float inside = 1.0 - smoothstep(0.9, 1.15, length(d));
+      float bow = 1.0 - d.x * d.x;
+      float L = mix(-0.15 - 0.3 * bow, -0.5 + 0.65 * bow, uFace.z);
+      float yT = mix(1.5, L, cl), yB = mix(-1.5, L, smoothstep(0.55, 1.0, cl));
+      float cover = inside * clamp(smoothstep(yT - 0.08, yT + 0.08, d.y) + 1.0 - smoothstep(yB - 0.08, yB + 0.08, d.y), 0.0, 1.0);
+      vec3 skin = texture2D(map, sx < 0.0 ? vec2(0.4233, 0.1455) : vec2(0.5249, 0.1455)).rgb;
+      float line = inside * (1.0 - smoothstep(0.1, 0.24, abs(d.y - yT))) * smoothstep(0.15, 0.5, cl) * (1.0 - smoothstep(0.7, 1.0, abs(d.x)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, skin * 0.97, cover);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.02, 0.015), line * 0.9);
+    }
+    // munnen innvendig: flatene mellom leppene strekkes når munnen åpnes, og farges mørke (med tenner øverst)
+    float qx = vRest.x / 0.031;
+    float mx = clamp(1.0 - qx * qx, 0.0, 1.0);
+    float gap = smoothstep(0.03, 0.2, vLow) * (1.0 - smoothstep(0.8, 0.97, vLow));
+    float inMouth = gap * front * step(1.29, vRest.y) * step(vRest.y, 1.34) * smoothstep(0.02, 0.2, uFace.w * mx * mx);
+    float teeth = (1.0 - smoothstep(0.2, 0.32, vLow)) * step(abs(vRest.x), 0.02) * smoothstep(0.3, 0.6, uFace.w);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.09, 0.015, 0.02), vec3(0.85, 0.82, 0.78), teeth), inMouth);
+  }
+  #endif
+  `;
+  function setupFace(mesh: THREE.SkinnedMesh) {
+    const g = mesh.geometry, p = g.attributes.position, n = p.count;
+    const smile = new Float32Array(n * 3), open = new Float32Array(n * 3), low = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (z < 0.07 || y < 1.26 || y > 1.4 || Math.abs(x) > 0.08) continue; // bare forsiden av ansiktet
+      const ax = Math.abs(x), sd = x < 0 ? -1 : 1;
+      // smil: munnvikene opp, ut og litt bakover, og kinnene løfter seg
+      const wc = Math.exp(-((Math.hypot(ax - 0.029, y - 1.3245) / 0.016) ** 2)), wk = Math.exp(-((Math.hypot(ax - 0.042, y - 1.347) / 0.022) ** 2));
+      smile[i * 3] = sd * (0.0065 * wc + 0.001 * wk); smile[i * 3 + 1] = 0.0075 * wc + 0.003 * wk; smile[i * 3 + 2] = -0.004 * wc + 0.002 * wk;
+      // åpen munn: alt under leppelinja (underleppe og hake) går ned, overleppa løfter seg så vidt
+      const cut = 1.3228 + 0.004 * clamp((ax - 0.02) / 0.012, 0, 1) ** 2;
+      const wx = clamp(1 - (ax / 0.031) ** 2, 0, 1) ** 2;
+      if (y < cut) {
+        low[i] = 1;
+        const lip = ss(1.3, 1.318, y), w = ss(1.268, 1.298, y) * (lip * wx + (1 - lip) * 0.85 * clamp(1 - (ax / 0.06) ** 2, 0, 1));
+        open[i * 3 + 1] = -0.022 * w; open[i * 3 + 2] = -0.005 * w;
+      } else if (y < 1.336) open[i * 3 + 1] = 0.002 * wx * (1 - ss(1.326, 1.336, y));
+    }
+    g.morphAttributes.position = [new THREE.Float32BufferAttribute(smile, 3), new THREE.Float32BufferAttribute(open, 3)];
+    g.morphTargetsRelative = true;
+    g.setAttribute('aLow', new THREE.Float32BufferAttribute(low, 1));
+    mesh.updateMorphTargets();
+    const mm = mesh.material as THREE.MeshStandardMaterial;
+    mm.onBeforeCompile = sh => {
+      sh.uniforms.uFace = faceU;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLow;\nvarying float vLow;\nvarying vec3 vRest;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = aLow;\nvRest = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFace;\nvarying float vLow;\nvarying vec3 vRest;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + FACE_GLSL);
+    };
+    mm.customProgramCacheKey = () => 'pim-ansikt';
+    faceMesh = mesh;
+  }
+  // Det hun vil vise akkurat nå (settes hver ramme av det hun holder på med), og det ansiktet faktisk viser
+  const want = { smile: 0, open: 0, happy: 0, close: 0, wink: 0 }, face = { smile: 0, open: 0, happy: 0, close: 0, wink: 0 };
+  let faceForce: Partial<typeof want> | null = null;
+  let blinkAt = 2, blinkT = -9, reactKind = '', reactAt = -1, reactSecs = 0;
+  function faceUpdate(t: number, dt: number) {
+    if (!faceMesh) return;
+    // korte reaksjoner: overrasket (munnen faller opp) eller lur (smil og et blunk med ett øye)
+    if (reactAt >= 0) {
+      const v = t - reactAt;
+      if (v > reactSecs) reactAt = -1;
+      else if (v >= 0) {
+        const k = ss(0, 0.12, v) * (1 - ss(reactSecs - 0.3, reactSecs, v));
+        if (reactKind === 'surprise') { want.open = Math.max(want.open, 0.85 * k); want.smile *= 1 - k; want.happy *= 1 - k; }
+        else { want.smile = Math.max(want.smile, k); want.wink = Math.max(want.wink, ss(0.2, 0.3, v) * (1 - ss(0.65, 0.8, v))); }
+      }
+    }
+    if (faceForce) Object.assign(want, faceForce);
+    // blunker av seg selv, men ikke mens øynene er lukket eller smiler
+    let bl = 0;
+    if (want.close < 0.5 && want.happy < 0.5) {
+      if (t > blinkAt) { blinkT = t; blinkAt = t + (Math.random() < 0.2 ? 0.35 : 2.2 + Math.random() * 3.5); }
+      const v = t - blinkT;
+      if (v >= 0 && v < 0.24) bl = v < 0.08 ? v / 0.08 : 1 - (v - 0.08) / 0.16;
+    } else blinkAt = t + 0.8;
+    const k = 1 - Math.exp(-12 * dt), kf = 1 - Math.exp(-22 * dt);
+    face.smile += (want.smile - face.smile) * k; face.open += (want.open - face.open) * kf;
+    face.happy += (want.happy - face.happy) * k; face.close += (Math.max(want.close, want.happy) - face.close) * k; face.wink += (want.wink - face.wink) * kf;
+    const inf = faceMesh.morphTargetInfluences!;
+    inf[0] = face.smile; inf[1] = face.open;
+    faceU.value.set(Math.max(face.close, bl), Math.max(face.close, bl, face.wink), face.happy, face.open);
+  }
+
   new GLTFLoader().load(`${import.meta.env.BASE_URL}models/pim.glb`, gltf => {
     const model = gltf.scene;
     model.scale.setScalar(SCALE);
@@ -94,6 +194,7 @@ export function buildPim() {
         m.frustumCulled = false;
         const mm = m.material as THREE.MeshStandardMaterial;
         mm.roughness = 0.75; mm.metalness = 0;
+        if (m.isSkinnedMesh) setupFace(m);
       }
     });
     const B = (n: string) => { const b = bones.get(n); if (!b) throw new Error('Pim mangler leddet ' + n); return b; };
@@ -572,7 +673,12 @@ export function buildPim() {
     }
     // små blikk opp på gjesten mellom stegene, som en bartender som prater med den hun lager til
     const glance = (a: number) => ss(a, a + 0.2, u) * (1 - ss(a + 0.75, a + 1.0, u));
-    focus.lerp(GUEST, Math.max(glance(T.spirit - 0.15), glance(T.mix - 0.2), glance(T.lid + 1.15)));
+    const gz = Math.max(glance(T.spirit - 0.15), glance(T.mix - 0.2), glance(T.lid + 1.15));
+    focus.lerp(GUEST, gz);
+    // smiler til gjesten når hun ser opp, mens hun shaker og når drinken er ferdig; et blunk med ett øye på «ta-da»
+    want.smile = Math.max(0.15, 0.75 * gz, 0.8 * shakeK, ta, 0.7 * ss(T.serve + 1.1, T.serve + 1.4, u));
+    want.wink = ss(0.6, 0.9, ta);
+    want.open = 0.3 * ta;
     const k = 1 - Math.exp(-11 * dt);
     tinPos.lerp(tinWant, k); tinQ.slerp(tinQW, k);
     // selve shakingen: tre harde tak i sekundet langs shakeren
@@ -730,6 +836,10 @@ export function buildPim() {
     // (ikke strak rett ut), og når hun sover henger den rett ned
     const lower = (waveT >= WAVE_DOWN && waveT < r.dur.wave + 0.2) || (cheerT >= r.dur.cheer - 0.5 && cheerT < r.dur.cheer + 0.3);
     A0.grip = null; A0.palm = null; A0.lock = 0; A0.curl = 0.25;
+    want.smile = Math.max(want.smile, 0.9 * waveK, cheerK, 0.8 * danceK);
+    want.happy = Math.max(cheerK > 0.5 ? 1 : 0, danceK > 0.5 && Math.sin(t * 0.7) > 0.5 ? 1 : 0);
+    want.open = cheerK * (0.5 + 0.3 * Math.sin(t * 13)); // ler når hun jubler
+    if (sleepK > 0) { want.close = sleepK; want.smile *= 1 - sleepK; want.happy = 0; want.open = 0; }
     A0.ik = Math.max(sleepK, lower ? 1 : 0);
     A0.free.set(-0.29, SH_Y - 0.6, 0.09);
     // hun ser på deg, med små bevegelser i hodet; når hun danser følger hodet dansen, og når hun sover henger det
@@ -753,7 +863,7 @@ export function buildPim() {
     group: g,
     headTop: new THREE.Vector3(0, 2.95, 0),
     /** Til feilsøking i utviklingsmodus. */
-    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; } }; },
+    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; }, face, expr: (o: Partial<typeof want> | null) => { faceForce = o; } }; },
     setHalo(on: boolean) { haloOn = on; },
     /** Vipp hodet litt bakover når kameraet står høyere enn henne. */
     lookUp(a: number) { lookA = a; },
@@ -765,6 +875,8 @@ export function buildPim() {
     setRail(z: number, y: number) { rail = { z, y }; },
     /** Lag akkurat denne drinken nå; done kalles når den står ferdig pyntet. */
     order(look: { drink: string; mix: string; garnish: string }, done: () => void) { custom = look; served = done; t0 = -1; prevU = 0; lastCube = -1; cubes.forEach(c => (c.visible = false)); },
+    /** En kort reaksjon i ansiktet: overrasket, eller lur med et blunk. */
+    react(kind: 'surprise' | 'smug', t: number, seconds = 1.1) { reactKind = kind; reactAt = t; reactSecs = seconds; },
     /** Stengt: hun står og sover. */
     setSleep(on: boolean) { asleep = on; },
     /** Danser når musikken er på. */
@@ -793,6 +905,7 @@ export function buildPim() {
       const r = rig;
       // klippet først (fra det klippet selv satte forrige ramme), så det vi legger oppå
       r.touched.forEach((b, i) => b.quaternion.copy(r.saved[i]));
+      want.smile = 0.25; want.open = want.happy = want.close = want.wink = 0;
       if (shaking) bartend(t, dt); else stand(t, dt);
       const sm = (x: number) => x * x * (3 - 2 * x);
       const wCheer = shaking ? 0 : sm(cheerK), wWave = shaking ? 0 : sm(waveK) * (1 - wCheer), wDance = shaking ? 0 : sm(danceK) * (1 - wWave - wCheer);
@@ -807,6 +920,7 @@ export function buildPim() {
       solveBody(t, dt);
       solveArm(0, dt);
       solveArm(1, dt);
+      faceUpdate(t, dt);
     },
   };
 }
