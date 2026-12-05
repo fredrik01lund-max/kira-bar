@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildStreet, SIGN_STEPS } from './street';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
-import { buildPim, BAR_LIFT } from './pim';
+import { buildPim, BAR_LIFT, BAR_BACK } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound, setRain, dartHit, growl, jingle } from './sound';
 import { loadWeather } from './weather';
@@ -68,7 +68,7 @@ ring.rotation.x = -Math.PI / 2;
 ring.visible = false;
 table.group.add(ring);
 // Pim står i døråpningen sett fra gata (A) og ved bordet når du er inne (B)
-const pimA = P(0, 0, 0), pimB = P(0, 0, 0), PIM_BAR = P(BAR_CX, BAR_LIFT, COUNTER_Z - 1.5);
+const pimA = P(0, 0, 0), pimB = P(0, 0, 0), PIM_BAR = P(BAR_CX, BAR_LIFT, COUNTER_Z - BAR_BACK);
 let atBar = false, pimPop = 1;
 let pimRotB = 0, inK = 0, wantIn = false;
 
@@ -270,7 +270,7 @@ const game = new Game(table);
 const playBtn = $<HTMLButtonElement>('play'), scoreEl = $('score');
 game.onChange = refreshTableUI;
 game.say = (s, secs) => { select(0); say(s, secs); };
-game.onPimPot = () => pim.wave(clock, 1.2);
+game.onPimPot = () => (game.over ? pim.cheer(clock, 4.2) : pim.wave(clock, 1.2)); // vinner hun, jubler hun
 /** Nytt parti: Pim sier at du støter først, og så reglene i én setning. */
 function startGame() {
   game.start();
