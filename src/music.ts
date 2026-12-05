@@ -1,5 +1,5 @@
 /**
- * Bakgrunnsmusikk i baren: «May Pen Rai (ไม่เป็นไร) – Thai Pop Groove» av SounovaMusic (Pixabay Content License).
+ * Bakgrunnsmusikk i baren: «Bossa In my Heart» av SergeQuadrado (Pixabay Content License).
  * Av som standard. Spiller lavt, bare inne i baren, og hentes ikke før du slår den på.
  */
 const KEY = 'kira-music';
@@ -12,7 +12,7 @@ function sync() {
   const play = on && inside && !document.hidden;
   if (!play) { el?.pause(); return; }
   if (!el) {
-    el = new Audio(import.meta.env.BASE_URL + 'audio/may-pen-rai.mp3');
+    el = new Audio(import.meta.env.BASE_URL + 'audio/bossa-in-my-heart.mp3');
     el.loop = true; el.volume = 0.22;
     try { // lytter på bassen, så lys og Pim kan følge takten
       ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
