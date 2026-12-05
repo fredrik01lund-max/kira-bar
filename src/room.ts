@@ -394,12 +394,7 @@ export function buildRoom(tableX: number, tableZ: number) {
     put(new THREE.CylinderGeometry(0.12, 0.105, 0.17, 20), liquid('#efd98e'), -0.5, 0.095);
     put(new THREE.CylinderGeometry(0.122, 0.12, 0.05, 20), mat('#fffaf0', { roughness: 0.9 }), -0.5, 0.2);
     put(new THREE.SphereGeometry(0.035, 8, 8), liquid('#ff8a1f'), -0.47, 0.24);
-    // martiniglass med pasjonsfrukt
-    put(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 16), glassM, 0, 0.006);
-    put(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), glassM, 0, 0.11);
-    put(new THREE.ConeGeometry(0.18, 0.18, 24, 1, true), glassM, 0, 0.31).rotation.x = Math.PI;
-    put(new THREE.ConeGeometry(0.15, 0.14, 24), liquid('#ffb21f'), 0, 0.3).rotation.x = Math.PI;
-    put(new THREE.SphereGeometry(0.05, 10, 8), mat('#4a1d3a'), 0.05, 0.38).scale.y = 0.5;
+    // (plassen i midten er ledig: der skjenker Pim cocktailen hun lager)
     // blå drink med parasoll
     put(new THREE.CylinderGeometry(0.11, 0.07, 0.4, 20, 1, true), glassM, 0.5, 0.2);
     put(new THREE.CylinderGeometry(0.1, 0.065, 0.34, 20), liquid('#2aa8ff'), 0.5, 0.18);
