@@ -6,6 +6,7 @@ import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound, setRain, dartHit, growl, jingle } from './sound';
 import { loadWeather } from './weather';
+import { musicOn, setMusic, setInside } from './music';
 import { greeting, addGame, verdict, record } from './memory';
 import { INFO, SECTIONS, PIM_LINES, GAME_LINES, MENU, LOOKS, SECRET_LINES } from './content';
 import { loadMatches, tickerLines } from './matches';
@@ -199,6 +200,7 @@ function flyTo(to: Rig, dur: number, toOutside: boolean, done: () => void) {
 }
 
 function goInside() {
+  setInside(true);
   if (mode !== 'street' || fly) return;
   streetUI.classList.add('out');
   wantIn = true;
@@ -225,6 +227,7 @@ addEventListener('pointerdown', () => {
   setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na… OK, you look around ka 😇', 5); pim.wave(clock, 2); } }, 50);
 }, { capture: true });
 function goOutside() {
+  setInside(false);
   if (!wantIn) return;
   if (fly || mode !== 'table') { pending = goOutside; return; } // midt i en flytur: gå ut når kameraet er framme
   hideTable();
@@ -575,6 +578,10 @@ const soundBtn = $('sound');
 const showSound = () => { soundBtn.textContent = soundOn() ? 'Sound: on' : 'Sound: off'; soundBtn.setAttribute('aria-checked', String(soundOn())); };
 soundBtn.addEventListener('click', () => { setSound(!soundOn()); wake(); showSound(); });
 showSound();
+const musicBtn = $('music');
+const showMusic = () => { musicBtn.textContent = musicOn() ? 'Music: on' : 'Music: off'; musicBtn.setAttribute('aria-checked', String(musicOn())); };
+musicBtn.addEventListener('click', () => { setMusic(!musicOn()); showMusic(); });
+showMusic();
 $('back').addEventListener('click', () => { closeMenu(); back(); });
 breakBtn.addEventListener('click', () => table.breakShot());
 $('rack').addEventListener('click', () => { closeMenu(); select(0); game.stop(); pim.setHalo(false); refreshTableUI(); });
