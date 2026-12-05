@@ -50,10 +50,12 @@ export function buildPim() {
   const SCALE = 2.5 / 1.6;   // modellen er 1,6 m høy
   const PALM_T = 0.022;      // fra knoklene i hånda ut til håndflata
   const SH_Y = 1.87;         // skulderhøyde
+  /** Et bein: lår, legg og fot, og om foten står i gulvet akkurat nå. */
+  type Leg = { up: THREE.Object3D; lo: THREE.Object3D; foot: THREE.Object3D; toe: THREE.Object3D; down: boolean; planted: boolean; anchor: THREE.Vector3; rel: number; step: number; from: THREE.Vector3 };
   let rig: {
     mixer: THREE.AnimationMixer; act: Record<string, THREE.AnimationAction>;
     spine: THREE.Object3D[]; neck: THREE.Object3D; head: THREE.Object3D; headQ0: THREE.Quaternion; arms: Arm[];
-    touched: THREE.Object3D[]; saved: THREE.Quaternion[]; dur: Record<string, number>;
+    touched: THREE.Object3D[]; saved: THREE.Quaternion[]; dur: Record<string, number>; legs: Leg[];
   } | null = null;
   const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tq3 = new THREE.Quaternion(), eu = new THREE.Euler();
   const bm = new THREE.Matrix4();
@@ -416,8 +418,9 @@ export function buildPim() {
       } as Arm;
     });
     const spine = [B('Spine'), B('Spine1'), B('Spine2')], neck = B('Neck'), head = B('Head');
-    const touched = [...spine, neck, head, ...arms.flatMap(a => [a.up, a.fo, a.ha])];
-    rig = { mixer, act, spine, neck, head, headQ0: figQuat(head, new THREE.Quaternion()).invert(), arms, touched, saved: touched.map(b => b.quaternion.clone()), dur };
+    const legs: Leg[] = ['Left', 'Right'].map(sd => ({ up: B(sd + 'UpLeg'), lo: B(sd + 'Leg'), foot: B(sd + 'Foot'), toe: B(sd + 'ToeBase'), down: false, planted: false, anchor: V3(), rel: 0, step: -1, from: V3() }));
+    const touched = [...spine, neck, head, ...arms.flatMap(a => [a.up, a.fo, a.ha]), ...legs.flatMap(l => [l.up, l.lo, l.foot])];
+    rig = { mixer, act, spine, neck, head, headQ0: figQuat(head, new THREE.Quaternion()).invert(), arms, touched, saved: touched.map(b => b.quaternion.clone()), dur, legs };
     // Smykker, som på bildene av henne: perlekjede og en perle i hvert øre. Litt større enn ekte, ellers synes de ikke.
     const pearl = new THREE.MeshStandardMaterial({ color: '#f7f0e8', roughness: 0.22, metalness: 0.05 });
     const wear = (o: THREE.Object3D, x: number, y: number, z: number, bone: THREE.Object3D) => {
@@ -565,6 +568,60 @@ export function buildPim() {
   }
 
   /** Ryggen lener og vrir seg, hun puster, og hodet ser dit hun jobber. */
+  // ---- Føttene. Når hun flytter seg i dansen skal en fot som står i gulvet bli stående der. Kroppen flytter seg
+  // over den, og når foten blir hengende for langt etter tar hun et steg. Føtter som dansen selv løfter, er frie.
+  const lH = V3(), lK = V3(), lA = V3(), lT = V3(), lAx = V3(), lV1 = V3(), lV2 = V3(), lQ = new THREE.Quaternion(), lFootQ = new THREE.Quaternion();
+  let legsOn = false;
+  const STEP_SECS = 0.22, STEP_AT = 0.2, TOE_DOWN = 0.14, TOE_UP = 0.175; // tåa står i gulvet under dette (i figurens mål)
+  function legTo(lg: Leg, T: THREE.Vector3) {
+    figPos(lg.up, lH); figPos(lg.lo, lK); figPos(lg.foot, lA);
+    figQuat(lg.foot, lFootQ);
+    const L1 = lK.distanceTo(lH), L2 = lA.distanceTo(lK);
+    const d = clamp(lH.distanceTo(T), 0.1, (L1 + L2) * 0.995);
+    // kneet: bøy eller strekk til foten når akkurat så langt
+    lV1.copy(lA).sub(lK); lV2.copy(lH).sub(lK);
+    const cur = lV1.angleTo(lV2), want = Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+    const yaw = stage ? stage.rotation.y : 0;
+    lAx.crossVectors(lV1, lV2);
+    if (lAx.lengthSq() < 1e-6 || cur > 3.0) lAx.set(Math.cos(yaw), 0, -Math.sin(yaw)); // rett bein: kneet bøyes framover
+    rotFig(lg.lo, lQ.setFromAxisAngle(lAx.normalize(), cur - want));
+    // låret: sving hele beinet så foten treffer
+    figPos(lg.foot, lA);
+    rotFig(lg.up, lQ.setFromUnitVectors(lV1.copy(lA).sub(lH).normalize(), lV2.copy(T).sub(lH).normalize()));
+    // foten peker som før
+    figQuat(lg.foot, lQ);
+    rotFig(lg.foot, lQ.invert().premultiply(lFootQ));
+  }
+  function solveLegs(dt: number) {
+    if (!rig) return;
+    const moving = danceK > 0 || Math.hypot(danceOff.x, danceOff.z) > 0.004 || Math.abs(danceOff.y) > 0.01;
+    if (!moving) { if (legsOn) { legsOn = false; rig.legs.forEach(l => { l.planted = l.down = false; l.rel = 0; l.step = -1; }); } return; }
+    legsOn = true;
+    const spinning = dancing && danceT > spinAt && danceT < spinAt + 1.2;
+    const pos = rig.legs.map(l => figPos(l.foot, V3()));
+    rig.legs.forEach((lg, i) => {
+      const A = pos[i], other = rig!.legs[1 - i];
+      lg.down = !spinning && figPos(lg.toe, lV1).y < (lg.down ? TOE_UP : TOE_DOWN);
+      if (lg.down && !lg.planted) { lg.planted = true; lg.anchor.copy(A); lg.step = -1; }
+      else if (!lg.down && lg.planted) { lg.planted = false; lg.rel = 1; }
+      if (lg.planted) {
+        if (lg.step < 0 && other.step < 0 && Math.hypot(A.x - lg.anchor.x, A.z - lg.anchor.z) > STEP_AT) { lg.step = 0; lg.from.copy(lg.anchor); }
+        if (lg.step >= 0) {
+          // et steg: foten løftes i en bue og settes ned der kroppen er nå
+          lg.step += dt / STEP_SECS;
+          const u = Math.min(1, lg.step), e = u * u * (3 - 2 * u);
+          lT.lerpVectors(lg.from, A, e); lT.y = A.y + Math.sin(Math.PI * u) * 0.13;
+          if (u >= 1) { lg.step = -1; lg.anchor.copy(A); }
+        } else lT.set(lg.anchor.x, A.y, lg.anchor.z);
+        legTo(lg, lT);
+      } else if (lg.rel > 0) {
+        // foten slipper gulvet mykt
+        lg.rel = Math.max(0, lg.rel - dt / 0.12);
+        lT.copy(A).lerp(V3(lg.anchor.x, A.y, lg.anchor.z), lg.rel * lg.rel);
+        legTo(lg, lT);
+      }
+    });
+  }
   function solveBody(t: number, dt: number) {
     const r = rig!;
     const k = 1 - Math.exp(-5 * dt);
@@ -1101,6 +1158,7 @@ export function buildPim() {
       r.act.idle.timeScale = asleep ? 0.3 : 0.5;
       r.mixer.update(dt);
       r.touched.forEach((b, i) => r.saved[i].copy(b.quaternion));
+      solveLegs(dt);
       solveBody(t, dt);
       solveArm(0, dt);
       solveArm(1, dt);
