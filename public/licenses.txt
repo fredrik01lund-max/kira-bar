@@ -51,3 +51,17 @@ SOFTWARE.
 
 == Weather data ==
 MET Norway (api.met.no), CC BY 4.0: https://api.met.no/doc/License
+
+== Sound effects ==
+Real recordings from Freesound, all released under Creative Commons 0 (public domain).
+Trimmed and levelled for this site.
+- Pool balls: "billiard ball clack" by Za-Games (539854), "Pool Ball Strike" by ChloePieterse (763603),
+  "SFXPool-Int_Hitting pool balls" by rvdw2004 (709674), "Billiard Ball percussive hits" by Cymeon (245397)
+- Cue: "S02-22 Billiards cue stick hits ball" by craigsmith (675330)
+- Pocket: "B_1 pool ball falling" by Yarmonics (441857)
+- Ice: "ice sounds 10" by creeeeak (437324), "Putting ice cubes into glass" by 13GPanska_Gorbusinova_Anna (377995)
+- Shaker: "Cocktail Shaker" by KenRT (319995)
+- Pouring: "Liquid Pouring No Ice" by ericlichtenberg (432350)
+- Darts: "Dartsboard" by Ultra-Edward (792080)
+- Rain: "rain medium steady splatty thin hard surface" by kyles (637781)
+https://freesound.org/ (sound ids in brackets), https://creativecommons.org/publicdomain/zero/1.0/

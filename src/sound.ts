@@ -1,9 +1,10 @@
 /**
- * Lyd og vibrasjon til poolbordet og baren. Alt lages i nettleseren (ingen lydfiler), og starter først
- * etter at du har trykket på siden – nettlesere tillater ikke lyd før det.
+ * Lyd og vibrasjon til poolbordet og baren. Starter først etter at du har trykket på siden –
+ * nettlesere tillater ikke lyd før det.
  *
- * Hver lyd er bygget av flere lag (et kort anslag, klangen i materialet, og kroppen under), og alt går
- * gjennom samme utgang med litt romklang og en demper, så det høres ut som det skjer i samme rom.
+ * Kuler, kø, hull, is, shaker, helling, dart og regn er ekte opptak (CC0, se licenses.txt), hentet når
+ * lyden vekkes. Til de er lastet, og for vant, drage og fanfare, lages lyden i nettleseren. Alt går gjennom
+ * samme utgang med litt romklang og en demper, så det høres ut som det skjer i samme rom.
  */
 const KEY = 'kira-sound';
 let on = true;
@@ -23,6 +24,7 @@ export function wake() {
   if (!on) return;
   try {
     ctx ??= new (window.AudioContext || (window as any).webkitAudioContext)();
+    loadBank(ctx);
     if (ctx.state === 'suspended') ctx.resume().then(syncRain);
     else syncRain();
   } catch { /* ingen lyd på denne enheten */ }
@@ -58,6 +60,69 @@ function ready() {
   if (!on || !ctx || ctx.state !== 'running') return null;
   return kit(ctx);
 }
+
+// ---------- Ekte opptak ----------
+/** Hvor hvert slag ligger i samlefila hits.wav: [start, lengde] i sekunder. */
+const CLIPS: Record<string, [number, number]> = {
+  clack0: [0, 0.2], clack1: [0.2656, 0.1844], clack2: [0.5176, 0.1824], clack3: [0.762, 0.208], clack4: [1.023, 0.157],
+  cue0: [1.2346, 0.2954], cue1: [1.5957, 0.2843], cue2: [1.9439, 0.2861],
+  pot0: [2.2809, 0.7191],
+  ice0: [3.0629, 0.4871], ice1: [3.6181, 0.5319], ice2: [4.2123, 0.4877], ice3: [4.7683, 0.4317],
+  dart0: [5.2683, 0.2817], dart1: [5.6185, 0.2815], dart2: [5.9614, 0.2886],
+};
+/** Sløyfene har ett sekund av seg selv foran og bak, så de kan gå rundt uten hakk. */
+const LOOPS = { shake: 3.2, pour: 2.2, rain: 11 };
+type Bank = { hits?: AudioBuffer; shake?: AudioBuffer; pour?: AudioBuffer; rain?: AudioBuffer };
+const bank: Bank = {};
+let bankAsked = false;
+function loadBank(c: AudioContext) {
+  if (bankAsked) return;
+  bankAsked = true;
+  const get = (name: keyof Bank, file: string) =>
+    fetch(import.meta.env.BASE_URL + 'audio/' + file).then(r => (r.ok ? r.arrayBuffer() : Promise.reject())).then(b => c.decodeAudioData(b))
+      .then(buf => { bank[name] = buf; if (name === 'rain') { if (rainStop) { rainStop(); rainStop = null; } syncRain(); } })
+      .catch(() => { /* da brukes lyden som lages i nettleseren */ });
+  get('hits', 'hits.wav'); get('rain', 'rain.mp3'); get('shake', 'shake.mp3'); get('pour', 'pour.mp3');
+}
+/** Spiller ett av opptakene (tilfeldig blant n varianter). tone = lavere verdi demper diskanten på myke slag. */
+function clip(k: Kit, t: number, name: string, n: number, vol: number, tone = 1, rate = rnd(0.96, 1.04)) {
+  if (!bank.hits) return false;
+  const [at, len] = CLIPS[name + Math.floor(Math.random() * n)];
+  const src = k.c.createBufferSource(), g = k.c.createGain();
+  src.buffer = bank.hits; src.playbackRate.value = rate;
+  g.gain.value = vol;
+  if (tone < 1) { const f = k.c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200 + tone * 15000; src.connect(f); f.connect(g); } else src.connect(g);
+  g.connect(k.out);
+  src.start(t, at, len);
+  return true;
+}
+/** En sløyfe som går så lenge den blir «rørt» jevnlig (shaker, helling), og toner ut av seg selv etterpå. */
+function sustain(name: 'shake' | 'pour') {
+  let src: AudioBufferSourceNode | null = null, g: GainNode | null = null, timer = 0;
+  return (k: Kit, vol: number) => {
+    const buf = bank[name];
+    if (!buf || k.c !== ctx) return false;
+    const t = k.c.currentTime;
+    if (!src || !g) {
+      src = k.c.createBufferSource(); g = k.c.createGain();
+      src.buffer = buf; src.loop = true; src.loopStart = 1; src.loopEnd = 1 + LOOPS[name];
+      g.gain.setValueAtTime(0.0001, t);
+      src.connect(g); g.connect(k.out);
+      src.start(t, 1 + Math.random() * (LOOPS[name] - 0.5));
+    }
+    g.gain.setTargetAtTime(vol, t, 0.03);
+    clearTimeout(timer);
+    const s0 = src, g0 = g;
+    timer = window.setTimeout(() => {
+      const now = k.c.currentTime;
+      g0.gain.setTargetAtTime(0.0001, now, 0.05);
+      try { s0.stop(now + 0.3); } catch { /* ok */ }
+      if (src === s0) { src = null; g = null; }
+    }, 240);
+    return true;
+  };
+}
+const shaking = sustain('shake'), pouring = sustain('pour');
 
 // ---------- Byggeklosser ----------
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -179,7 +244,8 @@ export function clack(v: number) {
   const k = ready();
   if (!k || v < 0.02 || k.c.currentTime - last < 0.02) return;
   last = k.c.currentTime;
-  clackAt(k, k.c.currentTime, v);
+  const a = Math.min(1, v);
+  if (!clip(k, last, 'clack', 5, 0.1 + Math.pow(a, 1.2) * 0.9, 0.25 + a * 0.75)) clackAt(k, last, v);
 }
 /** Kule mot vant. */
 export function thud(v: number) {
@@ -192,13 +258,13 @@ export function thud(v: number) {
 export function cueHit(v: number) {
   buzz(8 + Math.round(v * 14));
   const k = ready();
-  if (k) cueAt(k, k.c.currentTime, v);
+  if (k && !clip(k, k.c.currentTime, 'cue', 3, 0.35 + v * 0.65, 0.4 + v * 0.6)) cueAt(k, k.c.currentTime, v);
 }
 /** Kule i hull. */
 export function pot() {
   buzz([12, 40, 18]);
   const k = ready();
-  if (k) potAt(k, k.c.currentTime);
+  if (k && !clip(k, k.c.currentTime, 'pot', 1, 0.9)) potAt(k, k.c.currentTime);
 }
 
 let lastSmall = 0;
@@ -207,22 +273,30 @@ export function rattle(v: number) {
   const k = ready();
   if (!k || k.c.currentTime - lastSmall < 0.05) return;
   lastSmall = k.c.currentTime;
-  rattleAt(k, k.c.currentTime, v);
+  if (!shaking(k, 0.45 * v)) rattleAt(k, k.c.currentTime, v);
 }
 /** En isbit i metall. */
 export function clink() {
   const k = ready();
-  if (k) clinkAt(k, k.c.currentTime);
+  if (k && !clip(k, k.c.currentTime, 'ice', 4, 0.5)) clinkAt(k, k.c.currentTime);
 }
 /** Væske som renner (kalles tett mens det helles). */
 export function trickle() {
   const k = ready();
-  if (k) trickleAt(k, k.c.currentTime);
+  if (k && !pouring(k, 0.4)) trickleAt(k, k.c.currentTime);
 }
 
 let rainWanted = false, rainStop: (() => void) | null = null;
 /** Regnet: et bredt sus, et lysere lag av dråper, og en sakte bølge så det ikke står stille. */
 function rainOn(k: Kit, t: number) {
+  if (bank.rain && k.c === ctx) { // ekte regn mot et tak
+    const src = k.c.createBufferSource(), g = k.c.createGain();
+    src.buffer = bank.rain; src.loop = true; src.loopStart = 1; src.loopEnd = 1 + LOOPS.rain;
+    g.gain.setValueAtTime(0.0001, t); g.gain.setTargetAtTime(0.3, t, 0.4);
+    src.connect(g); g.connect(k.out);
+    src.start(t, 1);
+    return () => { try { g.gain.setTargetAtTime(0.0001, k.c.currentTime, 0.2); src.stop(k.c.currentTime + 1); } catch { /* ok */ } };
+  }
   const c = k.c, src = c.createBufferSource(), body = c.createBiquadFilter(), top = c.createBiquadFilter(), gb = c.createGain(), gt = c.createGain(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
   src.buffer = k.noise; src.loop = true;
   body.type = 'bandpass'; body.frequency.value = 1500; body.Q.value = 0.35; gb.gain.value = 1;
@@ -249,7 +323,7 @@ function syncRain() {
 export function dartHit() {
   buzz(10);
   const k = ready();
-  if (k) dartAt(k, k.c.currentTime);
+  if (k && !clip(k, k.c.currentTime, 'dart', 3, 0.6)) dartAt(k, k.c.currentTime);
 }
 /** Dragen blunker: et lite knurr. */
 export function growl() {
@@ -265,15 +339,26 @@ export function jingle() {
 /** Alle lydene etter hverandre i en gitt lydkontekst, til lytteprøver (brukes bare under utvikling). */
 export function soundDemo(c: BaseAudioContext) {
   const k = kit(c);
+  const loop = (name: 'shake' | 'pour' | 'rain', t: number, secs: number, vol: number) => {
+    const buf = bank[name]; if (!buf) return;
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = buf; src.loop = true; src.loopStart = 1; src.loopEnd = 1 + LOOPS[name];
+    g.gain.setValueAtTime(0.0001, t); g.gain.setTargetAtTime(vol, t, 0.04); g.gain.setTargetAtTime(0.0001, t + secs, 0.08);
+    src.connect(g); g.connect(k.out); src.start(t, 1); src.stop(t + secs + 0.6);
+  };
+  const hit = (t: number, v: number) => { const a = Math.min(1, v); clip(k, t, 'clack', 5, 0.1 + Math.pow(a, 1.2) * 0.9, 0.25 + a * 0.75); };
   let t = 0.2;
-  cueAt(k, t, 0.8); clackAt(k, t + 0.35, 0.9); clackAt(k, t + 0.5, 0.5); clackAt(k, t + 0.58, 0.3); thudAt(k, t + 0.8, 0.7); clackAt(k, t + 1.1, 0.2); thudAt(k, t + 1.4, 0.3);
-  t = 2.4; potAt(k, t);
-  t = 3.6; for (let i = 0; i < 4; i++) clinkAt(k, t + i * 0.3);
-  t = 5.0; for (let i = 0; i < 12; i++) trickleAt(k, t + i * 0.11);
-  t = 6.6; for (let i = 0; i < 14; i++) rattleAt(k, t + i * 0.13, 0.9);
-  t = 8.8; dartAt(k, t);
-  t = 9.6; growlAt(k, t);
-  t = 10.6; jingleAt(k, t);
-  t = 12.6; const stop = rainOn(k, t); void stop;
-  return 15.5;
+  clip(k, t, 'cue', 3, 0.9); hit(t + 0.35, 0.9); hit(t + 0.5, 0.5); hit(t + 0.58, 0.3); thudAt(k, t + 0.8, 0.7); hit(t + 1.1, 0.2); thudAt(k, t + 1.4, 0.3);
+  clip(k, t + 1.9, 'cue', 3, 0.5, 0.6); hit(t + 2.2, 0.4); hit(t + 2.5, 0.15);
+  t = 3.4; clip(k, t, 'pot', 1, 0.9);
+  t = 4.6; for (let i = 0; i < 4; i++) clip(k, t + i * 0.45, 'ice', 4, 0.5);
+  t = 6.8; loop('pour', t, 2, 0.4);
+  t = 9.4; loop('shake', t, 2.6, 0.45);
+  t = 12.8; for (let i = 0; i < 3; i++) clip(k, t + i * 0.6, 'dart', 3, 0.6);
+  t = 14.8; growlAt(k, t);
+  t = 15.8; jingleAt(k, t);
+  t = 17.8; loop('rain', t, 5, 0.3);
+  return 24;
 }
+/** Er opptakene lastet? (til lytteprøver) */
+export const soundBank = () => Object.keys(bank);
