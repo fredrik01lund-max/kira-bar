@@ -14,10 +14,10 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 const MIX = `
-uniform sampler2D tNear; uniform sampler2D tFar; uniform float uNear; uniform float uFar; varying vec2 vUv;
+uniform sampler2D tNear; uniform sampler2D tFar; uniform float uK; varying vec2 vUv;
 void main() {
-  vec3 c = texture2D(tNear, vUv).rgb * uNear + texture2D(tFar, vUv).rgb * uFar;
-  gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
+  vec3 c = texture2D(tNear, vUv).rgb * 0.5 + texture2D(tFar, vUv).rgb * 0.62;
+  gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)) * uK, 1.0);
 }`;
 
 /**
@@ -33,7 +33,7 @@ export function buildGlow(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const blur = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: BLUR, uniforms: { tMap: { value: null }, uStep: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
   const mixM = new THREE.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: MIX, uniforms: { tNear: { value: b1.texture }, tFar: { value: b2.texture }, uNear: { value: 0 }, uFar: { value: 0 } },
+    vertexShader: VERT, fragmentShader: MIX, uniforms: { tNear: { value: b1.texture }, tFar: { value: b2.texture }, uK: { value: 0 } },
     depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blur);
@@ -102,7 +102,7 @@ export function buildGlow(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
       renderer.shadowMap.autoUpdate = shadows;
       renderer.setClearColor(old, alpha);
       renderer.setRenderTarget(null);
-      mixM.uniforms.uNear.value = 0.5 * k; mixM.uniforms.uFar.value = 0.62 * k;
+      mixM.uniforms.uK.value = k;
       quad.material = mixM;
       renderer.autoClear = false;
       renderer.render(quad, quadCam);

@@ -539,7 +539,7 @@ export function buildRoom(tableX: number, tableZ: number) {
   // Om kvelden dempes rommet, så lampene blir øyer av lys. Om dagen er alt som før.
   const mixN = (a: number, b: number, k: number) => a + (b - a) * k;
   const WALL_DAY = new THREE.Color('#a9a3c8'), WALL_NIGHT = new THREE.Color('#5d5884'), BARWALL_DAY = new THREE.Color('#8f92a6'), BARWALL_NIGHT = new THREE.Color('#4b4d66');
-  const SPOT_DAY = new THREE.Color('#fff1dc'), SPOT_NIGHT = new THREE.Color('#ffd9a6'), BAR_DAY = new THREE.Color('#d6ffe9'), BAR_NIGHT = new THREE.Color('#ffd2a8');
+  const SPOT_DAY = new THREE.Color('#fff1dc'), SPOT_NIGHT = new THREE.Color('#ffd9a6'), BAR_DAY = new THREE.Color('#ffe9cf'), BAR_NIGHT = new THREE.Color('#ffd2a8');
   const floorM = barFloor.material as THREE.MeshStandardMaterial, terraceM = terraceFloor.material as THREE.MeshStandardMaterial, ceilM = ceil.material as THREE.MeshStandardMaterial;
   let night = 0;
   const setNight = (n: number) => {
@@ -558,7 +558,7 @@ export function buildRoom(tableX: number, tableZ: number) {
     spot.color.copy(SPOT_DAY).lerp(SPOT_NIGHT, n); spot.intensity = mixN(110, 150, n); spot.angle = mixN(0.5, 0.4, n); spot.penumbra = mixN(0.75, 0.95, n);
     doorLight.intensity = mixN(30, 13, n);
     fill.intensity = mixN(38, 6, n);
-    barLight.color.copy(BAR_DAY).lerp(BAR_NIGHT, n); barLight.intensity = mixN(44, 17, n); barLight.position.set(cx, mixN(3.7, 2.9, n), mixN(-15.8, -16.7, n));
+    barLight.color.copy(BAR_DAY).lerp(BAR_NIGHT, n); barLight.intensity = mixN(38, 17, n); barLight.position.set(cx, mixN(3.7, 2.9, n), mixN(-15.8, -16.7, n));
   };
 
   // TV-sløyfe: ballen triller i mål
@@ -629,7 +629,7 @@ export function buildRoom(tableX: number, tableZ: number) {
       now = t;
       const sk = Math.max(0, 1 - (t - singT) / 5);
       disco.rotation.y = t * (0.6 + party * 1.6) + (t - singT < 5 ? (t - singT) * 6 * sk : 0);
-      tableParty.intensity = party * (14 + partyBeat * 34);
+      tableParty.intensity = party * (14 + partyBeat * 34) * (1 - night * 0.35); // rommet er mørkere om kvelden, så festlyset trenger mindre
       // discoprikker
       const dk0 = calm ? 0 : Math.max(party, sk);
       dots.visible = dk0 > 0.02;

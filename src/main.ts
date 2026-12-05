@@ -45,7 +45,7 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
 // Glød rundt neon og lyspærer. Slås av for godt hvis mobilen ikke holder farten (?glow=0 / ?glow=1 overstyrer).
 const glow = buildGlow(renderer, scene, camera);
 const glowAsk = new URLSearchParams(location.search).get('glow');
-let glowOn = glowAsk !== '0', glowK = 1, slowFor = 0;
+let glowOn = glowAsk !== '0', glowK = 1, slowFor = 0, glowTry = 0, glowSum = 0, glowN = 0, glowBase = 0;
 function draw() {
   renderer.render(scene, camera);
   if (glowOn) glow.render(glowK);
@@ -693,9 +693,17 @@ function frame(now: number) {
   last = now;
   if (document.hidden) return;
   // Gløden koster litt. Kommer bildene saktere enn ca. 38 i sekundet i tre sekunder, slås den av for godt.
-  if (glowOn && glowAsk !== '1' && clock > 4 && raw < 0.25) {
-    slowFor = raw > 0.026 ? slowFor + raw : Math.max(0, slowFor - raw * 2);
-    if (slowFor > 3) glowOn = false;
+  // Går det sakte i tre sekunder, prøves det to sekunder uten glød. Blir det klart raskere, blir den av for godt.
+  // Blir det ikke raskere (mobilen holder selv igjen, f.eks. i strømsparing), slås den på igjen og får være i fred.
+  if (glowAsk === null && glowTry < 3 && clock > 4 && raw < 0.25) {
+    if (glowTry === 0) {
+      slowFor = raw > 0.026 ? slowFor + raw : Math.max(0, slowFor - raw * 2);
+      if (slowFor > 3) { glowTry = 1; glowSum = glowN = 0; }
+    } else {
+      glowSum += raw; glowN++;
+      if (glowTry === 1 && glowSum > 1) { glowBase = glowSum / glowN; glowOn = false; glowTry = 2; glowSum = glowN = 0; }
+      else if (glowTry === 2 && glowSum > 2) { glowOn = glowSum / glowN > glowBase * 0.8; glowTry = 3; }
+    }
   }
   clock += dt;
 
