@@ -190,6 +190,7 @@ export function buildPim(BAR_LIFT = 0.95) {
   const TIN_REST = V3(-0.3, COUNTER_Y + 0.15, 0.72), TIN_HOLD = V3(-0.1, 1.12, 0.58);
   const CYCLE = 15.2;
   let custom: { drink: string; mix: string; garnish: string } | null = null, served: (() => void) | null = null, prevU = 0, asleep = false;
+  let dancing = false, danceK = 0, danceBeat = 0;
   let shaking = false, t0 = -1, round = -1, lastBeat = 0, lastDrip = 0, lastCube = -1;
   const ss = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   /** Arm med albue: skulder og albue bøyes så hånda havner i punktet. */
@@ -354,6 +355,8 @@ export function buildPim(BAR_LIFT = 0.95) {
     order(look: { drink: string; mix: string; garnish: string }, done: () => void) { custom = look; served = done; t0 = -1; prevU = 0; lastCube = -1; cubes.forEach(c => (c.visible = false)); },
     /** Stengt: hun står og sover. */
     setSleep(on: boolean) { asleep = on; },
+    /** Danser litt i takt (b = hvor hardt bassen slår, 0–1). */
+    setDance(on: boolean, b: number) { dancing = on; danceBeat += (b - danceBeat) * 0.35; },
     /** I baren: køen bort, bartenderutstyret fram. */
     setShaking(on: boolean) {
       shaking = on;
@@ -380,6 +383,12 @@ export function buildPim(BAR_LIFT = 0.95) {
       }
       fig.position.y = Math.abs(Math.sin(t * 2.1)) * 0.025;
       head.rotation.z = Math.sin(t * 1.3) * 0.07;
+      danceK += ((dancing && !asleep ? 1 : 0) - danceK) * (1 - Math.exp(-4 * dt));
+      if (danceK > 0.01) { // musikken er på: hun vugger med
+        fig.position.y = danceK * (0.02 + danceBeat * 0.07) + (1 - danceK) * fig.position.y;
+        fig.rotation.z = Math.sin(t * 3.4) * 0.07 * danceK;
+        head.rotation.z = Math.sin(t * 3.4 + 0.6) * 0.16 * danceK;
+      } else fig.rotation.z = 0;
       const blink = (t % 3.7) < 0.12 ? 0.1 : 1;
       eyes.forEach(e => (e.scale.y = blink));
       if (asleep) {
@@ -389,7 +398,7 @@ export function buildPim(BAR_LIFT = 0.95) {
         fig.position.y = Math.sin(t * 0.9) * 0.012;
       }
       const waving = !asleep && t < waveUntil;
-      const target = waving ? -2.55 + Math.sin(t * 9) * 0.3 : -0.28;
+      const target = waving ? -2.55 + Math.sin(t * 9) * 0.3 : -0.28 - danceK * (0.9 + Math.sin(t * 6.8) * 0.45);
       armL.rotation.z += (target - armL.rotation.z) * (1 - Math.exp(-10 * dt));
       haloT = clamp(haloT + (haloOn ? dt : -dt) * 2.2, 0, 1);
       halo.scale.setScalar(Math.max(0.001, easeOutBack(haloT)));

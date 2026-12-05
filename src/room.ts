@@ -412,6 +412,8 @@ export function buildRoom(tableX: number, tableZ: number) {
   const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), new THREE.MeshStandardMaterial({ color: '#e8ecff', metalness: 1, roughness: 0.12, flatShading: true }));
   add(disco, KARAOKE[0] + 0.2, 3.65, KARAOKE[1]);
   const micHit = add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.6, 1.5), new THREE.MeshBasicMaterial({ visible: false })), KARAOKE[0] + 0.3, 1.3, KARAOKE[1] + 0.2);
+  const tableParty = add(new THREE.PointLight('#ff4fd8', 0, 11, 1.5), 0, 3.5, -6.2);
+  let party = 0, partyBeat = 0;
   const partyLight = add(new THREE.PointLight('#ff4fd8', 0, 9, 1.6), KARAOKE[0] + 0.2, 3.2, KARAOKE[1]);
   // Cocktails på bardisken (litt større enn i virkeligheten, så de synes)
   const drinks = new THREE.Group();
@@ -514,6 +516,8 @@ export function buildRoom(tableX: number, tableZ: number) {
       return r / 0.4;
     },
     blink() { blinkT = now; },
+    /** Festlys når musikken spiller (k = av/på 0–1, b = bassen 0–1). */
+    setParty(k: number, b: number) { party = k; partyBeat = b; },
     debug: () => ({ now, blinkT, singT, dartT }),
     sing() { singT = now; },
     update(t: number) {
@@ -523,10 +527,12 @@ export function buildRoom(tableX: number, tableZ: number) {
       balloons.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * 1.1 + i * 1.9) * 0.06; });
       now = t;
       const sk = Math.max(0, 1 - (t - singT) / 5);
-      disco.rotation.y = t * 0.6 + (t - singT < 5 ? (t - singT) * 6 * sk : 0);
+      disco.rotation.y = t * (0.6 + party * 1.6) + (t - singT < 5 ? (t - singT) * 6 * sk : 0);
+      tableParty.intensity = party * (14 + partyBeat * 34);
+      if (party > 0) tableParty.color.setHSL((t * 0.12) % 1, 1, 0.6);
       partyLight.intensity = sk * 60 * (0.6 + 0.4 * Math.sin(t * 14));
       if (sk > 0) partyLight.color.setHSL((t * 0.9) % 1, 1, 0.6);
-      flagRows.forEach((r, i) => (r.rotation.x = Math.sin(t * 0.9 + i * 1.3) * 0.07));
+      flagRows.forEach((r, i) => (r.rotation.x = Math.sin(t * (0.9 + party * 1.2) + i * 1.3) * (0.07 + party * 0.05)));
       const bk = t - blinkT;
       lids.forEach(l => (l.visible = bk < 0.16 || (bk > 0.34 && bk < 0.5)));
       const d = darts[dartN], dk = Math.min(1, (t - dartT) / 0.38);

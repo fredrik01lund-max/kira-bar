@@ -6,7 +6,7 @@ import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound, setRain, dartHit, growl, jingle } from './sound';
 import { loadWeather } from './weather';
-import { musicOn, setMusic, setInside } from './music';
+import { musicOn, setMusic, setInside, musicPlaying, beat } from './music';
 import { greeting, addGame, verdict, record } from './memory';
 import { INFO, SECTIONS, PIM_LINES, GAME_LINES, MENU, LOOKS, SECRET_LINES } from './content';
 import { loadMatches, tickerLines } from './matches';
@@ -593,7 +593,7 @@ const canPlay = () => mode === 'table' && !fly;
 // Hemmeligheter: trykk på dartskiva, dragen eller mikrofonen
 const secretRay = new THREE.Raycaster();
 const any = (a: string[]) => a[Math.floor(Math.random() * a.length)];
-let secretAt = -9;
+let secretAt = -9, partyK = 0;
 function secret(e: PointerEvent) {
   if (fly || mode === 'street' || game.active || clock - secretAt < 0.5) return false;
   secretRay.setFromCamera(toNdc(e), camera);
@@ -690,6 +690,10 @@ function frame(now: number) {
   else { pim.group.position.lerpVectors(pimA, pimB, k2); pim.group.rotation.y = pimRotB * k2; }
   look += ((mode === 'table' ? (portrait ? 0.3 : 0.1) : 0) - look) * (1 - Math.exp(-4 * dt));
   pim.lookUp(look);
+  const bt = calm ? 0 : beat();
+  partyK += ((musicPlaying() && !calm ? 1 : 0) - partyK) * (1 - Math.exp(-2 * dt));
+  room.setParty(partyK, bt);
+  pim.setDance(musicPlaying() && !calm && mode === 'table' && !game.active, bt);
   pim.update(clock, dt);
   const clutter = !(portrait && inK > 0.5);
   pendants.forEach((p, i) => { p.visible = clutter; p.rotation.z = calm ? 0 : Math.sin(clock * 1.2 + i * 2) * 0.04; });
@@ -734,4 +738,4 @@ fillStrip(1); // så stripa har riktig høyde når kameraet regnes ut
 layout();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__kira = { room, table, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
+if (import.meta.env.DEV) (window as any).__kira = { beat, room, table, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
