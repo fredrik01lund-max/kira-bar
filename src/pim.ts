@@ -86,10 +86,32 @@ export function buildPim() {
   // Målene er i modellens egne mål (1,6 høy, ansiktet mot +z).
   const faceU = { value: new THREE.Vector4() }; // venstre øye lukket, høyre øye lukket, glad bue, åpen munn
   let faceMesh: THREE.SkinnedMesh | null = null;
+  const jewels: THREE.Object3D[] = [];
+  /** Utseendet etter bildene av Pim: x = hårfargen (0 = som tegnet, 1 = lyst brunt med rosa lengder), y = røde lepper, z = vis hårmasken (feilsøking). */
+  const lookU = { value: new THREE.Vector4(1, 1, 0, 0) };
   const FACE_GLSL = /* glsl */`
   #ifdef USE_MAP
   {
     float front = step(0.09, vRest.z);
+    // håret: alt som følger hodet og ikke er hud, får ny farge (mørkt blir lyst brunt, det rosa blir lysere rosa)
+    {
+      vec3 c = diffuseColor.rgb;
+      float r = max(c.r, 0.001);
+      // ikke leppene, nesa og øynene; brynene farges for seg (mørkere enn håret)
+      vec2 eb = vec2(abs(abs(vRest.x + 0.0006) - 0.03756) / 0.027, abs(vRest.y - 1.3942) / 0.012);
+      float inFace = front * max(step(abs(vRest.x), 0.06) * step(1.3, vRest.y) * step(vRest.y, 1.376), step(max(eb.x, eb.y), 1.0));
+      float brow = front * step(abs(vRest.x), 0.057) * step(1.4062, vRest.y) * step(vRest.y, 1.44);
+      float hair = smoothstep(0.03, 0.12, vHair) * (1.0 - smoothstep(0.22, 0.36, c.g / r)) * (1.0 - inFace);
+      float pk = smoothstep(0.08, 0.18, c.b / r);
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float sh = clamp(lum / mix(0.04, 0.235, pk), 0.45, mix(1.35, 1.05, pk));
+      vec3 nc = mix(mix(vec3(0.40, 0.21, 0.09), vec3(0.15, 0.065, 0.03), brow), vec3(0.80, 0.26, 0.40), pk * (1.0 - brow)) * sh;
+      diffuseColor.rgb = mix(c, nc, hair * uLook.x);
+      if (uLook.z > 0.5) diffuseColor.rgb = mix(c, vec3(1.0, 0.0, 1.0), hair);
+      // leppene: rødere
+      float lips = front * step(abs(vRest.x), 0.036) * step(1.3, vRest.y) * step(vRest.y, 1.342) * (1.0 - smoothstep(0.2, 0.34, c.g / r));
+      diffuseColor.rgb = mix(diffuseColor.rgb, c * vec3(0.95, 0.5, 0.55), lips * uLook.y);
+    }
     // øyelokk: hud tegnes over øyet ovenfra (og nedenfra når det lukkes helt), med en mørk vippestrek i kanten
     float sx = vRest.x + 0.0006;
     vec2 d = vec2((abs(sx) - 0.03756) / 0.0235, (vRest.y - 1.3942) / 0.0125);
@@ -137,13 +159,18 @@ export function buildPim() {
     g.morphAttributes.position = [new THREE.Float32BufferAttribute(smile, 3), new THREE.Float32BufferAttribute(open, 3)];
     g.morphTargetsRelative = true;
     g.setAttribute('aLow', new THREE.Float32BufferAttribute(low, 1));
+    // hvor mye hvert punkt følger hodet (håret og hestehalen gjør det, klærne gjør det ikke)
+    const hair = new Float32Array(n), si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const headB = new Set(mesh.skeleton.bones.map((b, i) => (/Head/.test(b.name) ? i : -1)).filter(i => i >= 0));
+    for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) if (headB.has(si.getComponent(i, j))) hair[i] += sw.getComponent(i, j);
+    g.setAttribute('aHair', new THREE.Float32BufferAttribute(hair, 1));
     mesh.updateMorphTargets();
     const mm = mesh.material as THREE.MeshStandardMaterial;
     mm.onBeforeCompile = sh => {
-      sh.uniforms.uFace = faceU;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLow;\nvarying float vLow;\nvarying vec3 vRest;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = aLow;\nvRest = position;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFace;\nvarying float vLow;\nvarying vec3 vRest;')
+      sh.uniforms.uFace = faceU; sh.uniforms.uLook = lookU;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLow;\nattribute float aHair;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = aLow;\nvHair = aHair;\nvRest = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFace;\nuniform vec4 uLook;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + FACE_GLSL);
     };
     mm.customProgramCacheKey = () => 'pim-ansikt';
@@ -307,6 +334,20 @@ export function buildPim() {
     const spine = [B('Spine'), B('Spine1'), B('Spine2')], neck = B('Neck'), head = B('Head');
     const touched = [...spine, neck, head, ...arms.flatMap(a => [a.up, a.fo, a.ha])];
     rig = { mixer, act, spine, neck, head, headQ0: figQuat(head, new THREE.Quaternion()).invert(), arms, touched, saved: touched.map(b => b.quaternion.clone()), dur };
+    // Smykker, som på bildene av henne: perlekjede og en perle i hvert øre. Litt større enn ekte, ellers synes de ikke.
+    const pearl = new THREE.MeshStandardMaterial({ color: '#f7f0e8', roughness: 0.22, metalness: 0.05 });
+    const wear = (o: THREE.Object3D, x: number, y: number, z: number, bone: THREE.Object3D) => {
+      o.position.set(x, y, z).multiplyScalar(SCALE); o.scale.setScalar(SCALE);
+      fig.add(o); fig.updateWorldMatrix(true, true); bone.attach(o); jewels.push(o);
+    };
+    const NB = 24, beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0055, 10, 8), pearl, NB);
+    for (let i = 0; i < NB; i++) {
+      const a = (i / NB) * Math.PI * 2;
+      beads.setMatrixAt(i, bm.makeTranslation(0.063 * Math.sin(a), 1.252 - 0.014 * Math.cos(a), 0.014 + 0.061 * Math.cos(a)));
+    }
+    beads.frustumCulled = false;
+    wear(beads, 0, 0, 0, neck);
+    for (const sx of [-1, 1]) wear(new THREE.Mesh(new THREE.SphereGeometry(0.0075, 12, 10), pearl), sx * 0.081, 1.338, 0.03, head);
   });
 
   // ---------- Det hun vil denne ramma (settes av stå/bartender, utføres av solve) ----------
@@ -864,7 +905,7 @@ export function buildPim() {
     group: g,
     headTop: new THREE.Vector3(0, 2.95, 0),
     /** Til feilsøking i utviklingsmodus. */
-    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; }, face, expr: (o: Partial<typeof want> | null) => { faceForce = o; } }; },
+    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, look: lookU.value, jewels, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; }, face, expr: (o: Partial<typeof want> | null) => { faceForce = o; } }; },
     setHalo(on: boolean) { haloOn = on; },
     /** Vipp hodet litt bakover når kameraet står høyere enn henne. */
     lookUp(a: number) { lookA = a; },
