@@ -130,6 +130,7 @@ function layout() {
   pimA.set(0, 0, TZ - hz - 0.6);
   if (portrait) pimB.set(0.6, 0, TZ - hz - 0.7); else pimB.set(1.0, 0, TZ - hz - 0.6);
   pimRotB = portrait ? -0.2 : -0.12;
+  pim.setRail(TZ - ((portrait ? L : W) / 2 + 0.46) * TS, table.group.position.y + (FELT_Y + 0.17) * TS); // ytterkanten av vanten nærmest henne
   pendants.forEach(p => p.position.set(portrait ? 0 : p.userData.side * 0.85, 4.4, TZ + (portrait ? p.userData.side * 0.85 : 0)));
   const pts = [P(-hx, FY, TZ - hz), P(hx, FY, TZ - hz), P(-hx, FY, TZ + hz), P(hx, FY, TZ + hz)];
   // Kameraet står lavt og ser over bordet inn mot bakveggen og baren. Kulehylla nederst holdes fri.

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mat, easeOutBack, clamp } from './util';
-import { rattle, clink, trickle } from './sound';
+import { rattle, clink, trickle, clack } from './sound';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** Hvor høyt Pim står løftet bak disken i baren (disken skal være i hoftehøyde). */
-export const BAR_LIFT = 0.36;
+export const BAR_LIFT = 0.42;
 /** Hvor langt bak forkanten av disken hun står. */
 export const BAR_BACK = 1.25;
 
@@ -15,20 +15,21 @@ const UP = V3(0, 1, 0);
 /** Et grep: tingen (sted + retning), hvilken side av den håndflata ligger mot, hvor langt opp på den, og hvor tykk den er. */
 type Grip = { id: number; p: THREE.Vector3; q: THREE.Quaternion; side: THREE.Vector3; along: number; rad: number };
 /** Hva en arm skal gjøre denne ramma. */
-type Spec = { ik: number; free: THREE.Vector3; palm: THREE.Vector3 | null; grip: Grip | null; curl: number };
+type Spec = { ik: number; free: THREE.Vector3; palm: THREE.Vector3 | null; grip: Grip | null; lock: number; curl: number };
 type Arm = {
   sh: THREE.Object3D; up: THREE.Object3D; fo: THREE.Object3D; ha: THREE.Object3D;
   L1: number; L2: number; palm: number; seg: number; h: number; cs: number;
   upQ0: THREE.Quaternion; upD0: THREE.Vector3; foL0: THREE.Quaternion; foAx: THREE.Vector3; haL0: THREE.Quaternion;
   handOff: THREE.Quaternion;
   fingers: { b: THREE.Object3D; q0: THREE.Quaternion; ax: THREE.Vector3; k: number }[];
-  w: number; gk: number; gid: number; curl: number; W: THREE.Vector3; Q: THREE.Quaternion; ex: number; gap: number;
+  w: number; gk: number; gt: number; gid: number; curl: number; W: THREE.Vector3; V: THREE.Vector3; Tp: THREE.Vector3; Q: THREE.Quaternion; ex: number; gap: number;
 };
 
 /**
  * Pim som animasjonsfigur. 3D-modellen er laget fra Fredriks tegning av henne og har et vanlig menneskeskjelett
- * (44 ledd med fingre). Kroppen spiller ferdige bevegelsesklipp (stå, vinke, danse, juble). Armene kan i tillegg
- * styres mot et punkt (skulder, albue og håndledd regnes ut), og hendene lukker seg rundt det hun holder.
+ * (44 ledd med fingre). Kroppen spiller utsnitt av ferdige bevegelsesklipp (stå, vinke, danse, juble), valgt så hun
+ * står vendt mot deg. Armene kan i tillegg styres mot et punkt (skulder, albue og håndledd regnes ut), hånda
+ * strekker seg rolig fram til tingen før den griper, og fingrene lukker seg rundt det hun holder.
  * Høyde 2,5 enheter (≈ 1,6 m), ansiktet mot +z. Arm 0 er på -x, arm 1 på +x.
  */
 export function buildPim() {
@@ -50,7 +51,7 @@ export function buildPim() {
   let rig: {
     mixer: THREE.AnimationMixer; act: Record<string, THREE.AnimationAction>;
     spine: THREE.Object3D[]; neck: THREE.Object3D; head: THREE.Object3D; headQ0: THREE.Quaternion; arms: Arm[];
-    touched: THREE.Object3D[]; saved: THREE.Quaternion[];
+    touched: THREE.Object3D[]; saved: THREE.Quaternion[]; dur: Record<string, number>;
   } | null = null;
   const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tq3 = new THREE.Quaternion(), eu = new THREE.Euler();
   const bm = new THREE.Matrix4();
@@ -71,7 +72,7 @@ export function buildPim() {
     figQuat(b.parent, tq2);
     b.quaternion.premultiply(tq3.copy(tq2).invert().multiply(q).multiply(tq2));
   };
-  const tA = V3(), tB = V3(), S = V3(), F = V3(), K = V3(), N = V3(), Wt = V3(), nrm = V3(), axis = V3(), upDir = V3(), foDir = V3(), pole = V3();
+  const tA = V3(), tB = V3(), tC = V3(), S = V3(), F = V3(), K = V3(), N = V3(), Wt = V3(), nrm = V3(), axis = V3(), upDir = V3(), foDir = V3(), pole = V3();
   /** Retningen som har fingrene langs F, tommelsida langs K og håndflata mot N. */
   const frame = (f: THREE.Vector3, k: THREE.Vector3, n: THREE.Vector3, h: number, out: THREE.Quaternion) =>
     out.setFromRotationMatrix(bm.makeBasis(f, k, tA.copy(n).multiplyScalar(h)));
@@ -95,37 +96,75 @@ export function buildPim() {
     });
     const B = (n: string) => { const b = bones.get(n); if (!b) throw new Error('Pim mangler leddet ' + n); return b; };
 
-    // Klippene: hun skal stå på stedet, og fingrene styres herfra (ikke av klippene)
-    const hips = B('Hips');
-    const act: Record<string, THREE.AnimationAction> = {};
+    // Klippene: bare utsnittene der hun står vendt mot deg. Fingrene styres herfra (ikke av klippene).
+    const hips = B('Hips'), hipsQ0i = hips.quaternion.clone().invert();
+    const act: Record<string, THREE.AnimationAction> = {}, dur: Record<string, number> = {};
     const mixer = new THREE.AnimationMixer(model);
-    // Hvert klipp snus så hun står vendt fram, og flyttes så det går rundt midten av der hun står (da sklir ikke føttene).
-    const TURN: Record<string, [number, number]> = { idle: [0.55, 1], wave: [0.05, 1], cheer: [0, 1], dance: [0.1, 0.5] }; // [snu, hvor mye hun flytter seg]
-    for (const clip of gltf.animations) {
-      const [turn, travel] = TURN[clip.name] ?? [0, 1], co = Math.cos(turn), si = Math.sin(turn);
-      const qy = new THREE.Quaternion().setFromAxisAngle(UP, turn), qk = new THREE.Quaternion();
+    const FPS = 12, qk = new THREE.Quaternion(), qy = new THREE.Quaternion(), q1 = new THREE.Quaternion(), fw = V3();
+    /**
+     * win = utsnittet (sekunder i klippet), yaw = hvor mye av snuingen som beholdes, travel = hvor mye hun flytter seg,
+     * off = liten ekstra dreining, seam = slutten jevnes mot starten så utsnittet kan gå i ring.
+     */
+    const CLIPS: Record<string, { win: [number, number]; yaw: number; travel: number; off?: number; seam?: number }> = {
+      idle: { win: [4.08, 5.17], yaw: 1, travel: 1, off: 0.06 },  // den rolige delen av «står og prater»
+      wave: { win: [1.58, 4.0], yaw: 1, travel: 1 },              // armen oppe, vinker, og ned igjen
+      cheer: { win: [0, 2.75], yaw: 0.35, travel: 1 },            // hopper med armene i været (før hun vrir seg bort)
+      dance: { win: [0, 6.83], yaw: 0.5, travel: 0.8, seam: 0.42 }, // før hun snurrer rundt
+    };
+    for (const src of gltf.animations) {
+      const cf = CLIPS[src.name];
+      if (!cf) continue;
+      const clip = THREE.AnimationUtils.subclip(src, src.name, Math.round(cf.win[0] * FPS) - 0.5, Math.round(cf.win[1] * FPS) + 0.5, FPS);
+      const part = (tr: THREE.KeyframeTrack) => { const dot = tr.name.lastIndexOf('.'); return [tr.name.slice(0, dot).replace(/^mixamorig:?/, ''), tr.name.slice(dot + 1)]; };
       clip.tracks = clip.tracks.filter(tr => {
-        const dot = tr.name.lastIndexOf('.'), prop = tr.name.slice(dot + 1), n = tr.name.slice(0, dot).replace(/^mixamorig:?/, '');
-        if (prop === 'scale') return false;
-        if (/Hand(Thumb|Middle|Index|Ring|Pinky)/.test(n)) return false;
-        const v = tr.values;
-        if (prop === 'position') {
-          if (n !== 'Hips') return false;
-          let mx = 0, mz = 0;
-          for (let i = 0; i < v.length; i += 3) { mx += v[i]; mz += v[i + 2]; }
-          mx /= v.length / 3; mz /= v.length / 3;
-          for (let i = 0; i < v.length; i += 3) {
-            const dx = (v[i] - mx) * travel, dz = (v[i + 2] - mz) * travel;
-            v[i] = hips.position.x + dx * co + dz * si;
-            v[i + 2] = hips.position.z - dx * si + dz * co;
-          }
-        } else if (n === 'Hips') for (let i = 0; i < v.length; i += 4) qk.fromArray(v, i).premultiply(qy).toArray(v, i);
-        return true;
+        const [n, prop] = part(tr);
+        return prop !== 'scale' && !/Hand(Thumb|Middle|Index|Ring|Pinky)/.test(n) && (prop !== 'position' || n === 'Hips');
       });
+      // Hofta: snu utsnittet så hun i snitt står vendt rett fram, og demp snuingen underveis
+      let turn = 0;
+      for (const tr of clip.tracks) {
+        const [n, prop] = part(tr), v = tr.values;
+        if (n !== 'Hips' || prop !== 'quaternion') continue;
+        const yaw: number[] = [];
+        for (let i = 0; i < v.length; i += 4) {
+          fw.set(0, 0, 1).applyQuaternion(qk.fromArray(v, i).multiply(hipsQ0i));
+          let y = Math.atan2(fw.x, fw.z);
+          if (yaw.length) y += Math.round((yaw[yaw.length - 1] - y) / (2 * Math.PI)) * 2 * Math.PI;
+          yaw.push(y);
+        }
+        turn = -yaw.reduce((a, b) => a + b, 0) / yaw.length + (cf.off ?? 0);
+        yaw.forEach((y, i) => qk.fromArray(v, i * 4).premultiply(qy.setFromAxisAngle(UP, (y + turn) * cf.yaw - y)).toArray(v, i * 4));
+      }
+      for (const tr of clip.tracks) {
+        const [n, prop] = part(tr), v = tr.values;
+        if (n !== 'Hips' || prop !== 'position') continue;
+        // rundt midten av der hun står (da sklir ikke føttene når klippet blandes inn)
+        const co = Math.cos(turn), si = Math.sin(turn);
+        let mx = 0, mz = 0;
+        for (let i = 0; i < v.length; i += 3) { mx += v[i]; mz += v[i + 2]; }
+        mx /= v.length / 3; mz /= v.length / 3;
+        for (let i = 0; i < v.length; i += 3) {
+          const dx = (v[i] - mx) * cf.travel, dz = (v[i + 2] - mz) * cf.travel;
+          v[i] = hips.position.x + dx * co + dz * si;
+          v[i + 2] = hips.position.z - dx * si + dz * co;
+        }
+      }
+      if (cf.seam) for (const tr of clip.tracks) {
+        const v = tr.values, tm = tr.times, st = v.length / tm.length, end = tm[tm.length - 1];
+        for (let j = 1; j < tm.length; j++) {
+          const w = ss(end - cf.seam, end, tm[j]);
+          if (w <= 0) continue;
+          if (st === 4) qk.fromArray(v, j * 4).slerp(q1.fromArray(v, 0), w).toArray(v, j * 4);
+          else for (let c = 0; c < st; c++) v[j * st + c] += (v[c] - v[j * st + c]) * w;
+        }
+      }
       const a = mixer.clipAction(clip);
+      if (clip.name === 'idle') a.setLoop(THREE.LoopPingPong, Infinity);
+      if (clip.name === 'wave' || clip.name === 'cheer') a.timeScale = 0; // tida settes herfra
       a.play();
       a.setEffectiveWeight(clip.name === 'idle' ? 1 : 0);
       act[clip.name] = a;
+      dur[clip.name] = clip.duration;
     }
 
     // Armene målt i hvilestilling
@@ -158,35 +197,34 @@ export function buildPim() {
       return {
         sh, up, fo, ha, L1: pFo.distanceTo(pUp), L2: pHa.distanceTo(pFo), palm: pMid.distanceTo(pHa) * 0.88, seg: figPos(B(side + 'HandMiddle2'), V3()).distanceTo(pMid), h, cs,
         upQ0, upD0: pFo.clone().sub(pUp).normalize(), foL0: fo.quaternion.clone(), foAx: ha.position.clone().normalize(), haL0: ha.quaternion.clone(),
-        handOff, fingers, w: 0, gk: 0, gid: 0, curl: 0.3, W: pHa.clone(), Q: haQ0.clone(), ex: 0, gap: 0,
+        handOff, fingers, w: 0, gk: 0, gt: 0, gid: 0, curl: 0.3, W: pHa.clone(), V: V3(), Tp: pHa.clone(), Q: haQ0.clone(), ex: 0, gap: 0,
       } as Arm;
     });
     const spine = [B('Spine'), B('Spine1'), B('Spine2')], neck = B('Neck'), head = B('Head');
     const touched = [...spine, neck, head, ...arms.flatMap(a => [a.up, a.fo, a.ha])];
-    rig = { mixer, act, spine, neck, head, headQ0: figQuat(head, new THREE.Quaternion()).invert(), arms, touched, saved: touched.map(b => b.quaternion.clone()) };
+    rig = { mixer, act, spine, neck, head, headQ0: figQuat(head, new THREE.Quaternion()).invert(), arms, touched, saved: touched.map(b => b.quaternion.clone()), dur };
   });
 
   // ---------- Det hun vil denne ramma (settes av stå/bartender, utføres av solve) ----------
-  const spec: Spec[] = [0, 1].map(() => ({ ik: 0, free: V3(), palm: null, grip: null, curl: 0.2 }));
+  const spec: Spec[] = [0, 1].map(() => ({ ik: 0, free: V3(), palm: null, grip: null, lock: 0, curl: 0.25 }));
+  /** Raske tillegg til ryggen (takten i shakingen), uten demping. */
+  const fast = { lean: 0, twist: 0 };
   const body = { lean: 0, twist: 0, yaw: 0, pitch: 0, roll: 0 }, bodyW = { lean: 0, twist: 0, yaw: 0, pitch: 0, roll: 0 };
   const focus = V3(), headAt = V3();
   /** Hvor hun ser: 0 = som klippet, 1 = på punktet focus, 2 = i retningen aimYaw/aimPitch. */
-  let aim = 0, aimYaw = 0, aimPitch = 0;
+  let aim = 0, aimYaw = 0, aimPitch = 0, aimW = 1; // aimW = hvor mye av hodet hun styrer selv (resten er klippet)
 
   /** Skulder, albue og håndledd så hånda havner der den skal, og fingrene rundt det hun holder. */
   function solveArm(i: number, dt: number) {
     const a = rig!.arms[i], sp = spec[i];
-    const id = sp.grip ? sp.grip.id : 0;
-    if (id !== a.gid) { a.gid = id; a.gk = 0; }
-    a.gk = id ? Math.min(1, a.gk + dt / 0.22) : 0;
-    const gs = a.gk * a.gk * (3 - 2 * a.gk);
-    const k = 1 - Math.exp(-(12 + 700 * gs * gs * gs) * dt);
-    // fingrene styres alltid herfra
-    const curlWant = sp.grip ? clamp(a.seg / (sp.grip.rad + 0.02), 0.2, 0.9) : sp.curl; // fingrene legger seg rundt tykkelsen
+    const id = sp.grip ? sp.grip.id : sp.lock;
+    if (id !== a.gid) { a.gid = id; a.gk = 0; a.gt = 0; }
+    // fingrene styres alltid herfra: åpen hånd på vei mot tingen, lukket rundt den når hun har tak
+    const curlWant = sp.grip ? (a.gk > 0 ? clamp(a.seg / (sp.grip.rad + 0.02), 0.2, 0.9) : 0.1) : sp.curl;
     a.curl += (curlWant - a.curl) * (1 - Math.exp(-14 * dt));
     for (const f of a.fingers) f.b.quaternion.copy(f.q0).multiply(tq.setFromAxisAngle(f.ax, a.curl * f.k));
-    if (a.w < 0.002 && sp.ik <= 0) { a.w = 0; a.ex = 0; return; }
-    if (a.w < 0.002) { figPos(a.ha, a.W); figQuat(a.ha, a.Q); } // armen tas over fra klippet der den er
+    if (a.w < 0.002 && sp.ik <= 0) { a.w = 0; a.ex = 0; a.gk = 0; return; }
+    if (a.w < 0.002) { figPos(a.ha, a.W); figQuat(a.ha, a.Q); a.V.set(0, 0, 0); a.Tp.copy(a.W); } // armen tas over fra klippet der den er
     a.w += (sp.ik - a.w) * (1 - Math.exp(-7 * dt));
     figPos(a.up, S);
     let hasQ = false;
@@ -208,7 +246,22 @@ export function buildPim() {
       frame(F, K, N, a.h, qT).multiply(a.handOff);
       hasQ = true;
     } else Wt.copy(sp.free);
-    a.W.lerp(Wt, k);
+    // Hånda glir mot målet som en dempet fjær: den starter mykt, og bremser mykt
+    const om = 10, e = Math.exp(-om * dt);
+    tA.copy(a.W).sub(Wt);
+    tB.copy(a.V).addScaledVector(tA, om).multiplyScalar(dt);
+    a.V.addScaledVector(tB, -om).multiplyScalar(e);
+    a.W.copy(Wt).add(tA.add(tB).multiplyScalar(e));
+    // Når hånda er framme ved tingen, tar hun tak, og da følger hånda tingen helt nøyaktig
+    if (id) { a.gt += dt; if (a.gk > 0 || a.W.distanceTo(Wt) < 0.04 || a.gt > 0.8) a.gk = Math.min(1, a.gk + dt / 0.15); } else a.gk = 0;
+    const gs = a.gk * a.gk * (3 - 2 * a.gk);
+    if (gs > 0) {
+      a.W.lerp(Wt, gs);
+      tC.copy(Wt).sub(a.Tp).divideScalar(Math.max(dt, 1e-3)).clampLength(0, 3); // farten til tingen, så hånda slipper mykt
+      a.V.lerp(tC, gs);
+    }
+    a.Tp.copy(Wt);
+    const k = 1 - Math.exp(-(9 + 600 * gs * gs * gs) * dt);
     // to ledd: overarm og underarm
     nrm.copy(a.W).sub(S);
     const len = nrm.length(), max = a.L1 + a.L2;
@@ -217,7 +270,8 @@ export function buildPim() {
     const L = clamp(len, Math.abs(a.L1 - a.L2) + 0.03, max * 0.995);
     nrm.divideScalar(len || 1);
     const ang = Math.acos(clamp((a.L1 * a.L1 + L * L - a.L2 * a.L2) / (2 * a.L1 * L), -1, 1));
-    pole.set(i ? 0.8 : -0.8, -0.6 + 0.8 * ss(-0.3, 0.1, a.W.y - S.y), -0.3).normalize(); // albuen ut og ned; ut til sida når hånda er høyt
+    const hi = ss(0, 0.3, a.W.y - S.y);
+    pole.set((i ? 1 : -1) * (0.3 + 0.6 * hi), -1 + 0.5 * hi, -0.25).normalize(); // albuen ned langs sida; ut først når hånda er over skulderen
     axis.crossVectors(nrm, pole).normalize();
     upDir.copy(nrm).applyAxisAngle(axis, ang);
     foDir.copy(nrm).multiplyScalar(L).addScaledVector(upDir, -a.L1).normalize();
@@ -245,13 +299,16 @@ export function buildPim() {
     a.ha.quaternion.slerp(hl, a.w);
   }
 
-  /** Ryggen lener og vrir seg, og hodet ser dit hun jobber. */
-  function solveBody(dt: number) {
+  /** Ryggen lener og vrir seg, hun puster, og hodet ser dit hun jobber. */
+  function solveBody(t: number, dt: number) {
     const r = rig!;
-    const k = 1 - Math.exp(-6 * dt);
+    const k = 1 - Math.exp(-5 * dt);
     body.lean += (bodyW.lean - body.lean) * k; body.twist += (bodyW.twist - body.twist) * k; body.roll += (bodyW.roll - body.roll) * k;
-    if (Math.abs(body.lean) > 1e-3 || Math.abs(body.twist) > 1e-3)
-      for (const b of r.spine) rotFig(b, tq.setFromEuler(eu.set(body.lean / 3, body.twist / 3, 0, 'YXZ')));
+    const lean = (body.lean + fast.lean) / 3, twist = (body.twist + fast.twist) / 3;
+    const br = Math.sin(t * 1.7), sw = Math.sin(t * 0.53 + 1) * 0.008; // pust, og en liten langsom gynging
+    rotFig(r.spine[0], tq.setFromEuler(eu.set(lean, twist, sw, 'YXZ')));
+    rotFig(r.spine[1], tq.setFromEuler(eu.set(lean - br * 0.01, twist, sw, 'YXZ')));
+    rotFig(r.spine[2], tq.setFromEuler(eu.set(lean - br * 0.012, twist, 0, 'YXZ')));
     if (aim) {
       // hvor ansiktet peker nå (etter klippet og ryggen), og hvor mye som mangler på dit hun vil se
       tA.set(0, 0, 1).applyQuaternion(figQuat(r.head, tq).multiply(r.headQ0));
@@ -259,18 +316,19 @@ export function buildPim() {
       if (aim === 1) {
         figPos(r.head, headAt);
         tA.copy(focus).sub(headAt);
-        aimYaw = Math.atan2(tA.x, tA.z); aimPitch = -Math.atan2(tA.y, Math.hypot(tA.x, tA.z)) * 0.85;
+        aimYaw = Math.atan2(tA.x, tA.z); aimPitch = -Math.atan2(tA.y, Math.hypot(tA.x, tA.z)) * 0.55; // øynene tar resten
       }
-      bodyW.yaw = clamp(aimYaw - fy, -0.9, 0.9);
-      bodyW.pitch = clamp(aimPitch - fp, -0.6, 0.9);
+      bodyW.yaw = clamp(aimYaw - fy, -0.9, 0.9) * aimW;
+      bodyW.pitch = clamp(aimPitch - fp, -0.6, 0.7) * aimW;
     }
     body.yaw += (bodyW.yaw - body.yaw) * k; body.pitch += (bodyW.pitch - body.pitch) * k;
     rotFig(r.neck, tq.setFromEuler(eu.set(body.pitch * 0.35, body.yaw * 0.35, body.roll * 0.35, 'YXZ')));
     rotFig(r.head, tq.setFromEuler(eu.set(body.pitch * 0.65, body.yaw * 0.65, body.roll * 0.65, 'YXZ')));
   }
 
-  // ---------- Køen: står på gulvet, hun holder rundt den med hånda på +x ----------
-  const CUE_BASE = V3(0.47, 0, 0.3), CUE_HOLD = V3(0.43, 1.47, 0.27), SH1_REST = V3(0.19, SH_Y, 0.03);
+  // ---------- Køen: står på gulvet, hun holder rundt den med hånda på +x. Når hun danser eller jubler,
+  // lar hun den tippe fram mot kanten av biljardbordet, og tar den igjen etterpå. ----------
+  const CUE_BASE = V3(0.5, 0, 0.45), CUE_HOLD = V3(0.43, 1.47, 0.27), SH1_REST = V3(0.19, SH_Y, 0.03);
   const cue = new THREE.Group();
   cue.position.copy(CUE_BASE);
   cue.visible = false; // vises når hun selv er lastet inn, så køen ikke står alene
@@ -279,10 +337,13 @@ export function buildPim() {
   add(new THREE.CylinderGeometry(0.024, 0.022, 0.06, 10), mat('#7fd4ff'), 0, 2.52, 0, cue);
   const SIDE = [V3(-0.92, 0, -0.38).normalize(), V3(0.92, 0, -0.38).normalize()];
   const cueGrip: Grip = { id: 1, p: cue.position, q: cue.quaternion, side: V3(0.55, 0, -0.83).normalize(), along: 1.47, rad: 0.034 };
-  let cueK = 1;
+  const holdDir = V3(), leanDir = V3();
+  /** Kanten av biljardbordet i verden (z og høyde); settes av main når bordet er plassert. */
+  let rail: { z: number; y: number } | null = null;
+  let cueK = 1, reachT = 0;
 
   // ---------- Bartenderen: is, flasker, shaker, glass og stråle (bare synlig når hun står i baren) ----------
-  // Alt står på diskplata (1,725 over gulvet), tett inntil henne så hun rekker det uten å strekke seg.
+  // Alt står på diskplata, tett inntil henne, så hun jobber med albuene ned langs sida og hendene under skulderhøyde.
   const bar = new THREE.Group();
   bar.visible = false;
   g.add(bar);
@@ -295,10 +356,11 @@ export function buildPim() {
   const lathe = (pts: number[][]) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 14);
   const tin = new THREE.Group();
   add(new THREE.CylinderGeometry(0.085, 0.062, 0.3, 16), steel, 0, 0, 0, tin);
+  // lokket er en egen ting: det ligger på disken til hun setter det på
   const lid = new THREE.Group();
   add(new THREE.CylinderGeometry(0.05, 0.086, 0.1, 16), steel, 0, 0.2, 0, lid);
   add(new THREE.CylinderGeometry(0.035, 0.04, 0.07, 12), steel, 0, 0.28, 0, lid);
-  tin.add(lid);
+  const LID_TOP = 0.327;
   // to flasker: sprit (rav) og en mindre med farget mikser
   const spirit = new THREE.Group();
   add(lathe([[0.055, -0.2], [0.06, -0.18], [0.06, 0.05], [0.03, 0.14], [0.022, 0.17], [0.022, 0.27]]), mat('#8a4b12', { roughness: 0.15 }), 0, 0, 0, spirit);
@@ -319,7 +381,7 @@ export function buildPim() {
   const stream = add(new THREE.CylinderGeometry(0.012, 0.012, 1, 8), streamM, 0, 0, 0, bar);
   stream.castShadow = false;
   // glasset står midt på disken foran henne
-  const GLASS = V3(0.04, COUNTER_Y, 0.56), GLASS_S = 0.8, RIM = 0.34 * GLASS_S;
+  const GLASS = V3(0.04, COUNTER_Y, 0.56), GLASS_S = 0.72, RIM = 0.34 * GLASS_S;
   const glass = new THREE.Group();
   add(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 16), clear, 0, 0.006, 0, glass);
   add(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 8), clear, 0, 0.1, 0, glass);
@@ -327,7 +389,7 @@ export function buildPim() {
   const drink = add(new THREE.ConeGeometry(0.13, 0.13, 24).rotateX(Math.PI).translate(0, 0.065, 0), drinkM, 0, 0.205, 0, glass);
   const garnish = add(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 14), garnishM, 0.12, 0.34, 0, glass);
   garnish.rotation.z = Math.PI / 2;
-  bar.add(tin, spirit, mixer, glass);
+  bar.add(tin, lid, spirit, mixer, glass);
 
   /** Fire drinker på rundgang: farge i glasset, farge på mikseren, pynt. */
   const ROUNDS = [
@@ -338,24 +400,30 @@ export function buildPim() {
   ];
   const SPIRIT_COL = '#f0d9a0';
 
-  const tinPos = V3(), tinWant = V3(), tinQ = new THREE.Quaternion(), tinQW = new THREE.Quaternion();
-  const tmp = V3(), tmp2 = V3(), q = new THREE.Quaternion();
-  const SHAKE_AXIS = V3(0.25, 0.5, 0.83).normalize(), POUR_TIN = V3(-0.86, -0.45, 0.25).normalize(), POUR_BOT = V3(-0.92, -0.38, 0).normalize();
-  const TIN_REST = V3(-0.2, COUNTER_Y + 0.15, 0.44), TIN_HOLD = V3(-0.08, COUNTER_Y + 0.17, 0.36), SHAKE_AT = V3(0.2, SH_Y + 0.14, 0.3);
+  const tinPos = V3(), tinWant = V3(), tinQ = new THREE.Quaternion(), tinQW = new THREE.Quaternion(), lidWant = V3();
+  const tmp = V3(), tmp2 = V3(), tmp3 = V3(), q = new THREE.Quaternion();
+  const SHAKE_AXIS = V3(0.3, 0.38, 0.87).normalize(), POUR_TIN = V3(-0.86, -0.45, 0.25).normalize(), POUR_BOT = V3(-0.97, -0.24, 0).normalize();
+  const SHAKE_Q = new THREE.Quaternion().setFromUnitVectors(UP, SHAKE_AXIS);
+  const TIN_REST = V3(-0.22, COUNTER_Y + 0.15, 0.5), TIN_HOLD = V3(-0.08, COUNTER_Y + 0.17, 0.38), SHAKE_AT = V3(0.05, SH_Y - 0.17, 0.34);
+  const TIN_OVER = V3(GLASS.x + 0.2, COUNTER_Y + 0.27, GLASS.z - 0.08); // løftet, ved siden av glasset
+  const LID_REST = V3(-0.42, COUNTER_Y - 0.15, 0.48);
   const DOWN = V3(0, -1, 0), PALM_UP = V3(0, 1, 0.25).normalize(), GUEST = V3(0, SH_Y + 0.35, 3);
-  const REST_L = V3(-0.3, COUNTER_Y + 0.04, 0.42), REST_R = V3(0.12, COUNTER_Y + 0.04, 0.4);
+  const REST_L = V3(-0.06, COUNTER_Y + 0.035, 0.37), REST_R = V3(0.2, COUNTER_Y + 0.035, 0.38);
   // grepene: begge hender rundt shakeren, høyre rundt flaskene og stetten på glasset
   const tinL: Grip = { id: 2, p: tin.position, q: tin.quaternion, side: SIDE[0], along: -0.08, rad: 0.07 };
   const tinR: Grip = { id: 3, p: tin.position, q: tin.quaternion, side: SIDE[1], along: 0.07, rad: 0.08 };
-  const botG: Grip[] = BOTTLES.map((b, i) => ({ id: 4 + i, p: b.g.position, q: b.g.quaternion, side: SIDE[1], along: -0.04, rad: b.rad }));
+  const botG: Grip[] = BOTTLES.map((b, i) => ({ id: 4 + i, p: b.g.position, q: b.g.quaternion, side: SIDE[1], along: 0, rad: b.rad }));
   const glassG: Grip = { id: 6, p: glass.position, q: glass.quaternion, side: SIDE[1], along: 0.11 * GLASS_S, rad: 0.014 };
-  const CYCLE = 15.2;
+  const LID_LOCK = 7;
+  /** Når hvert steg i runden starter (sekunder). Hvert grep får tid: strekke seg fram, ta tak, flytte, slippe. */
+  const T = { ice: 1.0, spirit: 3.0, mix: 6.1, lid: 9.0, shake: 10.6, open: 13.8, serve: 17.1, end: 20.1 };
+  const CYCLE = T.end;
   let custom: { drink: string; mix: string; garnish: string } | null = null, served: (() => void) | null = null, prevU = 0, asleep = false;
-  let dancing = false, danceK = 0, waveK = 0, sleepK = 0, cheerK = 0, cheerUntil = 0;
+  let dancing = false, danceK = 0, waveK = 0, sleepK = 0, cheerK = 0;
   let shaking = false, t0 = -1, round = -1, lastBeat = 0, lastDrip = 0, lastCube = -1;
 
   /**
-   * Én runde: is i shakeren, sprit, mikser, lokk på, shake over skulderen, skjenke i glasset,
+   * Én runde: ta shakeren, is, sprit, mikser, lokk på, shake foran brystet, lokk av, skjenke i glasset,
    * pynte, «ta-da» og skyve glasset fram til gjesten. Tingene bestemmer; hendene griper om dem.
    */
   function bartend(t: number, dt: number) {
@@ -367,108 +435,134 @@ export function buildPim() {
     if (n !== round) { round = n; lastCube = -1; }
     drinkM.color.set(look.drink); drinkM.emissive.set(look.drink);
     mixM.color.set(look.mix); garnishM.color.set(look.garnish);
-    if (served && u > 13.4) { const f = served; served = null; f(); }
-    const [L, R] = spec;
+    if (served && u > T.serve + 1.15) { const f = served; served = null; f(); }
+    const [L, R] = spec; // L = hånda på -x, R = hånda på +x
     L.ik = R.ik = 1;
-    L.grip = R.grip = null; L.palm = R.palm = null; L.curl = R.curl = 0.2;
-    let lidOn = false, pour = -1, pourGlass = false, shakeK = 0, lean = 0;
+    L.grip = R.grip = null; L.palm = R.palm = null; L.lock = R.lock = 0; L.curl = R.curl = 0.25;
+    let lidOn = false, lidHand = false, pour = -1, pourGlass = false, shakeK = 0, lean = 0, beat = 0, beatLate = 0, ta = 0;
     tinQW.identity();
     tinWant.copy(TIN_HOLD);
+    lidWant.copy(LID_REST);
     BOTTLES.forEach(b => { b.pos.copy(b.rest); b.q.identity(); });
-    aim = 1;
-    focus.copy(TIN_HOLD);
-    L.grip = tinL; // venstre hånd holder shakeren mens hun fyller den
-    /** Høyre hånd tar flaske b, heller mellom a og z, og setter den tilbake. */
-    const bottlePour = (b: number, a: number, z: number) => {
-      const Bt = BOTTLES[b], tilt = ss(a + 0.6, a + 1.0, u) * (1 - ss(z - 0.75, z - 0.4, u));
-      const move = ss(a + 0.3, a + 0.7, u) * (1 - ss(z - 0.45, z - 0.12, u));
+    cubes.forEach(c => (c.visible = false));
+    aim = 1; aimW = 1;
+    focus.copy(TIN_HOLD).y += 0.1;
+    L.grip = tinL;                          // venstre hånd holder shakeren mens hun fyller den
+    R.free.copy(REST_R); R.palm = DOWN;     // høyre hviler på disken når den ikke har noe å gjøre
+    /** Høyre hånd strekker seg til flaske b, løfter den bort til shakeren, heller, og setter den tilbake. */
+    const bottlePour = (b: number, a: number, len: number) => {
+      const Bt = BOTTLES[b], v = u - a;
+      const move = ss(0.55, 1.05, v) * (1 - ss(len - 0.8, len - 0.3, v));
+      const tilt = ss(0.95, 1.35, v) * (1 - ss(len - 1.15, len - 0.75, v));
       tmp2.copy(UP).lerp(POUR_BOT, tilt).normalize();
       Bt.q.setFromUnitVectors(UP, tmp2);
-      // flaska flyttes slik at munningen havner rett over åpningen på shakeren
-      tmp.set(TIN_HOLD.x + (1 - tilt) * 0.3, TIN_HOLD.y + 0.25 - (1 - tilt) * 0.06, TIN_HOLD.z).addScaledVector(tmp2, -Bt.top);
+      // munningen går fra «løftet ved siden av shakeren» til rett over åpningen mens flaska vippes
+      tmp.set(TIN_HOLD.x + 0.27, Bt.rest.y + 0.08 + Bt.top, TIN_HOLD.z + 0.03)
+        .lerp(tmp3.set(TIN_HOLD.x + 0.02, TIN_HOLD.y + 0.2, TIN_HOLD.z), tilt).addScaledVector(tmp2, -Bt.top);
       Bt.pos.lerp(tmp, move);
-      if (u < z - 0.1) R.grip = botG[b]; else { R.free.copy(Bt.rest).setY(Bt.rest.y + 0.12); R.palm = DOWN; }
+      if (v < len - 0.28) R.grip = botG[b];
+      else { R.free.copy(Bt.rest).add(tmp3.set(-0.04, 0.1, -0.1)); R.palm = null; }
       if (tilt > 0.97) pour = b;
-      focus.copy(Bt.pos).lerp(TIN_HOLD, move);
+      focus.copy(Bt.rest).lerp(TIN_HOLD, ss(0.5, 1.0, v)).y += 0.1;
     };
-    if (u < 0.45) {
-      // 0: venstre hånd tar shakeren der den står
-      tinWant.copy(TIN_REST).lerp(TIN_HOLD, ss(0.28, 0.45, u));
-      R.free.copy(REST_R); R.palm = DOWN;
-      focus.copy(TIN_REST);
-    } else if (u < 1.9) {
-      // 1: is – høyre hånd til isbøtta, så over shakeren, og tre biter faller oppi
-      const k = ss(0.75, 1.05, u);
-      R.free.copy(BUCKET).setY(BUCKET.y + 0.24).lerp(tmp.set(TIN_HOLD.x + 0.03, TIN_HOLD.y + 0.34, TIN_HOLD.z + 0.02), k);
+    if (u < T.ice) {
+      // 0: venstre hånd strekker seg til shakeren, tar tak og drar den inntil seg
+      tinWant.copy(TIN_REST).lerp(TIN_HOLD, ss(0.62, 1.0, u));
+      focus.copy(GUEST).lerp(TIN_REST, ss(0.1, 0.45, u));
+    } else if (u < T.spirit) {
+      // 1: is – høyre hånd ned i isbøtta, en neve is, bort over shakeren, og slipp
+      const v = u - T.ice, dip = ss(0.5, 0.72, v) * (1 - ss(0.85, 1.05, v)), k = ss(0.9, 1.42, v);
+      R.free.copy(BUCKET).setY(BUCKET.y + 0.3 - dip * 0.14).lerp(tmp.set(TIN_HOLD.x + 0.03, TIN_HOLD.y + 0.3, TIN_HOLD.z + 0.02), k);
+      R.free.y += Math.sin(k * Math.PI) * 0.05;
       R.palm = DOWN;
-      R.curl = u < 1.05 ? 0.9 : 0.15; // en neve is, og så slipper hun
-      focus.copy(BUCKET).lerp(TIN_HOLD, k);
+      R.curl = v > 0.68 && v < 1.48 ? 0.9 : 0.15;
+      focus.copy(BUCKET).lerp(TIN_HOLD, k).y += 0.1;
       for (let c = 0; c < 3; c++) {
-        const f = (u - 1.1 - c * 0.2) / 0.28;
+        const f = (v - 1.5 - c * 0.12) / 0.26;
         cubes[c].visible = f > 0 && f < 1;
-        if (cubes[c].visible) { cubes[c].position.set(TIN_HOLD.x + (c - 1) * 0.02, TIN_HOLD.y + 0.27 - f * f * 0.2, TIN_HOLD.z); cubes[c].rotation.set(f * 4 + c, f * 3, c); }
+        if (cubes[c].visible) { cubes[c].position.set(TIN_HOLD.x + (c - 1) * 0.02, TIN_HOLD.y + 0.29 - f * f * 0.22, TIN_HOLD.z); cubes[c].rotation.set(f * 4 + c, f * 3, c); }
         if (f >= 1 && lastCube < c) { lastCube = c; clink(); }
       }
-    } else if (u < 4.3) bottlePour(0, 1.9, 4.3);       // 2: sprit
-    else if (u < 6.3) bottlePour(1, 4.3, 6.3);         // 3: mikser
-    else if (u < 7.1) {
-      // 4: lokket på, og høyre hånd tar tak øverst
-      lidOn = u > 6.7;
-      if (u > 6.82) R.grip = tinR;
-      else { R.free.set(TIN_HOLD.x, TIN_HOLD.y + 0.35 + 0.1 * (1 - ss(6.4, 6.7, u)), TIN_HOLD.z); R.palm = DOWN; }
-    } else if (u < 10.6) {
-      // 5: shake over skulderen – rykk fram og tilbake langs shakeren, med hele kroppen
-      shakeK = ss(7.1, 7.7, u) * (1 - ss(10.2, 10.6, u));
-      tinWant.copy(SHAKE_AT);
-      tinQW.setFromUnitVectors(UP, SHAKE_AXIS);
+    } else if (u < T.mix) bottlePour(0, T.spirit, T.mix - T.spirit);   // 2: sprit
+    else if (u < T.lid) bottlePour(1, T.mix, T.lid - T.mix);           // 3: mikser
+    else if (u < T.shake) {
+      // 4: høyre hånd tar tak øverst på shakeren; venstre henter lokket, setter det på og tar tak igjen
+      const v = u - T.lid, k = ss(0.5, 1.0, v);
+      R.grip = tinR;
+      lidWant.copy(LID_REST).lerp(TIN_HOLD, k).y += Math.sin(k * Math.PI) * 0.1;
+      lidOn = v >= 1.02;
+      if (v < 1.2) { L.grip = null; lidHand = true; }
+      focus.copy(LID_REST).lerp(TIN_HOLD, k).y += 0.3;
+    } else if (u < T.open) {
+      // 5: opp foran brystet og shake – armene pumper fram og tilbake, kroppen er med, og hun ser på gjesten
+      const v = u - T.shake, lift = ss(0, 0.5, v) * (1 - ss(2.7, 3.15, v));
+      shakeK = ss(0.45, 0.75, v) * (1 - ss(2.4, 2.7, v));
+      tinWant.copy(TIN_HOLD).lerp(SHAKE_AT, lift);
+      tinQW.slerp(SHAKE_Q, lift);
       R.grip = tinR;
       lidOn = true;
-      focus.copy(GUEST);
-    } else if (u < 13.0) {
-      // 6: lokket av, venstre hånd slipper, og høyre skjenker i glasset
-      const tilt = ss(10.9, 11.4, u) * (1 - ss(12.6, 12.95, u));
-      tmp.copy(UP).lerp(POUR_TIN, tilt).normalize();
-      tinQW.setFromUnitVectors(UP, tmp);
-      tinWant.set(GLASS.x, COUNTER_Y + RIM + 0.1 + (1 - tilt) * 0.05, GLASS.z).addScaledVector(tmp, -0.17);
+      const amp = 0.82 + 0.18 * Math.sin(v * 5.3); // litt ujevnt, så den ikke ser mekanisk ut
+      beat = Math.sin((v - 0.45) * 19.5) * amp;
+      beatLate = Math.sin((v - 0.45) * 19.5 - 0.7) * amp;
+      focus.lerp(GUEST, ss(0.2, 0.6, v) * (1 - ss(2.8, 3.1, v)));
+    } else if (u < T.serve) {
+      // 6: shakeren ned; venstre hånd løfter av lokket og legger det fra seg; høyre skjenker i glasset
+      const v = u - T.open, k = ss(0.45, 0.95, v);
       R.grip = tinR;
-      if (u > 10.8) { L.grip = null; L.free.copy(REST_L); L.palm = DOWN; }
-      lidOn = u < 10.75;
-      pourGlass = u > 11.45 && u < 12.55;
-      lean = 0.1 * tilt;
-      focus.copy(GLASS).setY(COUNTER_Y + RIM);
-    } else {
-      // 7: shakeren ned, lime på kanten, «ta-da», og glasset skyves fram til gjesten
-      tinWant.copy(TIN_REST);
-      const ta = ss(13.6, 13.95, u) * (1 - ss(14.2, 14.45, u));
+      lidOn = v < 0.45;
+      lidWant.copy(TIN_HOLD).lerp(LID_REST, k).y += Math.sin(k * Math.PI) * 0.1;
       L.grip = null;
-      L.free.copy(REST_L).lerp(tmp.set(-0.46, SH_Y - 0.36, 0.36), ta); L.palm = ta > 0.3 ? PALM_UP : DOWN;
-      if (u < 13.5) R.grip = tinR;
-      else if (u < 14.42) { R.free.copy(REST_R).lerp(tmp.set(0.46, SH_Y - 0.36, 0.36), ta); R.palm = ta > 0.3 ? PALM_UP : DOWN; }
-      else if (u < 15.08) R.grip = glassG;
-      else { R.free.copy(REST_R); R.palm = DOWN; }
-      focus.copy(GLASS).lerp(GUEST, ss(13.5, 13.8, u));
-      lean = 0.16 * ss(14.6, 15.0, u) * (1 - ss(15.05, 15.2, u));
+      if (v < 1.1) lidHand = true; else { L.free.copy(REST_L); L.palm = DOWN; }
+      const move = ss(0.8, 1.35, v), tilt = ss(1.25, 1.7, v) * (1 - ss(2.85, 3.25, v));
+      tmp2.copy(UP).lerp(POUR_TIN, tilt).normalize();
+      tinQW.setFromUnitVectors(UP, tmp2);
+      tmp.copy(TIN_OVER).setY(TIN_OVER.y + 0.15).lerp(tmp3.set(GLASS.x + 0.01, COUNTER_Y + RIM + 0.06, GLASS.z), tilt).addScaledVector(tmp2, -0.15);
+      tinWant.lerp(tmp, move);
+      pourGlass = tilt > 0.97;
+      lean = 0.06 * tilt;
+      if (v < 0.9) focus.copy(TIN_HOLD).y += 0.3; else focus.copy(GLASS).y += RIM;
+    } else {
+      // 7: shakeren settes ned, lime på kanten, «ta-da», og glasset skyves fram til gjesten
+      const v = u - T.serve;
+      tinWant.copy(TIN_OVER).lerp(TIN_REST, ss(0, 0.55, v));
+      ta = ss(1.15, 1.42, v) * (1 - ss(1.62, 1.9, v));
+      L.grip = null;
+      L.free.copy(REST_L).lerp(tmp.set(-0.4, COUNTER_Y + 0.46, 0.32), ta); L.palm = ta > 0.3 ? PALM_UP : DOWN;
+      if (v < 0.68) R.grip = tinR;
+      else if (v < 1.2) { R.free.set(GLASS.x + 0.12 * GLASS_S, COUNTER_Y + RIM + 0.09, GLASS.z); R.palm = DOWN; R.curl = 0.75; }
+      else if (v < 1.72) { R.free.copy(REST_R).lerp(tmp.set(0.4, COUNTER_Y + 0.46, 0.32), ta); R.palm = ta > 0.3 ? PALM_UP : DOWN; }
+      else if (v < 2.86) R.grip = glassG;
+      focus.copy(GLASS).setY(COUNTER_Y + RIM).lerp(GUEST, ss(1.15, 1.45, v));
+      lean = 0.16 * ss(2.2, 2.6, v) * (1 - ss(2.85, 3.0, v));
     }
+    // små blikk opp på gjesten mellom stegene, som en bartender som prater med den hun lager til
+    const glance = (a: number) => ss(a, a + 0.2, u) * (1 - ss(a + 0.75, a + 1.0, u));
+    focus.lerp(GUEST, Math.max(glance(T.spirit - 0.15), glance(T.mix - 0.2), glance(T.lid + 1.15)));
     const k = 1 - Math.exp(-11 * dt);
     tinPos.lerp(tinWant, k); tinQ.slerp(tinQW, k);
-    // selve shakingen: fire–fem harde rykk i sekundet, litt ujevnt, så den ikke ser mekanisk ut
-    const beat = Math.sin(u * 29) * (0.75 + 0.25 * Math.sin(u * 7.3));
-    const off = beat * 0.11 * shakeK;
+    // selve shakingen: tre harde tak i sekundet langs shakeren
+    const off = beat * 0.15 * shakeK;
     if (shakeK > 0.4 && beat * lastBeat < 0) rattle(shakeK);
     lastBeat = beat;
     tin.position.copy(tinPos).addScaledVector(SHAKE_AXIS, off);
     tin.quaternion.copy(tinQ);
-    if (shakeK > 0) tin.quaternion.multiply(q.setFromAxisAngle(tmp2.set(1, 0, 0), beat * 0.12 * shakeK));
-    lid.visible = lidOn;
+    if (shakeK > 0) tin.quaternion.multiply(q.setFromAxisAngle(tmp2.set(1, 0, 0), beat * 0.1 * shakeK));
+    // lokket sitter på shakeren, eller flyttes av hånda
+    if (lidOn) { lid.position.copy(tin.position); lid.quaternion.copy(tin.quaternion); }
+    else { lid.position.lerp(lidWant, 1 - Math.exp(-16 * dt)); lid.quaternion.slerp(QI, k); }
+    if (lidHand) { L.free.set(0, LID_TOP, 0).applyQuaternion(lid.quaternion).add(lid.position); L.palm = DOWN; L.lock = LID_LOCK; L.curl = 0.45; }
     // flaskene følger hånda mens hun holder dem; ellers glir de rolig på plass (om runden blir avbrutt av en bestilling)
     BOTTLES.forEach((b, i) => {
       if (R.grip === botG[i]) { b.g.position.copy(b.pos); b.g.quaternion.copy(b.q); }
       else { b.g.position.lerp(b.pos, k); b.g.quaternion.slerp(b.q, k); }
     });
-    // kroppen er med: vrir seg mot shakeren og gynger i takt, lener seg fram når hun skjenker
-    bodyW.twist = shakeK * (0.3 + beat * 0.06);
-    bodyW.lean = lean + shakeK * Math.abs(beat) * 0.04;
-    bodyW.roll = shakeK * 0.1;
+    // kroppen er med: vender seg dit hendene jobber, lener seg litt fram når de er langt ute, og gynger i takt med shakingen
+    const A = rig!.arms, mx = (A[0].W.x + A[1].W.x) / 2, mz = Math.max(A[0].W.z, A[1].W.z);
+    bodyW.twist = clamp(mx * 0.9, -0.28, 0.28);
+    bodyW.lean = lean + clamp((mz - 0.32) * 0.45, 0, 0.14);
+    bodyW.roll = 0.1 * ta + shakeK * 0.05;
+    fast.twist = shakeK * beatLate * 0.07;
+    fast.lean = shakeK * Math.abs(beatLate) * 0.025;
     // strålen: fra flaska ned i shakeren, eller fra shakeren ned i glasset
     stream.visible = pour >= 0 || pourGlass;
     if (pour >= 0) {
@@ -486,47 +580,102 @@ export function buildPim() {
     }
     if (stream.visible && t - lastDrip > 0.11) { lastDrip = t; trickle(); }
     // glasset fylles, pyntes, skyves fram og byttes til neste runde
-    drink.scale.setScalar(Math.max(0.001, ss(11.5, 12.55, u)));
-    garnish.visible = u > 13.35;
+    drink.scale.setScalar(Math.max(0.001, ss(T.open + 1.72, T.open + 2.85, u)));
+    garnish.visible = u > T.serve + 1.02;
     const swap = u > CYCLE - 0.1 ? 1 - (CYCLE - u) / 0.1 : u < 0.3 ? 1 - u / 0.3 : 0;
     glass.scale.setScalar(Math.max(0.001, 1 - swap) * GLASS_S);
-    glass.position.copy(GLASS).setZ(GLASS.z + ss(14.62, 15.02, u) * 0.13);
+    glass.position.copy(GLASS).setZ(GLASS.z + ss(T.serve + 2.42, T.serve + 2.8, u) * 0.11);
   }
 
-  const WAVE_FROM = 1.5; // der armen er oppe i vinkeklippet
-  let haloOn = false, haloT = 0, waveUntil = 0, lookA = 0, lastT = 0;
+  const WAVE_DOWN = 1.5; // der armen begynner å gå ned i vinkeutsnittet
+  let haloOn = false, haloT = 0, lookA = 0, lastT = 0;
+  let waveAt = -1, waveSecs = 2, waveT = -1, cheerAt = -1, cheerT = -1;
 
-  /** Ved bordet: hun står med køen i hånda, vinker, danser eller sover. */
+  /** Ved bordet: hun står med køen i hånda, vinker, danser, jubler eller sover. */
   function stand(t: number, dt: number) {
     const r = rig!, [A0, A1] = spec;
-    const waving = !asleep && t < waveUntil;
-    if (waving && waveK < 0.02) r.act.wave.time = WAVE_FROM;
-    waveK = clamp(waveK + (waving ? dt / 0.3 : -dt / 0.45), 0, 1);
-    danceK = clamp(danceK + (dancing && !asleep ? dt / 0.5 : -dt / 0.5), 0, 1);
-    const cheering = !asleep && t < cheerUntil;
-    if (cheering && cheerK < 0.02) r.act.cheer.time = 0;
+    fast.lean = fast.twist = 0;
+    // vinke: armen opp, vink, og ned igjen (klippet selv tar armen ned, så den ikke blir hengende ut til sida)
+    if (asleep) { waveT = cheerT = waveAt = cheerAt = -1; }
+    if (waveAt >= 0 && t >= waveAt) { if (waveT < 0 || waveT > WAVE_DOWN) waveT = clamp(WAVE_DOWN - waveSecs, 0, 1.2); waveAt = -1; }
+    if (waveT >= 0) {
+      waveT += dt;
+      r.act.wave.time = Math.min(waveT, r.dur.wave - 0.001);
+      if (waveT > r.dur.wave + 0.5) waveT = -1;
+    }
+    waveK = clamp(waveK + (waveT >= 0 && waveT < r.dur.wave - 0.45 ? dt / 0.32 : -dt / 0.5), 0, 1);
+    // juble: hopper med armene i været
+    if (cheerAt >= 0 && t >= cheerAt) { cheerT = 0; cheerAt = -1; }
+    if (cheerT >= 0) {
+      cheerT += dt;
+      r.act.cheer.time = Math.min(cheerT, r.dur.cheer - 0.001);
+      if (cheerT > r.dur.cheer + 0.5) cheerT = -1;
+    }
+    const cheering = cheerT >= 0 && cheerT < r.dur.cheer - 0.5;
     cheerK = clamp(cheerK + (cheering ? dt / 0.25 : -dt / 0.5), 0, 1);
+    const dance = dancing && !asleep;
+    if (dance && danceK <= 0) r.act.dance.time = 4.0; // start der hun står midt på
+    danceK = clamp(danceK + (dance ? dt / 0.5 : -dt / 0.5), 0, 1);
     sleepK = clamp(sleepK + (asleep ? dt : -dt) / 0.6, 0, 1);
-    // køen: slippes (og blir borte) når hun danser eller jubler
-    cueK = clamp(cueK + (danceK > 0 || cheerK > 0 ? -dt : dt) / 0.25, 0, 1);
-    cue.scale.setScalar(Math.max(0.001, easeOutBack(cueK)));
-    cue.visible = cueK > 0.01;
-    figPos(r.arms[1].up, tmp).sub(SH1_REST).multiplyScalar(0.6).add(CUE_HOLD); // hånda følger litt med når kroppen flytter seg
-    tmp2.copy(tmp).sub(CUE_BASE);
-    cueGrip.along = tmp2.length();
-    cue.quaternion.setFromUnitVectors(UP, tmp2.normalize());
-    A1.grip = cueK >= 1 ? cueGrip : null;
-    A1.ik = cueK >= 1 ? 1 : 0;
-    A1.palm = null; A1.curl = 0.2;
+
+    // køen: der hun holder den, følger hånda litt med når kroppen flytter seg
+    figPos(r.arms[1].up, tmp).sub(SH1_REST).multiplyScalar(0.6).add(CUE_HOLD);
+    holdDir.copy(tmp).sub(CUE_BASE);
+    const holdLen = holdDir.length();
+    holdDir.divideScalar(holdLen);
+    // der den hviler mot kanten av bordet
+    let canLean = false;
+    if (rail) {
+      const th = g.rotation.y, c = Math.cos(th), si = Math.sin(th);
+      const bz = g.position.z - CUE_BASE.x * si + CUE_BASE.z * c;
+      const dx = -0.04, dz = rail.z - 0.03 - bz;
+      leanDir.set(dx * c - dz * si, rail.y - g.position.y, dx * si + dz * c);
+      canLean = leanDir.z > 0.05 && leanDir.z < 0.7;
+      leanDir.normalize();
+    }
+    const away = dance || cheering || danceK > 0 || cheerK > 0;
+    if (away) {
+      const was = cueK;
+      cueK = Math.max(0, cueK - dt / 0.5);
+      reachT = 0;
+      if (canLean && was > 0 && cueK <= 0) clack(0.3); // køen lander mot bordkanten
+    } else if (cueK < 1) {
+      reachT += dt;
+      if (reachT > 0.45) cueK = Math.min(1, cueK + dt / 0.55);
+    }
+    let holdOn = cueK >= 1;
+    if (canLean) {
+      // slipper: køen tipper fram av seg selv, først sakte og så fortere. Tar den igjen: hun strekker seg fram og drar den til seg.
+      const e = away ? 1 - (1 - cueK) * (1 - cueK) : cueK * cueK * (3 - 2 * cueK);
+      tmp2.copy(leanDir).lerp(holdDir, e).normalize();
+      cue.quaternion.setFromUnitVectors(UP, tmp2);
+      cue.scale.setScalar(1);
+      cue.visible = true;
+      cueGrip.along = 1.55 + (holdLen - 1.55) * e;
+      holdOn = away ? cueK > 0.55 : true;
+      bodyW.lean = !away && cueK < 1 ? 0.3 * (1 - e) * ss(0, 0.3, reachT) : 0;
+    } else {
+      // uten bord å lene den mot: køen blir borte mens hun danser
+      cue.quaternion.setFromUnitVectors(UP, holdDir);
+      cue.scale.setScalar(Math.max(0.001, easeOutBack(cueK)));
+      cue.visible = cueK > 0.01;
+      cueGrip.along = holdLen;
+      bodyW.lean = 0;
+    }
+    A1.grip = holdOn ? cueGrip : null;
+    A1.ik = holdOn ? 1 : 0;
+    A1.palm = null; A1.lock = 0; A1.curl = 0.25;
     // den andre armen følger klippet; når hun sover henger den rett ned
-    A0.grip = null; A0.palm = null; A0.curl = 0.2;
+    A0.grip = null; A0.palm = null; A0.lock = 0; A0.curl = 0.25;
     A0.ik = sleepK;
     A0.free.set(-0.27, SH_Y - 0.6, 0.08);
-    // hun ser på deg; når hun danser følger hodet dansen, og når hun sover henger det
-    aim = asleep || danceK > 0 || cheerK > 0 ? 0 : 2;
-    aimYaw = 0; aimPitch = -lookA;
+    // hun ser på deg, med små bevegelser i hodet; når hun danser følger hodet dansen, og når hun sover henger det
+    aim = asleep ? 0 : 2;
+    aimW = 1 - Math.max(danceK, cheerK); // glir tilbake til å se på deg når dansen er over
+    aimYaw = Math.sin(t * 0.41) * 0.09 + Math.sin(t * 0.17 + 2) * 0.06;
+    aimPitch = -lookA + Math.sin(t * 0.31) * 0.03;
     bodyW.twist = 0;
-    bodyW.lean = sleepK * (0.1 + Math.sin(t * 0.9) * 0.015);
+    bodyW.lean += sleepK * (0.1 + Math.sin(t * 0.9) * 0.015);
     if (!aim) { bodyW.yaw = asleep ? 0.2 : 0; bodyW.pitch = asleep ? 0.6 + Math.sin(t * 0.9) * 0.05 : -lookA * 0.5; }
     bodyW.roll = asleep ? 0.22 : 0;
   }
@@ -541,13 +690,16 @@ export function buildPim() {
     group: g,
     headTop: new THREE.Vector3(0, 2.95, 0),
     /** Til feilsøking i utviklingsmodus. */
-    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, glass, BOTTLES, cue, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; } }; },
+    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; } }; },
     setHalo(on: boolean) { haloOn = on; },
     /** Vipp hodet litt bakover når kameraet står høyere enn henne. */
     lookUp(a: number) { lookA = a; },
-    wave(t: number, seconds = 2.4) { waveUntil = t + seconds; },
+    /** Vinker fra tidspunktet t (kan ligge litt fram i tid), omtrent så lenge. */
+    wave(t: number, seconds = 2.4) { waveAt = t; waveSecs = seconds; },
     /** Jubler med begge armene (når hun vinner). */
-    cheer(t: number, seconds = 4) { cheerUntil = t + seconds; },
+    cheer(t: number, _seconds = 4) { cheerAt = t; },
+    /** Kanten av biljardbordet (z og høyde i verden), så hun kan lene køen mot den. */
+    setRail(z: number, y: number) { rail = { z, y }; },
     /** Lag akkurat denne drinken nå; done kalles når den står ferdig pyntet. */
     order(look: { drink: string; mix: string; garnish: string }, done: () => void) { custom = look; served = done; t0 = -1; prevU = 0; lastCube = -1; cubes.forEach(c => (c.visible = false)); },
     /** Stengt: hun står og sover. */
@@ -560,12 +712,14 @@ export function buildPim() {
       bar.visible = on;
       cue.visible = !on && !!rig;
       t0 = -1; round = -1;
-      waveK = danceK = cheerK = 0;
+      waveK = danceK = cheerK = 0; waveT = cheerT = waveAt = cheerAt = -1;
+      cueK = 1; reachT = 0;
+      lid.position.copy(LID_REST); lid.quaternion.identity();
       tinPos.copy(TIN_REST); tinQ.identity();
       tin.position.copy(TIN_REST); tin.quaternion.identity();
       BOTTLES.forEach(b => { b.g.position.copy(b.rest); b.g.quaternion.identity(); });
       cubes.forEach(c => (c.visible = false));
-      if (rig) for (const a of rig.arms) { a.gid = 0; a.gk = 0; }
+      if (rig) for (const a of rig.arms) { a.gid = 0; a.gk = 0; a.gt = 0; }
     },
     update(t: number, dt: number) {
       lastT = t;
@@ -582,12 +736,12 @@ export function buildPim() {
       r.act.cheer.setEffectiveWeight(wCheer);
       r.act.wave.setEffectiveWeight(wWave);
       r.act.dance.setEffectiveWeight(wDance);
-      // bak disken og når hun sover står hun roligere (resten av vekta er den rette hvilestillingen)
-      r.act.idle.setEffectiveWeight(Math.max(0, 1 - wCheer - wWave - wDance) * (shaking ? 0.45 : 1 - sleepK * 0.35));
-      r.act.idle.timeScale = asleep ? 0.3 : shaking ? 0.55 : 1;
+      // når hun sover står hun roligere (resten av vekta er den rette hvilestillingen)
+      r.act.idle.setEffectiveWeight(Math.max(0, 1 - wCheer - wWave - wDance) * (shaking ? 1 : 1 - sleepK * 0.35));
+      r.act.idle.timeScale = asleep ? 0.3 : 0.5;
       r.mixer.update(dt);
       r.touched.forEach((b, i) => r.saved[i].copy(b.quaternion));
-      solveBody(dt);
+      solveBody(t, dt);
       solveArm(0, dt);
       solveArm(1, dt);
     },
