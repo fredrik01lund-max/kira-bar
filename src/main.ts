@@ -4,11 +4,12 @@ import { buildStreet, SIGN_STEPS } from './street';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
 import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
-import { wake, soundOn, setSound } from './sound';
+import { wake, soundOn, setSound, setRain } from './sound';
+import { loadWeather } from './weather';
 import { greeting, addGame, verdict, record } from './memory';
-import { INFO, SECTIONS, PIM_LINES, GAME_LINES } from './content';
+import { INFO, SECTIONS, PIM_LINES, GAME_LINES, MENU, LOOKS } from './content';
 import { loadMatches, tickerLines } from './matches';
-import { pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
+import { mixBody, pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
 import { easeInOut, samuiHour, isOpen, easeOutBack } from './util';
 import { Game } from './game';
 
@@ -207,12 +208,22 @@ function goInside() {
     menuBtn.hidden = false;
     showTable();
     const hi = greeting(); // Pim husker deg fra sist
+    if (!isOpen(samuiHour())) { asleep = true; pim.setSleep(true); say('Zzz… 💤', 900); return; } // stengt: hun sover til du trykker
+    setTimeout(() => { if (extraLine && mode === 'table' && !game.active && !sel && clock > bubbleUntil) { say(extraLine, 5.5); extraLine = ''; } }, 9000);
     if (table.broken) say(PIM_LINES.back, 3);
     else if (hi) say(hi, 5);
     else { say(PIM_LINES.hello, 3.2); sayNext = { s: PIM_LINES.how, secs: 6 }; } // første gang: Pim forklarer hvordan du støter
     pim.wave(clock, 2.6);
   });
 }
+// Stengt: Pim sover ved bordet og våkner av første trykk
+let asleep = false, extraLine = '';
+addEventListener('pointerdown', () => {
+  if (!asleep || mode !== 'table') return;
+  asleep = false;
+  pim.setSleep(false);
+  setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na… OK, you look around ka 😇', 5); pim.wave(clock, 2); } }, 50);
+}, { capture: true });
 function goOutside() {
   if (!wantIn) return;
   if (fly || mode !== 'table') { pending = goOutside; return; } // midt i en flytur: gå ut når kameraet er framme
@@ -399,7 +410,9 @@ function fillStrip(n: number) {
     act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label} ↗</a><a class="btn small ghost dark" href="${INFO.phoneHref}">Call</a>`;
     return;
   }
-  act.innerHTML = `<button class="btn small">${stop.label}</button>`;
+  act.classList.toggle('two', !!stop.alt);
+  act.innerHTML = `<button class="btn small">${stop.label}</button>` + (stop.alt ? `<button class="btn small ghost dark">${stop.alt}</button>` : '');
+  if (stop.alt) act.lastElementChild!.addEventListener('click', () => openPage('mix'));
   const btn = act.firstElementChild as HTMLButtonElement;
   btn.addEventListener('click', () => {
     if (stop.kind === 'page') openPage();
@@ -441,14 +454,25 @@ function closePanel() {
 }
 
 let pageOpen = false;
-function openPage() {
+function openPage(kind: 'main' | 'mix' = 'main') {
   if (mode !== 'station' || pageOpen) return;
   const s = SECTIONS[section - 1];
   $('panel-ball').innerHTML = ballChip(section);
   $('panel-title').textContent = s.title;
   $('panel-line').textContent = s.line;
-  panelBody.innerHTML = pageBody(section);
+  panelBody.innerHTML = kind === 'mix' ? mixBody() : pageBody(section);
   wire(panelBody);
+  if (kind === 'mix') {
+    $('panel-title').textContent = 'Mix me one';
+    $('panel-line').textContent = 'Your pick, Pim’s hands.';
+    panelBody.querySelectorAll<HTMLElement>('[data-mix]').forEach(b => b.addEventListener('click', () => {
+      const [gi, i] = b.dataset.mix!.split(':').map(Number), it = MENU[gi].items[i];
+      const [drink, mix, garnish] = LOOKS[it.name] ?? ['#ffb21f', '#ff7a1f', '#b6e04a'];
+      back();
+      $('strip-line').textContent = `Pim is making: ${it.name}…`;
+      pim.order({ drink, mix, garnish }, () => { if (mode === 'station' && section === 2) $('strip-line').textContent = `${it.name} · ฿${it.p}. Come Kira, I make the real one ka.`; });
+    }));
+  }
   panel.hidden = false; shade.hidden = false;
   pageOpen = true;
   panelBody.scrollTop = 0;
@@ -514,7 +538,34 @@ table.onRest = () => {
 table.onSelect = n => { if (game.active || game.over) return; if (n === sel) openSection(n); else select(n); };
 
 // TV-ene i baren viser dagens ekte kamper (hvis kamplisten lar seg hente)
-loadMatches().then(list => room.setTicker(tickerLines(list))).catch(() => {});
+loadMatches().then(list => {
+  room.setTicker(tickerLines(list));
+  const live = list.find(x => x.live);
+  if (live) extraLine = `Match is on na! ${live.home} ${live.hs}–${live.as} ${live.away}.`;
+}).catch(() => {});
+// Ekte vær i Bophut: temperatur på forsiden, og regn hvis det regner der nå
+const rainGeo = new THREE.BufferGeometry();
+{
+  const N = 500, p = new Float32Array(N * 6);
+  for (let i = 0; i < N; i++) {
+    const x = (Math.random() - 0.5) * 34, y = Math.random() * 13, z = 1 + Math.random() * 20;
+    p.set([x, y, z, x + 0.05, y - 0.55, z], i * 6);
+  }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+}
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: '#bcd6ff', transparent: true, opacity: 0.45 }));
+const rain2 = rain.clone();
+rain.visible = rain2.visible = false;
+scene.add(rain, rain2);
+loadWeather().then(w => {
+  if (!w) return;
+  document.querySelector('#street-ui .eyebrow')!.textContent = `Bophut · Koh Samui · ${w.temp}° ${w.icon}`;
+  if (w.rain) {
+    rain.visible = rain2.visible = true;
+    setRain(true);
+    if (!extraLine) extraLine = 'Raining in Bophut now na. Dry in here ka 😇';
+  }
+});
 const enterBtn = $<HTMLButtonElement>('enter');
 enterBtn.textContent = 'Come in';
 enterBtn.disabled = false;
@@ -596,6 +647,7 @@ function frame(now: number) {
     signAt = clock + 0.07 + Math.random() * 0.12;
     street.setSign(signStep);
   }
+  if (rain.visible) { rain.position.y = -((clock * 11) % 13); rain2.position.y = rain.position.y + 13; }
   street.update(clock, calm);
   room.update(calm ? 0 : clock);
 

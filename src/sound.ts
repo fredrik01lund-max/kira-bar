@@ -13,6 +13,7 @@ export const soundOn = () => on;
 export function setSound(v: boolean) {
   on = v;
   try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch { /* ok */ }
+  syncRain();
 }
 
 /** Kalles ved første trykk, så lyden er klar til første støt. */
@@ -20,7 +21,8 @@ export function wake() {
   if (!on) return;
   try {
     ctx ??= new (window.AudioContext || (window as any).webkitAudioContext)();
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended') ctx.resume().then(syncRain);
+    else syncRain();
   } catch { /* ingen lyd på denne enheten */ }
 }
 
@@ -108,4 +110,20 @@ export function trickle() {
   const c = ready();
   if (!c) return;
   burst(c, 'bandpass', 1100 + Math.random() * 900, 1.5, 0.035, 0.13);
+}
+
+let rainWanted = false, rainSrc: AudioBufferSourceNode | null = null;
+/** Jevn regnlyd i bakgrunnen (starter først når lyden er vekket). */
+export function setRain(v: boolean) { rainWanted = v; syncRain(); }
+function syncRain() {
+  const c = ready();
+  if (rainSrc && (!rainWanted || !c)) { try { rainSrc.stop(); } catch { /* ok */ } rainSrc = null; }
+  if (!c || !rainWanted || rainSrc) return;
+  const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = noise; src.loop = true;
+  f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.4;
+  g.gain.value = 0.035;
+  src.connect(f).connect(g).connect(c.destination);
+  src.start();
+  rainSrc = src;
 }

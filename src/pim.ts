@@ -189,6 +189,7 @@ export function buildPim(BAR_LIFT = 0.95) {
   const SHAKE_AXIS = V3(0.25, 0.5, 0.83).normalize(), POUR_TIN = V3(0, -0.45, 0.9).normalize(), POUR_BOT = V3(-0.82, -0.57, 0).normalize();
   const TIN_REST = V3(-0.3, COUNTER_Y + 0.15, 0.72), TIN_HOLD = V3(-0.1, 1.12, 0.58);
   const CYCLE = 15.2;
+  let custom: { drink: string; mix: string; garnish: string } | null = null, served: (() => void) | null = null, prevU = 0, asleep = false;
   let shaking = false, t0 = -1, round = -1, lastBeat = 0, lastDrip = 0, lastCube = -1;
   const ss = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   /** Arm med albue: skulder og albue bøyes så hånda havner i punktet. */
@@ -213,12 +214,13 @@ export function buildPim(BAR_LIFT = 0.95) {
   function bartend(t: number, dt: number) {
     if (t0 < 0) { t0 = t; lastCube = -1; }
     const u = (t - t0) % CYCLE, n = Math.floor((t - t0) / CYCLE) % ROUNDS.length;
-    if (n !== round) {
-      round = n;
-      drinkM.color.set(ROUNDS[n].drink); drinkM.emissive.set(ROUNDS[n].drink);
-      mixM.color.set(ROUNDS[n].mix); garnishM.color.set(ROUNDS[n].garnish);
-      lastCube = -1;
-    }
+    if (u < prevU && !served) custom = null; // den bestilte drinken er servert – tilbake til rundgangen
+    prevU = u;
+    const look = custom ?? ROUNDS[n];
+    if (n !== round) { round = n; lastCube = -1; }
+    drinkM.color.set(look.drink); drinkM.emissive.set(look.drink);
+    mixM.color.set(look.mix); garnishM.color.set(look.garnish);
+    if (served && u > 13.4) { const f = served; served = null; f(); }
     const [L, R] = want;
     let lidOn = false, held = -1, pour = -1, pourGlass = false, shakeK = 0, lean = 0, lookDown = 0.22;
     tinQW.identity();
@@ -311,13 +313,13 @@ export function buildPim(BAR_LIFT = 0.95) {
     stream.visible = pour >= 0 || pourGlass;
     if (pour >= 0) {
       const B = BOTTLES[pour];
-      streamM.color.set(pour ? ROUNDS[n].mix : SPIRIT_COL); streamM.emissive.copy(streamM.color);
+      streamM.color.set(pour ? look.mix : SPIRIT_COL); streamM.emissive.copy(streamM.color);
       tmp.set(0, B.top, 0).applyQuaternion(B.g.quaternion).add(B.g.position);
       const bottom = tin.position.y - 0.1;
       stream.position.set(tin.position.x, (tmp.y + bottom) / 2, tin.position.z); stream.scale.y = Math.max(0.02, tmp.y - bottom);
       stream.visible = Math.hypot(tmp.x - tin.position.x, tmp.z - tin.position.z) < 0.07; // bare når munningen faktisk er over shakeren
     } else if (pourGlass) {
-      streamM.color.set(ROUNDS[n].drink); streamM.emissive.copy(streamM.color);
+      streamM.color.set(look.drink); streamM.emissive.copy(streamM.color);
       tmp.set(0, 0.15, 0).applyQuaternion(tin.quaternion).add(tin.position);
       const bottom = COUNTER_Y + 0.21;
       stream.position.set(GLASS.x, (tmp.y + bottom) / 2, GLASS.z); stream.scale.y = Math.max(0.02, tmp.y - bottom);
@@ -348,6 +350,10 @@ export function buildPim(BAR_LIFT = 0.95) {
     /** Vipp hodet litt bakover når kameraet står høyere enn henne. */
     lookUp(a: number) { head.rotation.x = -a; },
     wave(t: number, seconds = 2.4) { waveUntil = t + seconds; },
+    /** Lag akkurat denne drinken nå; done kalles når den står ferdig pyntet. */
+    order(look: { drink: string; mix: string; garnish: string }, done: () => void) { custom = look; served = done; t0 = -1; prevU = 0; lastCube = -1; cubes.forEach(c => (c.visible = false)); },
+    /** Stengt: hun står og sover. */
+    setSleep(on: boolean) { asleep = on; },
     /** I baren: køen bort, bartenderutstyret fram. */
     setShaking(on: boolean) {
       shaking = on;
@@ -376,7 +382,13 @@ export function buildPim(BAR_LIFT = 0.95) {
       head.rotation.z = Math.sin(t * 1.3) * 0.07;
       const blink = (t % 3.7) < 0.12 ? 0.1 : 1;
       eyes.forEach(e => (e.scale.y = blink));
-      const waving = t < waveUntil;
+      if (asleep) {
+        eyes.forEach(e => (e.scale.y = 0.08));
+        head.rotation.z = 0.3 + Math.sin(t * 0.9) * 0.04;
+        head.rotation.x = 0.28 + Math.sin(t * 0.9) * 0.05;
+        fig.position.y = Math.sin(t * 0.9) * 0.012;
+      }
+      const waving = !asleep && t < waveUntil;
       const target = waving ? -2.55 + Math.sin(t * 9) * 0.3 : -0.28;
       armL.rotation.z += (target - armL.rotation.z) * (1 - Math.exp(-10 * dt));
       haloT = clamp(haloT + (haloOn ? dt : -dt) * 2.2, 0, 1);

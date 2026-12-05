@@ -28,6 +28,32 @@ export const SECTIONS = [
 export type Item = { name: string; p?: number | string; note?: string; pick?: boolean };
 export type Group = { title: string; note?: string; items: Item[] };
 
+/** Farger til drinken Pim lager når du velger en: [i glasset, mikseren, pynten]. Anslag – Pim bør se over. */
+export const LOOKS: Record<string, [string, string, string]> = {
+  'Gin & Tonic': ['#e4f3ff', '#cfe8ff', '#8fd14f'],
+  'Mojito': ['#bfe69a', '#4fbf5a', '#2f9e4a'],
+  'Kira Fire Garden': ['#ff7a9a', '#e23b5a', '#e2362b'],
+  'Pornstar Martini': ['#ffb21f', '#ff8a1f', '#4a1d3a'],
+  'Amaretto Sour': ['#e8b45a', '#c98a2e', '#e2362b'],
+  'Whiskey Sour': ['#f0c060', '#d9a441', '#ffa51f'],
+  'Old Fashioned': ['#b8651f', '#8a4b12', '#ffa51f'],
+  'Cuba Libre': ['#5a2a0e', '#3b1a08', '#8fd14f'],
+  'Sex on the Beach': ['#ff7a3a', '#ff4d6d', '#ffa51f'],
+  'Mai Tai': ['#ff9a2e', '#c9601a', '#8fd14f'],
+  'Vodka Red Bull': ['#e8c84a', '#d9b23a', '#f3ead2'],
+  'Piña Colada': ['#fff3d6', '#ffe9a8', '#ffd23f'],
+  'Blue Hawaii': ['#3aa8ff', '#2a67c9', '#ffd23f'],
+  'Margarita': ['#d8f0a0', '#b9e07a', '#8fd14f'],
+  'Apple Martini': ['#a8e05a', '#7fc93a', '#d8f26a'],
+  'Screwdriver': ['#ffa51f', '#ff8a1f', '#ffa51f'],
+  'Aperol Spritz': ['#ff6a2b', '#ff8a3a', '#ffa51f'],
+  'Tequila Sunrise': ['#ff8a2a', '#e2362b', '#ffa51f'],
+  'Moscow Mule': ['#f0e6c0', '#e0d09a', '#8fd14f'],
+  'Black Russian': ['#2a160c', '#1b0e07', '#f3ead2'],
+  'White Russian': ['#e8d8c0', '#fff6ec', '#5a2a0e'],
+  'Long Island Iced Tea': ['#b8742a', '#8a4b12', '#ffe14a'],
+};
+
 export const MENU: Group[] = [
   {
     title: 'Premium cocktails',

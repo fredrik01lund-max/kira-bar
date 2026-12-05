@@ -226,3 +226,11 @@ body.plain #c, body.plain #ui { display: none; }
 #card .go .btn { min-width: 130px; }
 #card-close { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 12px; }
 #card-note { color: #cfd8ff; margin: 0; text-align: center; }
+
+/* Drinkvelgeren */
+.mix-h { margin: 14px 0 8px; font: 700 18px var(--serif); color: #6b3f22; }
+.mixes { display: grid; gap: 8px; }
+.mix { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; background: #fff; border: 1.5px solid #e3d0ac; border-radius: 14px; font: 600 16px var(--sans); color: var(--blekk); text-align: left; cursor: pointer; }
+.mix:active { background: #f3e6cb; }
+.mix .pr { font-weight: 700; color: #6b3f22; white-space: nowrap; }
+#strip-act.two .btn { padding-left: 8px; padding-right: 8px; }

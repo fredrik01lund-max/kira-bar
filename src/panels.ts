@@ -76,7 +76,8 @@ const BODY: Record<number, () => string> = {
     <p><b>Open ${INFO.hours}</b><br><a href="${INFO.phoneHref}">${INFO.phone}</a></p>
     <div class="actions">${ext(INFO.maps, 'Open in Google Maps', 'btn small')}${call('Call')}${ext(INFO.facebook, 'Facebook')}</div>
     <figure class="wide"><img src="${import.meta.env.BASE_URL}img/front-night.jpg" alt="The front of Kira Bar &amp; Restaurant at night" loading="lazy" width="900" height="457"><figcaption>Look for the blue neon sign on Main Road.</figcaption></figure>
-    <p class="fine">Outdoor seating · Kid-friendly</p>`,
+    <p class="fine">Outdoor seating · Kid-friendly</p>
+    <p class="fine">Weather on this site: MET Norway.</p>`,
 };
 
 /** Drikkemenyen som et menykort: hopp-knapper øverst, alle gruppene åpne under. */
@@ -90,10 +91,10 @@ const menuCard = () => `
  * Stoppene i 3D-utgaven: én knapp under tittelen. page = åpner helsiden, link = lenke ut,
  * table = tilbake til poolbordet, starter = bytter linja med en samtalestarter.
  */
-export type Stop = { label: string; kind: 'page' | 'link' | 'table' | 'starter' | 'contact'; href?: string };
+export type Stop = { alt?: string; label: string; kind: 'page' | 'link' | 'table' | 'starter' | 'contact'; href?: string };
 export const STOPS: Record<number, Stop> = {
   1: { label: 'Challenge Pim', kind: 'table' },
-  2: { label: 'See the menu', kind: 'page' },
+  2: { label: 'Menu', kind: 'page', alt: 'Mix me one' },
   3: { label: 'See the food', kind: 'page' },
   4: { label: 'Matches today', kind: 'page' },
   5: { label: 'Give me a starter', kind: 'starter' },
@@ -101,6 +102,12 @@ export const STOPS: Record<number, Stop> = {
   7: { label: 'This week on Facebook', kind: 'link', href: INFO.facebook },
   8: { label: 'Map, hours and phone', kind: 'page' },
 };
+/** Velg en cocktail som Pim lager mens du ser på (de to cocktailgruppene i menyen). */
+export const mixBody = () => `
+    <p class="lead">Pick one. Pim makes it while you watch.</p>
+    ${MENU.slice(0, 2).map((g, gi) => `<h3 class="mix-h">${esc(g.title)}</h3><div class="mixes">${g.items.map((it, i) =>
+      `<button class="mix" data-mix="${gi}:${i}"><span>${esc(it.name)}${it.pick ? ' <b class="pick">★</b>' : ''}</span><span class="pr">฿${it.p}</span></button>`).join('')}</div>`).join('')}
+    <p class="fine">Just for fun — nothing is ordered. The real one is at the bar.</p>`;
 export const pageBody = (n: number) => (n === 2 ? menuCard() : BODY[n]());
 export { STARTERS };
 
