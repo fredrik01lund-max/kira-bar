@@ -212,6 +212,29 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 }
 
 /* ---------- Enkel utgave uten 3D ---------- */
+body.plain { overflow: auto; height: auto; background: linear-gradient(#0b1030, #1a1440 420px, #241a3c); }
+body.plain #c, body.plain #ui { display: none; }
+#plain { max-width: 720px; margin: 0 auto; padding: 0 16px 60px; }
+.p-top { text-align: center; padding: 48px 0 26px; }
+.p-top h1 { font: 700 clamp(38px, 9vw, 60px)/1 var(--serif); margin: 0 0 14px; text-shadow: 0 0 18px #2b8cff, 0 0 44px #2b8cff; }
+.p-top h1 i { display: block; font-size: .45em; color: var(--neon); margin-top: 6px; }
+.p-top .chip { background: rgba(11, 16, 48, .7); }
+.p-top .chip.open { color: var(--lime); }
+.p-top .chip.closed { color: #ffb48a; }
+.p-top nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 22px; }
+.p-top nav a { background: var(--krem); color: var(--blekk); border-radius: 99px; padding: 5px 14px 5px 5px; text-decoration: none; font-weight: 600; font-size: 15px; display: inline-flex; gap: 6px; align-items: center; }
+.p-top nav .ball { width: 24px; height: 24px; }
+.p-top nav .ball b { width: 14px; height: 14px; font-size: 10px; line-height: 14px; }
+.p-sec { background: var(--krem); color: var(--blekk); border-radius: 26px; padding: 20px 20px 10px; margin: 0 0 18px; box-shadow: 0 8px 0 #e3d0ac; scroll-margin-top: 14px; }
+.p-sec > header { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 2px dashed #ead9b8; }
+.p-sec .ball { width: 46px; height: 46px; }
+.p-sec .ball b { width: 24px; height: 24px; font-size: 15px; line-height: 24px; }
+.p-sec h2 { font: 700 28px/1.1 var(--serif); margin: 0; color: #6b3f22; }
+.p-sec .line { margin: 2px 0 0; font: italic 16px var(--serif); color: var(--pasjon); }
+.p-sec figure img { max-height: 420px; }
+.p-foot { text-align: center; color: #cfd8ff; font-size: 15px; padding: 10px 0 0; }
+.p-top .tag { margin: 0 auto 12px; max-width: 620px; font: 700 clamp(22px, 4.2vw, 36px)/1.15 var(--serif); }
+.p-top .tag span { display: block; margin-top: 6px; font: italic 400 clamp(15px, 2.4vw, 20px)/1.3 var(--serif); color: #dfe8ff; }
 
 /* Kamplisten under Sport */
 .matches { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
@@ -349,96 +372,37 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 .fav { display: block; font: italic 400 13.5px/1.3 var(--serif); color: var(--pasjon); }
 .mix .fav { display: inline; margin-left: 6px; }
 
-/* ---------- Vanlig side (?plain): enkel, lesbar og rask å finne fram i ---------- */
-html.plain { overflow: auto; height: auto; scroll-behavior: smooth; scroll-padding-top: 64px; }
+
+/* ---------- Den enkle siden: samme utseende, men lettere å bruke ---------- */
+html.plain { overflow: auto; height: auto; scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html.plain { scroll-behavior: auto; } }
-body.plain { overflow: visible; height: auto; background: #fff8ec; color: #2a1c14; }
-body.plain #c, body.plain #ui { display: none; }
-.pl { --ink: #2a1c14; --brun: #6b3f22; --mute: #5f4c3b; --line: #e6d6b8; --blue: #0e1d63; --cta: #b9461a; display: block; font-size: 17px; line-height: 1.6; }
-.pl a { color: #0f4c99; text-underline-offset: 3px; }
-.pl a:hover { color: #0a3570; }
-.pl :focus-visible { outline: 3px solid #e2701f; outline-offset: 3px; border-radius: 4px; }
-.pl-skip { position: absolute; left: 12px; top: -60px; z-index: 30; padding: 10px 16px; background: #fff; color: var(--ink) !important; border-radius: 8px; font-weight: 700; }
-.pl-skip:focus { top: 10px; }
-
-/* skiltet: navnet i den blå neonen fra fasaden */
-.pl-sign { background: var(--blue); padding: max(14px, env(safe-area-inset-top)) 18px 12px; text-align: center; }
-.pl-name { margin: 0; font: 700 32px/1.05 var(--serif); color: #fff; text-shadow: 0 0 8px rgba(88, 184, 255, .9), 0 0 22px rgba(43, 140, 255, .7); }
-.pl-name span { font-size: .55em; font-style: italic; color: #d4ecff; }
-
-/* innholdsfortegnelse som blir stående øverst */
-.pl-nav { position: sticky; top: 0; z-index: 20; background: var(--blue); border-top: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
-.pl-nav ul { list-style: none; margin: 0 auto; padding: 0 8px; max-width: 760px; display: flex; overflow-x: auto; scrollbar-width: none; }
-.pl-nav ul::-webkit-scrollbar { display: none; }
-.pl-nav a { display: flex; align-items: center; min-height: 48px; padding: 0 12px; white-space: nowrap; color: #fff !important; font: 600 16px var(--sans); text-decoration: none; }
-.pl-nav a:hover { text-decoration: underline; }
-.pl-nav a:focus-visible { outline-offset: -4px; }
-
-.pl-photo { display: block; width: 100%; max-width: 760px; margin: 0 auto; height: auto; aspect-ratio: 900 / 457; object-fit: cover; }
-.pl-wrap, .pl-sec { max-width: 680px; margin: 0 auto; padding: 0 20px; }
-.pl h1 { margin: 22px 0 8px; font: 700 clamp(26px, 6vw, 34px)/1.15 var(--serif); color: var(--brun); }
-.pl-lede { margin: 0 0 18px; font-size: 18px; }
-.pl-info { margin: 0 0 20px; padding: 0; border-top: 1px solid var(--line); }
-.pl-info div { display: flex; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.pl-info dt { flex: 0 0 82px; font-weight: 700; color: var(--brun); }
-.pl-info dd { margin: 0; }
-.pl-status { font-weight: 700; }
-.pl-status.open { color: #2f6a0e; }
-.pl-status.closed { color: #9a3b10; }
-
-/* knappene: én fylt for det viktigste, resten med kant */
-.pl-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 18px; }
-.pl-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 20px; border-radius: 10px; background: #fff; border: 2px solid var(--brun); color: var(--brun) !important; font: 700 16px var(--sans); text-decoration: none; cursor: pointer; }
-.pl-btn:hover { background: #f6ead2; }
-.pl-btn.main { background: var(--cta); border-color: var(--cta); color: #fff !important; }
-.pl-btn.main:hover { background: #9c3a14; border-color: #9c3a14; }
-
-/* delene */
-.pl-sec { padding-top: 34px; padding-bottom: 6px; border-top: 1px solid var(--line); margin-top: 22px; }
-.pl h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font: 700 28px/1.15 var(--serif); color: var(--brun); }
-.pl h2 .ball { width: 28px; height: 28px; }
-.pl h2 .ball b { font-size: 10px; }
-.pl h3 { margin: 22px 0 8px; font: 700 20px/1.25 var(--serif); color: var(--ink); }
-.pl h3 small { font: 400 15px var(--sans); color: var(--mute); }
-.pl p { margin: 0 0 14px; }
-.pl-note { font-size: 15px; color: var(--mute); }
-.pl figure { margin: 0 0 18px; }
-.pl figure img { display: block; width: 100%; height: 260px; object-fit: cover; border-radius: 10px; }
-.pl-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pl-photos img { height: 200px !important; }
-address { font-style: normal; }
-.pl address { margin: 0 0 12px; font-weight: 600; }
-
-/* drikkekartet */
-.pl-card { margin: 0 0 20px; }
-.pl-card > h3:first-child { margin-top: 6px; }
-.pl-menu { list-style: none; margin: 0; padding: 0; }
-.pl-menu li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.pl-menu .nm { font-weight: 600; }
-.pl-menu small { display: block; font-weight: 400; font-size: 15px; line-height: 1.4; color: var(--mute); }
-.pl-menu .pr { font-weight: 700; color: var(--brun); font-variant-numeric: tabular-nums; }
-.pl .fav { color: #8f2a62; }
-.pl-more { border-bottom: 1px solid var(--line); }
-.pl-more summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; cursor: pointer; font: 700 19px var(--serif); color: var(--ink); list-style: none; }
-.pl-more summary::-webkit-details-marker { display: none; }
-.pl-more summary::after { content: ""; flex: none; width: 10px; height: 10px; margin-right: 6px; border-right: 2.5px solid var(--brun); border-bottom: 2.5px solid var(--brun); transform: rotate(45deg) translateY(-3px); }
-.pl-more[open] summary::after { transform: rotate(-135deg) translateY(-3px); }
-.pl-more summary small { font: 400 15px var(--sans); color: var(--mute); margin-right: auto; }
-.pl-more .pl-menu li:last-child { border-bottom: 0; }
-
-/* kamplisten og samtalespørsmålet */
-.pl .matches li { background: #fff; border-color: var(--line); }
-.pl .matches .when { color: var(--brun); }
-.pl .matches small { opacity: 1; color: var(--mute); }
-.pl .m-none { background: #fff; border: 1px solid var(--line); }
-.pl-starter { margin: 18px 0; padding: 16px 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
-.pl-starter h3 { margin: 0 0 6px; font-size: 17px; }
-.pl-starter p { font: italic 20px/1.4 var(--serif); color: var(--ink); min-height: 2.8em; }
-
-.pl-foot { margin-top: 34px; padding: 24px 20px max(28px, env(safe-area-inset-bottom)); background: var(--blue); color: #e7ecff; text-align: center; font-size: 15px; }
-.pl-foot p { margin: 0 0 8px; }
-.pl-foot a { color: #fff !important; margin: 0 8px; }
-.pl-foot .pl-note { color: #c5cdef; }
-@media (min-width: 720px) { .pl-card .pl-menu { columns: 2; column-gap: 32px; } .pl-card .pl-menu li { break-inside: avoid; } }
-.pl-nav ul { justify-content: space-between; }
-@media (max-width: 420px) { .pl-nav ul { padding: 0 2px; } .pl-nav a { padding: 0 8px; font-size: 15.5px; } }
+#plain { padding: 0 12px 60px; }
+.p-skip { position: absolute; left: 12px; top: -60px; z-index: 30; padding: 10px 16px; border-radius: 10px; background: var(--krem); color: var(--blekk); font-weight: 700; text-decoration: none; }
+.p-skip:focus { top: 10px; }
+#plain a:focus-visible, #plain button:focus-visible, #plain summary:focus-visible { outline: 3px solid var(--gull); outline-offset: 3px; }
+.p-top { padding: 40px 4px 18px; }
+.p-top .hours { margin: -6px 0 16px; font-size: 15px; color: #cfd8ff; }
+.p-top .actions .btn { min-height: 50px; }
+/* kulene blir en rad som står fast øverst mens du blar, i stedet for fire rader på forsiden */
+.p-nav { position: sticky; top: 0; z-index: 10; margin: 0 -12px 18px; padding: 8px 0; background: rgba(11, 16, 48, .92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 6px 14px rgba(0, 0, 0, .3); }
+.p-nav div { display: flex; gap: 8px; overflow-x: auto; padding: 0 12px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.p-nav div::-webkit-scrollbar { display: none; }
+.p-nav a { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 5px 15px 5px 6px; border-radius: 99px; background: var(--krem); color: var(--blekk); font-weight: 600; font-size: 15px; text-decoration: none; }
+.p-nav a:last-child { margin-right: 40px; }
+.p-nav .ball { width: 30px; height: 30px; }
+.p-nav .ball b { width: 16px; height: 16px; font-size: 10px; line-height: 16px; }
+@media (min-width: 760px) { .p-nav div { justify-content: center; -webkit-mask-image: none; mask-image: none; } .p-nav a:last-child { margin-right: 0; } }
+.p-sec { scroll-margin-top: 76px; padding: 18px 18px 8px; border-radius: 22px; }
+.p-sec h2 { font-size: 26px; }
+.p-sec .ball { width: 42px; height: 42px; }
+/* teksten i kortene: vanlig lesestørrelse, ikke store fete avsnitt */
+#plain .body { font-size: 17px; line-height: 1.6; }
+#plain .lead { font: 400 19px/1.5 var(--serif); color: var(--blekk); }
+#plain .fine, #plain figcaption, #plain .grp summary small, #plain .menu .nm small { color: #6f5a45; }
+#plain .grp summary { min-height: 48px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#plain .facts li::before { background: #b9915a; }
+#plain .actions .btn { min-height: 46px; }
+.p-foot a { display: inline-block; padding: 10px 0; }
+body.plain { overflow: visible; }
+.p-sec figure img { max-height: 300px; }
+.p-skip, .p-foot a { display: inline-flex; align-items: center; min-height: 44px; }
