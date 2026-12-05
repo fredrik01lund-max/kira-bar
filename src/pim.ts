@@ -91,6 +91,8 @@ export function buildPim() {
   const lookU = { value: new THREE.Vector4(1, 1, 0, 0) };
   /** Blikket (x, y: hvor pupillene ser, -1 til 1) og svingen i hestehalen (i modellens mål). */
   const gazeU = { value: new THREE.Vector2() }, swayU = { value: new THREE.Vector3() };
+  /** Øyevippene: buen langs det øvre øyelokket (høyde, helning utover, løft) og hvor sterkt de tegnes. */
+  const lashU = { value: new THREE.Vector4(0.62, 0.31, -0.28, 1) };
   const FACE_GLSL = /* glsl */`
   #ifdef USE_MAP
   {
@@ -99,7 +101,8 @@ export function buildPim() {
     {
       float ex = vRest.x + 0.0006;
       vec2 e = vec2((abs(ex) - 0.03756) / 0.0235, (vRest.y - 1.3942) / 0.0125);
-      float w = front * (1.0 - smoothstep(0.35, 0.95, length(e)));
+      // bare der øyet ligger i ansiktsfeltet i teksturen (småflater andre steder i bildet ville hentet feil farge)
+      float w = front * (1.0 - smoothstep(0.35, 0.95, length(e))) * step(0.37, vMapUv.x) * step(vMapUv.x, 0.6) * step(vMapUv.y, 0.285);
       diffuseColor.rgb = texture2D(map, vMapUv - uGaze * 0.0045 * w).rgb; // (i teksturen går v nedover, som blikket)
     }
     // håret: alt som følger hodet og ikke er hud, får ny farge (mørkt blir lyst brunt, det rosa blir lysere rosa)
@@ -123,6 +126,28 @@ export function buildPim() {
       // leppene: rødere
       float lips = front * step(abs(vRest.x), 0.036) * step(1.3, vRest.y) * step(vRest.y, 1.342) * (1.0 - smoothstep(0.2, 0.34, c.g / r));
       diffuseColor.rgb = mix(diffuseColor.rgb, c * vec3(0.95, 0.5, 0.55), lips * uLook.y);
+    }
+    // øyevipper: en tykkere mørk kant langs det øvre øyelokket, tykkest ytterst
+    // (enkeltvipper ble prøvd, men de forsvinner i folden i øyelokket)
+    {
+      float ex = vRest.x + 0.0006;
+      vec2 e = vec2((abs(ex) - 0.03756) / 0.0235, (vRest.y - 1.3942) / 0.0125);
+      if (front > 0.5 && abs(e.x) < 1.9 && e.y > -0.6 && e.y < 2.4) {
+        float xx = clamp(e.x, -1.0, 1.05);
+        float yU = uLash.x * sqrt(max(0.0, 1.0 - xx * xx * 0.9)) + uLash.y * xx + uLash.z;
+        float outer = smoothstep(-0.9, 1.0, e.x);
+        float dy = e.y - yU;
+        float band = smoothstep(-0.07, 0.0, dy) * (1.0 - smoothstep(mix(0.1, 0.3, outer), mix(0.18, 0.42, outer), dy)) * step(e.x, 1.08) * smoothstep(-0.95, -0.6, e.x);
+        // en liten vinge ytterst, der vippene samler seg
+        vec2 m = e * vec2(0.0235, 0.0125), wa = vec2(0.95, uLash.x * 0.31 + uLash.y * 0.95 + uLash.z + 0.12) * vec2(0.0235, 0.0125);
+        vec2 wdir = normalize(vec2(0.82, 0.57));
+        float wh = clamp(dot(m - wa, wdir) / 0.0075, 0.0, 1.0);
+        float lash = 1.0 - smoothstep(mix(0.0016, 0.0002, wh) * 0.6, mix(0.0016, 0.0002, wh), length(m - wa - wdir * 0.0075 * wh));
+        // når øyet lukkes, tegner øyelokket sin egen vippestrek
+        float openK = 1.0 - smoothstep(0.05, 0.4, ex < 0.0 ? uFace.x : uFace.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.015, 0.012), max(band, lash) * uLash.w * openK);
+        if (uLook.z > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0, 1.0, 0.0), max(band, lash));
+      }
     }
     // øyelokk: hud tegnes over øyet ovenfra (og nedenfra når det lukkes helt), med en mørk vippestrek i kanten
     float sx = vRest.x + 0.0006;
@@ -188,10 +213,10 @@ export function buildPim() {
     mesh.updateMorphTargets();
     const mm = mesh.material as THREE.MeshStandardMaterial;
     mm.onBeforeCompile = sh => {
-      sh.uniforms.uFace = faceU; sh.uniforms.uLook = lookU; sh.uniforms.uGaze = gazeU; sh.uniforms.uSway = swayU;
+      sh.uniforms.uFace = faceU; sh.uniforms.uLook = lookU; sh.uniforms.uGaze = gazeU; sh.uniforms.uLash = lashU; sh.uniforms.uSway = swayU;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLow;\nattribute float aHair;\nattribute float aTail;\nuniform vec3 uSway;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = aLow;\nvHair = aHair;\nvRest = position;\ntransformed += uSway * aTail;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFace;\nuniform vec4 uLook;\nuniform vec2 uGaze;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFace;\nuniform vec4 uLook;\nuniform vec4 uLash;\nuniform vec2 uGaze;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + FACE_GLSL);
     };
     mm.customProgramCacheKey = () => 'pim-ansikt';
@@ -985,7 +1010,7 @@ export function buildPim() {
     group: g,
     headTop: new THREE.Vector3(0, 2.95, 0),
     /** Til feilsøking i utviklingsmodus. */
-    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, look: lookU.value, jewels, gaze, sway, swayGain: (k: number) => { swayGain = k; }, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; }, face, expr: (o: Partial<typeof want> | null) => { faceForce = o; } }; },
+    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, look: lookU.value, lash: lashU.value, jewels, gaze, sway, swayGain: (k: number) => { swayGain = k; }, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; }, face, expr: (o: Partial<typeof want> | null) => { faceForce = o; } }; },
     setHalo(on: boolean) { haloOn = on; },
     /** Vipp hodet litt bakover når kameraet står høyere enn henne. */
     lookUp(a: number) { lookA = a; },
