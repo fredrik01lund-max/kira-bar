@@ -1,4 +1,4 @@
 import { defineConfig } from 'vite';
 
-// Relative stier, så siden virker både på GitHub Pages (undermappe) og på eget domene.
-export default defineConfig({ base: './' });
+// Faste stier fra roten: siden ligger på eget domene, og /all/ må finne /img/ og /assets/.
+export default defineConfig({ base: '/' });
