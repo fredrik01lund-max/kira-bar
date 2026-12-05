@@ -77,7 +77,8 @@ const BODY: Record<number, () => string> = {
     <div class="actions">${ext(INFO.maps, 'Open in Google Maps', 'btn small')}${call('Call')}${ext(INFO.facebook, 'Facebook')}</div>
     <figure class="wide"><img src="${import.meta.env.BASE_URL}img/front-night.jpg" alt="The front of Kira Bar &amp; Restaurant at night" loading="lazy" width="900" height="457"><figcaption>Look for the blue neon sign on Main Road.</figcaption></figure>
     <p class="fine">Outdoor seating · Kid-friendly</p>
-    <p class="fine">Weather on this site: MET Norway. Music: “May Pen Rai” by SounovaMusic (Pixabay).</p>`,
+    <p class="fine">Weather on this site: MET Norway. Music: “May Pen Rai” by SounovaMusic (Pixabay). <a href="${import.meta.env.BASE_URL}licenses.txt">Credits</a></p>
+    <p class="fine">No cookies, no tracking. Your games against Pim are only saved on your own phone.</p>`,
 };
 
 /** Drikkemenyen som et menykort: hopp-knapper øverst, alle gruppene åpne under. */
