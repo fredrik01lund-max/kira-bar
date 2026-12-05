@@ -8,9 +8,9 @@ export function renderPlain(canTry3D: boolean) {
   root.hidden = false;
   root.innerHTML = `
     <header class="p-top">
-      <p class="eyebrow">Bophut · Koh Samui</p>
+      <p class="eyebrow">Bophut, Koh Samui</p>
       <h1>Kira Bar <i>&amp; Restaurant</i></h1>
-      <p class="tag">Pool. Cocktails. Sport.<br><span>And the unusual conversations you didn’t know you needed.</span></p>
+      <p class="tag">Pool, cocktails and sport.<br><span>And the unusual conversations you didn't know you needed.</span></p>
       <p class="${openClass()}">${openText()}</p>
       <div class="actions center">
         <a class="btn" href="${INFO.phoneHref}">Call ${INFO.phone}</a>
@@ -24,8 +24,8 @@ export function renderPlain(canTry3D: boolean) {
         <div class="body">${sectionBody(s.n)}</div>
       </section>`).join('')}
     <footer class="p-foot">
-      <p>${INFO.name} · ${INFO.address.slice(0, 2).join(', ')} · Open ${INFO.hours}</p>
-      ${canTry3D ? '<p><a href="./">Walk in and play pool — the 3D version</a></p>' : ''}
+      <p>${INFO.name}, ${INFO.address.slice(0, 2).join(', ')}. Open ${INFO.hours}</p>
+      ${canTry3D ? '<p><a href="./">Walk in and play pool in the 3D version</a></p>' : ''}
     </footer>`;
   wire(root);
 }

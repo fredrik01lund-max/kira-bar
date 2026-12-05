@@ -7,21 +7,21 @@ export const INFO = {
   address: ['17, 20-22 Main Road', 'Bophut, Koh Samui', 'Surat Thani 84320, Thailand'],
   phone: '+66 95 421 1287',
   phoneHref: 'tel:+66954211287',
-  hours: '14:00–02:00, every day',
+  hours: '14:00 to 02:00 every day',
   facebook: 'https://www.facebook.com/p/kira-bar-restaurant-61572102791082/',
   messenger: 'https://m.me/61572102791082',
   maps: 'https://www.google.com/maps/search/?api=1&query=Kira+bar+%26+restaurant+Bophut+Koh+Samui',
 };
 
 export const SECTIONS = [
-  { n: 1, short: 'Pim', color: '#f6c81a', title: 'Pim & pool', line: 'Looks sweet. Plays mean.' },
-  { n: 2, short: 'Cocktails', color: '#1f6fd1', title: 'Cocktails', line: 'Handmade, with a Thai kick.' },
-  { n: 3, short: 'Food', color: '#e23b2e', title: 'Food', line: 'Pim’s kitchen — mostly in the daytime.' },
-  { n: 4, short: 'Sport', color: '#7a3fb0', title: 'Sport', line: 'Today’s big matches. Ask Pim for yours.' },
-  { n: 5, short: 'Talk', color: '#ff6a2b', title: 'Conversations', line: 'The unusual ones you didn’t know you needed.' },
-  { n: 6, short: 'Birthdays', color: '#1f9d55', title: 'Birthdays', line: 'Tell Pim the date and how many.' },
-  { n: 7, short: 'Quiz', color: '#8d2b2b', title: 'Quiz & karaoke', line: 'Bring your voice. Or at least your confidence.' },
-  { n: 8, short: 'Find us', color: '#15151a', title: 'Find us', line: 'Main Road, Bophut — look for the blue neon.' },
+  { n: 1, short: 'Pim', color: '#f6c81a', title: 'Pim & pool', line: 'Pim runs the bar. Ask her for a game' },
+  { n: 2, short: 'Cocktails', color: '#1f6fd1', title: 'Cocktails', line: 'See the menu and watch Pim mix one' },
+  { n: 3, short: 'Food', color: '#e23b2e', title: 'Food', line: "Food from Pim's kitchen" },
+  { n: 4, short: 'Sport', color: '#7a3fb0', title: 'Sport', line: "Today's big matches. Ask Pim to put yours on" },
+  { n: 5, short: 'Talk', color: '#ff6a2b', title: 'Conversations', line: 'Questions to get a chat going at the bar' },
+  { n: 6, short: 'Birthdays', color: '#1f9d55', title: 'Birthdays', line: 'Celebrate with Pim at Kira' },
+  { n: 7, short: 'Quiz', color: '#8d2b2b', title: 'Quiz & karaoke', line: 'The days change, so check Facebook' },
+  { n: 8, short: 'Find us', color: '#15151a', title: 'Find us', line: 'Main Road in Bophut, look for the blue neon sign' },
 ];
 
 /** p = pris i baht. pick = anbefalt på menyen (tommel opp). */
@@ -59,7 +59,7 @@ export const MENU: Group[] = [
     title: 'Premium cocktails',
     items: [
       { name: 'Gin & Tonic', p: 180, note: 'Base price. Or pick your own gin and tonic: 80 + your gin (6 cl).' },
-      { name: 'Mojito', p: 200, note: 'Classic · Mango · Strawberry · Passion fruit' },
+      { name: 'Mojito', p: 200, note: 'Classic, mango, strawberry or passion fruit' },
       { name: 'Kira Fire Garden', p: 200, note: 'Chilli rum, lemongrass syrup, citrus juice, pink Smirnoff', pick: true },
       { name: 'Pornstar Martini', p: 250, note: 'Vodka, vanilla, fresh passion fruit, citrus', pick: true },
       { name: 'Amaretto Sour', p: 250, note: 'Disaronno, fresh lime, syrup, egg white', pick: true },
@@ -90,16 +90,16 @@ export const MENU: Group[] = [
   {
     title: 'Gin',
     items: [
-      { name: 'Gilbey’s', p: 150 }, { name: 'Gordon’s', p: 180 }, { name: 'Bombay Sapphire', p: 200 },
-      { name: 'Tanqueray', p: 250 }, { name: 'The Botanist Islay', p: 280, pick: true }, { name: 'Hendrick’s', p: 280 },
-      { name: 'Roku Gin (Japan)', p: 300 }, { name: 'Hendrick’s Grand Cabaret', p: 300, pick: true },
+      { name: "Gilbey's", p: 150 }, { name: "Gordon's", p: 180 }, { name: 'Bombay Sapphire', p: 200 },
+      { name: 'Tanqueray', p: 250 }, { name: 'The Botanist Islay', p: 280, pick: true }, { name: "Hendrick's", p: 280 },
+      { name: 'Roku Gin (Japan)', p: 300 }, { name: "Hendrick's Grand Cabaret", p: 300, pick: true },
     ],
   },
   {
     title: 'Whiskey',
     items: [
       { name: 'Hong Thong', p: 130, pick: true }, { name: 'Johnnie Walker Black Label', p: 180 }, { name: 'Jameson', p: 200 },
-      { name: 'Jack Daniel’s', p: 200 }, { name: 'Chivas Regal', p: 250 }, { name: 'Monkey Shoulder', p: 270, pick: true },
+      { name: "Jack Daniel's", p: 200 }, { name: 'Chivas Regal', p: 250 }, { name: 'Monkey Shoulder', p: 270, pick: true },
     ],
   },
   {
@@ -114,7 +114,7 @@ export const MENU: Group[] = [
     note: 'Large / small',
     items: [
       { name: 'Chang', p: '160 / 100' }, { name: 'Leo', p: '160 / 100' }, { name: 'Singha', p: '160 / 100' },
-      { name: 'Tiger', p: '– / 100' }, { name: 'San Miguel', p: 120 }, { name: 'Heineken', p: 120 }, { name: 'Heineken 0.0%', p: 120 },
+      { name: 'Tiger', p: '- / 100' }, { name: 'San Miguel', p: 120 }, { name: 'Heineken', p: 120 }, { name: 'Heineken 0.0%', p: 120 },
     ],
   },
   {
@@ -133,7 +133,7 @@ export const MENU: Group[] = [
   {
     title: 'Soft drinks',
     items: [
-      { name: 'Juice', p: 80, note: 'Orange · Apple · Cranberry · Pineapple · Passion fruit · Young coconut' },
+      { name: 'Juice', p: 80, note: 'Orange, apple, cranberry, pineapple, passion fruit or young coconut' },
       { name: 'Coca-Cola / Coke Zero', p: 60 }, { name: 'Fanta', p: 60, note: 'Orange or strawberry' }, { name: 'Sprite', p: 60 },
       { name: 'Schweppes', p: 60 }, { name: 'Soda water', p: 60 }, { name: 'Red Bull', p: 60 }, { name: 'Fever-Tree tonic', p: 90 }, { name: 'Water', p: 30 },
     ],
@@ -142,17 +142,17 @@ export const MENU: Group[] = [
 
 /** Små samtalestartere til «Conversations»-kula. */
 export const STARTERS = [
-  'What’s the most useless talent you have?',
+  "What's the most useless talent you have?",
   'Which meal would you fly back to Samui for?',
-  'What’s a rule you break every single time?',
-  'Who taught you to play pool — and do they regret it?',
+  "What's a rule you break every time?",
+  'Who taught you to play pool, and do they regret it?',
   'What did you believe as a kid for far too long?',
-  'If the next round had to be named after you, what’s in it?',
-  'What’s the best bad decision you ever made on holiday?',
-  'Which song do you know every word of, against your will?',
+  "If a drink was named after you, what would be in it?",
+  "What's the best bad decision you ever made on holiday?",
+  'Which song do you know all the words to without wanting to?',
   'What would your nine-year-old self think of your job?',
-  'Pineapple on pizza: defend your answer in ten words.',
-  'What’s the smallest thing that can make your whole day?',
+  'Pineapple on pizza, yes or no? Ten words to defend it.',
+  "What's the smallest thing that can make your whole day?",
   'Which sport would you be worst at in the Olympics?',
 ];
 
@@ -162,22 +162,22 @@ export const PIM_LINES = {
   hello: 'Sawasdee ka! Play pool with me? 😇',
   how: 'Drag back to aim, let go to shoot na.',
   back: 'You come back! Play again?',
-  aim: 'No pressure na…',
+  aim: 'No pressure na',
   shot: 'Oooh!',
-  rest: ['Not bad na!', 'So cute shot!', 'Lucky lucky!', 'Same same… but I win.'],
+  rest: ['Not bad na!', 'So cute shot!', 'Lucky lucky!', 'Same same, but I win.'],
   go: (title: string) => `${title} na?`,
 };
 
 /** Pims replikker når dere spiller et parti. */
 export const GAME_LINES = {
   start: 'OK! You break first na.',
-  rules: 'First to 5 wins. Black ball last ka — it counts 2.',
-  youPot: ['Oh! Good shot na.', 'Wow, you can play!', 'Hmm. Not bad ka.', 'Lucky lucky… do again?'],
+  rules: 'First to 5 wins. Black ball last ka, it counts 2.',
+  youPot: ['Oh! Good shot na.', 'Wow, you can play!', 'Hmm. Not bad ka.', 'Lucky lucky. Do again?'],
   youMiss: [
     'You miss! My turn na 😇',
     'Thank you ka. So kind.',
-    'So close… not really na.',
-    'Oh… you aim there on purpose?',
+    'So close. Not really na.',
+    'Oh. You aim there on purpose?',
     'Ball is shy today na?',
     'Aiya. Come Kira, practise with me ka.',
     'You need practice. I am at Kira every day na.',
@@ -188,11 +188,11 @@ export const GAME_LINES = {
   youScratch: ['White ball in hole! That one not on the menu ka.', 'Wrong ball na! White one stay on table.', 'Oops. Hole say thank you ka 😇'],
   early8: 'Black ball is last ka! No cheating na 😇',
   pimPot: ['Easy na.', 'One more ka.', 'Same same.', 'I play every day na.', 'You take notes na?', 'Watch and learn ka 😇'],
-  pimMiss: ['Oh no… your turn ka.', 'Aiya! Your turn.', 'I let you play na.', 'I give you chance. Don’t waste ka.'],
+  pimMiss: ['Oh no, your turn ka.', 'Aiya! Your turn.', 'I let you play na.', "I give you chance. Don't waste ka."],
   pimScratch: 'Oops! You see nothing na. Your turn.',
   pimEarly8: 'Oops, black ball too early. Your turn ka.',
   pimWins: 'I win ka! Want revenge? Come Kira, real table na 😇',
-  youWin: 'You win?! Lucky lucky… come Kira, we play for real na!',
+  youWin: 'You win?! Lucky lucky. Come Kira, we play for real na!',
 };
 
 /** Små hemmeligheter du finner ved å trykke rundt i lokalet. */
@@ -200,6 +200,6 @@ export const SECRET_LINES = {
   bull: ['Bullseye?! OK, who are you ka 😳', 'Bullseye! Now try on the real board na.'],
   dartOk: ['Not bad na. Real darts at Kira ka.', 'Ooh, close! One more ka.', 'OK OK, you can throw na.'],
   dartBad: ['Careful! That one nearly hit the TV na 😇', 'The board is the round thing ka 😇', 'Hmm. Maybe pool is your game na.'],
-  dragon: ['He likes you ka 🐉', 'Shh… don’t wake him na.', 'He only blinks for nice people ka.'],
+  dragon: ['He likes you ka 🐉', "Shh, don't wake him na.", 'He only blinks for nice people ka.'],
   mic: ['You sing first na 🎤', 'Mic is ready. Are you ka? 🎤', 'I sing, you dance. Deal na?'],
 };

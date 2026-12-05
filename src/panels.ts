@@ -9,7 +9,7 @@ const msg = (label = 'Message Pim') => ext(INFO.messenger, label, 'btn small');
 const photo = (file: string, alt: string, cap: string) =>
   `<figure><img src="${import.meta.env.BASE_URL}img/${file}" alt="${esc(alt)}" loading="lazy" width="675" height="900"><figcaption>${esc(cap)}</figcaption></figure>`;
 
-export const openText = () => (isOpen(samuiHour()) ? 'Open now · until 02:00' : 'Opens at 14:00 · Pim is asleep');
+export const openText = () => (isOpen(samuiHour()) ? 'Open now until 02:00' : 'Opens at 14:00, Pim is asleep');
 export const openClass = () => 'chip ' + (isOpen(samuiHour()) ? 'open' : 'closed');
 
 const rows = (g: Group) => g.items.map(i =>
@@ -21,16 +21,16 @@ function group(g: Group, open: boolean) {
 
 const BODY: Record<number, () => string> = {
   1: () => `
-    <p class="lead">Pim runs Kira. She mixes the cocktails, cooks the food — and when the bar is quiet, she’ll ask if you fancy a game of pool.</p>
-    <p>Say yes. She looks sweet and innocent. She will most likely crush you.</p>
+    <p class="lead">Pim runs Kira. She mixes the cocktails and cooks the food, and when the bar is quiet she will ask if you want a game of pool.</p>
+    <p>Say yes. She looks sweet and innocent, but she will most likely beat you.</p>
     <ul class="facts">
       <li><span>🎱</span> Pool table on the terrace</li>
       <li><span>🎯</span> Dartboard on the wall</li>
-      <li><span>🏆</span> Beat Pim and you win eternal bragging rights</li>
+      <li><span>🏆</span> Beat Pim and you can brag about it forever</li>
     </ul>
     <p class="fine">Before Samui, Pim worked in and ran restaurants in Oslo, Norway.</p>`,
   2: () => `
-    <p class="lead">Kira’s speciality: cocktails made by hand, with Thai ingredients — lemongrass, chilli, fresh lime, passion fruit.</p>
+    <p class="lead">Cocktails made by hand with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>
     ${photo('cocktails.jpg', 'Two cocktails on the bar at Kira', 'Made at the bar, one at a time.')}
     <p class="fine">Prices in Thai baht (฿). <b class="pick">★</b> = house favourite.</p>
     ${MENU.map((g, i) => group(g, i < 2)).join('')}`,
@@ -38,45 +38,45 @@ const BODY: Record<number, () => string> = {
     <p class="lead">Pim does the cooking herself.</p>
     <p>She has worked in and run restaurants in Oslo, with food from many different countries. At Kira, food is mostly served in the daytime.</p>
     <div class="photos">
-      ${photo('food-table.jpg', 'A table set with several dishes at Kira', 'From Pim’s kitchen.')}
+      ${photo('food-table.jpg', 'A table set with several dishes at Kira', "From Pim's kitchen.")}
       ${photo('food-skewers.jpg', 'Grilled skewers with chicken and vegetables', 'Fresh off the grill.')}
     </div>
-    <p>There’s no food menu online yet. <b>Ask Pim what’s cooking today.</b></p>
+    <p>There is no food menu online yet. <b>Ask Pim what she is cooking today.</b></p>
     <div class="actions">${call()}</div>`,
   4: () => `
     <div data-matches></div>
-    <p>Want one of them on the screen — or a match that’s not on the list? Tell Pim.</p>
+    <p>Want one of these on the screen, or a match that is not on the list? Tell Pim.</p>
     <div class="actions">${msg()}${call('Call Pim')}</div>
     <p class="fine">Pool and darts for half-time. Family and friends welcome.</p>`,
   5: () => `
-    <p class="lead">“Kira is the place for the unusual conversations you didn’t know you needed.”</p>
-    <p>The local sports bar for family and friends — visitors and people who live here, at the same bar.</p>
+    <p class="lead">Kira is the place for the unusual conversations you didn't know you needed.</p>
+    <p>A local sports bar for family and friends, where visitors and people who live here sit at the same bar.</p>
     <div class="starter">
       <small>Conversation starter</small>
       <p data-starter></p>
       <button class="btn small" data-next-starter>Another one</button>
     </div>
-    <p class="fine">Take it to the bar. Results not guaranteed.</p>`,
+    <p class="fine">Try it at the bar.</p>`,
   6: () => `
-    <p class="lead">Yes — you can celebrate your birthday at Kira.</p>
-    <p>Tell Pim the date and how many you are. She answers herself and takes it from there.</p>
+    <p class="lead">You can celebrate your birthday at Kira.</p>
+    <p>Tell Pim the date and how many of you are coming. She answers herself and sorts out the rest.</p>
     <div class="actions big">${msg('Message Pim on Messenger')}${call('Call Pim')}</div>`,
   7: () => `
-    <p class="lead">Quiz nights. Karaoke nights.</p>
-    <p>The days and times change, so we don’t print them here. Check Facebook or ask Pim what’s on this week.</p>
+    <p class="lead">Quiz nights and karaoke nights.</p>
+    <p>The days and times change, so they are not listed here. Check Facebook or ask Pim what is on this week.</p>
     <ul class="facts">
       <li><span>🧠</span> Quiz night</li>
       <li><span>🎤</span> Karaoke</li>
     </ul>
-    <div class="actions">${ext(INFO.facebook, 'What’s on — Facebook', 'btn small')}${call()}</div>`,
+    <div class="actions">${ext(INFO.facebook, 'This week on Facebook', 'btn small')}${call()}</div>`,
   8: () => `
     <p class="${openClass()}" data-open>${openText()}</p>
     <address>${INFO.address.map(esc).join('<br>')}</address>
     <p><b>Open ${INFO.hours}</b><br><a href="${INFO.phoneHref}">${INFO.phone}</a></p>
     <div class="actions">${ext(INFO.maps, 'Open in Google Maps', 'btn small')}${call('Call')}${ext(INFO.facebook, 'Facebook')}</div>
     <figure class="wide"><img src="${import.meta.env.BASE_URL}img/front-night.jpg" alt="The front of Kira Bar &amp; Restaurant at night" loading="lazy" width="900" height="457"><figcaption>Look for the blue neon sign on Main Road.</figcaption></figure>
-    <p class="fine">Outdoor seating · Kid-friendly</p>
-    <p class="fine">Weather on this site: MET Norway. Music: “Bossa In my Heart” by SergeQuadrado (Pixabay). <a href="${import.meta.env.BASE_URL}licenses.txt">Credits</a></p>
+    <p class="fine">Outdoor seating. Kids are welcome.</p>
+    <p class="fine">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <a href="${import.meta.env.BASE_URL}licenses.txt">Credits</a></p>
     <p class="fine">No cookies, no tracking. Your games against Pim are only saved on your own phone.</p>`,
 };
 
@@ -104,10 +104,10 @@ export const STOPS: Record<number, Stop> = {
 };
 /** Velg en cocktail som Pim lager mens du ser på (de to cocktailgruppene i menyen). */
 export const mixBody = () => `
-    <p class="lead">Pick one. Pim makes it while you watch.</p>
+    <p class="lead">Pick a drink and watch Pim make it.</p>
     ${MENU.slice(0, 2).map((g, gi) => `<h3 class="mix-h">${esc(g.title)}</h3><div class="mixes">${g.items.map((it, i) =>
       `<button class="mix" data-mix="${gi}:${i}"><span>${esc(it.name)}${it.pick ? ' <b class="pick">★</b>' : ''}</span><span class="pr">฿${it.p}</span></button>`).join('')}</div>`).join('')}
-    <p class="fine">Just for fun — nothing is ordered. The real one is at the bar.</p>`;
+    <p class="fine">This is just for fun, nothing is ordered. The real one is at the bar.</p>`;
 export const pageBody = (n: number) => (n === 2 ? menuCard() : BODY[n]());
 export { STARTERS };
 

@@ -74,7 +74,7 @@ function marquee() {
   const [c, g] = makeCanvas(768, 128);
   g.font = 'bold 96px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.shadowColor = '#ffb300'; g.shadowBlur = 22; g.fillStyle = '#ffd84a';
-  g.fillText('KIRA · BAR', 384, 68);
+  g.fillText('KIRA BAR', 384, 68);
   return tex(c);
 }
 function fridgeFront() {

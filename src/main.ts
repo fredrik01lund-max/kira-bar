@@ -210,7 +210,7 @@ function goInside() {
     menuBtn.hidden = false;
     showTable();
     const hi = greeting(); // Pim husker deg fra sist
-    if (!isOpen(samuiHour())) { asleep = true; pim.setSleep(true); say('Zzz… 💤', 900); return; } // stengt: hun sover til du trykker
+    if (!isOpen(samuiHour())) { asleep = true; pim.setSleep(true); say('Zzz 💤', 900); return; } // stengt: hun sover til du trykker
     setTimeout(() => { if (extraLine && mode === 'table' && !game.active && !sel && clock > bubbleUntil) { say(extraLine, 5.5); extraLine = ''; } }, 9000);
     if (table.broken) say(PIM_LINES.back, 3);
     else if (hi) say(hi, 5);
@@ -224,7 +224,7 @@ addEventListener('pointerdown', () => {
   if (!asleep || mode !== 'table') return;
   asleep = false;
   pim.setSleep(false);
-  setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na… OK, you look around ka 😇', 5); pim.wave(clock, 2); } }, 50);
+  setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na. OK, you look around ka 😇', 5); pim.wave(clock, 2); } }, 50);
 }, { capture: true });
 function goOutside() {
   setInside(false);
@@ -261,7 +261,7 @@ function refreshTableUI() {
   scoreEl.hidden = !playing;
   if (playing) {
     const on = (who: 'you' | 'pim') => (game.active && game.turn === who ? ' class="on"' : '');
-    scoreEl.innerHTML = `<span${on('you')}>You</span><b>${game.score.you} – ${game.score.pim}</b><span${on('pim')}>Pim</span>`;
+    scoreEl.innerHTML = `<span${on('you')}>You</span><b>${game.score.you}-${game.score.pim}</b><span${on('pim')}>Pim</span>`;
   }
 }
 
@@ -306,28 +306,28 @@ function makeCard(youWon: boolean) {
   g.fillStyle = fade; g.fillRect(0, top - 160, W, 160);
   g.textAlign = 'center';
   g.fillStyle = '#7fd4ff'; g.font = '600 34px Arial, sans-serif';
-  g.fillText('KIRA BAR & RESTAURANT · KOH SAMUI', W / 2, top + 40);
+  g.fillText('KIRA BAR & RESTAURANT, KOH SAMUI', W / 2, top + 40);
   g.fillStyle = youWon ? '#ffd23f' : '#ff8fc0'; g.font = 'bold 92px Georgia, serif';
   g.fillText(youWon ? 'I beat Pim at pool!' : 'Pim beat me at pool', W / 2, top + 160);
   g.fillStyle = '#fff'; g.font = 'bold 150px Arial, sans-serif';
-  g.fillText(`${game.score.you} – ${game.score.pim}`, W / 2, top + 330);
+  g.fillText(`${game.score.you}-${game.score.pim}`, W / 2, top + 330);
   g.fillStyle = '#cfd8ff'; g.font = '600 36px Arial, sans-serif';
   g.fillText('ME                         PIM', W / 2, top + 385);
   g.fillStyle = '#fff5e6'; g.font = 'italic 48px Georgia, serif';
   cardText = verdict(youWon);
-  const y = wrapText(g, `“${cardText}”`, W / 2, top + 500, W - 160, 64);
+  const y = wrapText(g, `"${cardText}"`, W / 2, top + 500, W - 160, 64);
   g.fillStyle = '#ff9a5a'; g.font = '600 36px Arial, sans-serif';
-  g.fillText('— Pim', W / 2, y + 14);
+  g.fillText('Pim', W / 2, y + 14);
   const r = record();
   g.fillStyle = '#9fb0e8'; g.font = '32px Arial, sans-serif';
-  g.fillText(`All time: me ${r.wins} – ${r.losses} Pim   ·   Can you beat her?`, W / 2, H - 92);
+  g.fillText(`All time: me ${r.wins}-${r.losses} Pim. Can you beat her?`, W / 2, H - 92);
   g.fillStyle = '#fff'; g.font = '600 32px Arial, sans-serif';
   g.fillText(SITE.replace('https://', ''), W / 2, H - 44);
   cardImg.src = c.toDataURL('image/jpeg', 0.9);
-  cardImg.alt = `${youWon ? 'I beat Pim' : 'Pim beat me'} ${game.score.you}–${game.score.pim}. Pim says: ${cardText}`;
+  cardImg.alt = `${youWon ? 'I beat Pim' : 'Pim beat me'} ${game.score.you}-${game.score.pim}. Pim says: ${cardText}`;
   cardBlob = null;
   c.toBlob(b => (cardBlob = b), 'image/jpeg', 0.9);
-  cardNote.textContent = youWon ? 'Show this to Pim at the bar.' : 'Save it, share it — or win it back.';
+  cardNote.textContent = youWon ? 'Show this to Pim at the bar.' : 'Save it, share it or win it back.';
   card.hidden = false;
 }
 const closeCard = () => { card.hidden = true; };
@@ -339,12 +339,12 @@ $('card-close').addEventListener('click', closeCard);
 $('card-again').addEventListener('click', () => { closeCard(); startGame(); });
 $('card-share').addEventListener('click', async () => {
   const won = game.score.you > game.score.pim;
-  const text = `${won ? 'I beat Pim at pool' : 'Pim beat me at pool'} ${game.score.you}–${game.score.pim} at Kira Bar, Koh Samui. Can you beat her?`;
+  const text = `${won ? 'I beat Pim at pool' : 'Pim beat me at pool'} ${game.score.you}-${game.score.pim} at Kira Bar, Koh Samui. Can you beat her?`;
   try {
     const file = cardBlob && new File([cardBlob], 'kira-pool.jpg', { type: 'image/jpeg' });
     if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text, url: SITE });
     else if (navigator.share) await navigator.share({ text, url: SITE });
-    else { await navigator.clipboard.writeText(`${text} ${SITE}`); cardNote.textContent = 'Copied — paste it anywhere.'; }
+    else { await navigator.clipboard.writeText(`${text} ${SITE}`); cardNote.textContent = 'Copied. Paste it anywhere.'; }
   } catch { /* delingen ble avbrutt */ }
 });
 
@@ -472,13 +472,13 @@ function openPage(kind: 'main' | 'mix' = 'main') {
   wire(panelBody);
   if (kind === 'mix') {
     $('panel-title').textContent = 'Mix me one';
-    $('panel-line').textContent = 'Your pick, Pim’s hands.';
+    $('panel-line').textContent = "You pick, Pim makes it.";
     panelBody.querySelectorAll<HTMLElement>('[data-mix]').forEach(b => b.addEventListener('click', () => {
       const [gi, i] = b.dataset.mix!.split(':').map(Number), it = MENU[gi].items[i];
       const [drink, mix, garnish] = LOOKS[it.name] ?? ['#ffb21f', '#ff7a1f', '#b6e04a'];
       back();
-      $('strip-line').textContent = `Pim is making: ${it.name}…`;
-      pim.order({ drink, mix, garnish }, () => { if (mode === 'station' && section === 2) $('strip-line').textContent = `${it.name} · ฿${it.p}. Come Kira, I make the real one ka.`; });
+      $('strip-line').textContent = `Pim is making a ${it.name}`;
+      pim.order({ drink, mix, garnish }, () => { if (mode === 'station' && section === 2) $('strip-line').textContent = `${it.name}, ฿${it.p}. Come Kira, I make the real one ka.`; });
     }));
   }
   panel.hidden = false; shade.hidden = false;
@@ -549,7 +549,7 @@ table.onSelect = n => { if (game.active || game.over) return; if (n === sel) ope
 loadMatches().then(list => {
   room.setTicker(tickerLines(list));
   const live = list.find(x => x.live);
-  if (live) extraLine = `Match is on na! ${live.home} ${live.hs}–${live.as} ${live.away}.`;
+  if (live) extraLine = `Match is on na! ${live.home} ${live.hs}-${live.as} ${live.away}.`;
 }).catch(() => {});
 // Ekte vær i Bophut: temperatur på forsiden, og regn hvis det regner der nå
 const rainGeo = new THREE.BufferGeometry();
@@ -567,7 +567,7 @@ rain.visible = rain2.visible = false;
 scene.add(rain, rain2);
 loadWeather().then(w => {
   if (!w) return;
-  document.querySelector('#street-ui .eyebrow')!.textContent = `Bophut · Koh Samui · ${w.temp}° ${w.icon}`;
+  document.querySelector('#street-ui .eyebrow')!.textContent = `Bophut, Koh Samui  ${w.temp}° ${w.icon}`;
   if (w.rain) {
     rain.visible = rain2.visible = true;
     setRain(true);

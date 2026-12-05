@@ -75,13 +75,13 @@ function html(list: Match[]) {
   return `<ul class="matches">${list.map(m => `
     <li${m.live ? ' class="live"' : ''}>
       <span class="when">${m.live ? `<b>LIVE</b><small>${esc(m.clock)}</small>` : samuiTime.format(m.t)}</span>
-      <span class="who">${esc(m.home)} <i>${m.live ? `${esc(m.hs)}–${esc(m.as)}` : 'v'}</i> ${esc(m.away)}<small>${esc(m.league)}</small></span>
+      <span class="who">${esc(m.home)} <i>${m.live ? `${esc(m.hs)}-${esc(m.as)}` : 'v'}</i> ${esc(m.away)}<small>${esc(m.league)}</small></span>
     </li>`).join('')}</ul>
     <p class="fine">Kick-off in Samui time. Scores update by themselves.</p>`;
 }
 
 /** Korte linjer til TV-en i baren: «LIVE Chelsea 1–2 Liverpool» eller «19:30 Chelsea v Liverpool». */
-export const tickerLines = (list: Match[]) => list.slice(0, 5).map(m => (m.live ? `LIVE  ${m.home} ${m.hs}–${m.as} ${m.away}` : `${samuiTime.format(m.t)}  ${m.home} v ${m.away}`));
+export const tickerLines = (list: Match[]) => list.slice(0, 5).map(m => (m.live ? `LIVE  ${m.home} ${m.hs}-${m.as} ${m.away}` : `${samuiTime.format(m.t)}  ${m.home} v ${m.away}`));
 
 /** Fyller en kampliste og holder den fersk så lenge den står på siden. */
 export function showMatches(el: HTMLElement) {
@@ -93,10 +93,10 @@ export function showMatches(el: HTMLElement) {
       const list = await loadMatches();
       if (el.isConnected) el.innerHTML = html(list);
     } catch {
-      if (el.isConnected && !el.querySelector('.matches')) el.innerHTML = '<p class="m-none">Can’t load today’s matches right now. Ask Pim what’s on.</p>';
+      if (el.isConnected && !el.querySelector('.matches')) el.innerHTML = "<p class='m-none'>Can't load today's matches right now. Ask Pim what is on.</p>";
     }
   };
-  el.innerHTML = '<p class="m-none">Checking today’s matches…</p>';
+  el.innerHTML = "<p class='m-none'>Checking today's matches</p>";
   run();
   timer = window.setInterval(run, 60e3);
 }
