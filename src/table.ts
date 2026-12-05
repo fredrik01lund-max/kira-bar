@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeCanvas, tex, clamp, mat } from './util';
 import { Pool } from './physics';
+import { clack, thud, cueHit, pot } from './sound';
 import { SECTIONS } from './content';
 
 export const L = 5, W = 2.5, R = 0.185, FELT_Y = 1.5;
@@ -134,6 +135,7 @@ export class Table {
     }
 
     // Kø og siktepunkter
+    this.pool.onHit = (kind, v) => (kind === 'ball' ? clack(v / 9) : thud(v / 9));
     g.add(this.aimHolder);
     this.cue = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.022, 3.2, 12), mat('#e8c58a', { roughness: 0.4 }));
     this.cue.rotation.z = Math.PI / 2;
@@ -350,13 +352,14 @@ export class Table {
       const pull = this.strikeDur > 0.2 ? this.strikeFrom * (k > 0.35 ? 1 + (1 - k) * 0.3 : k / 0.35 * 1.2) : this.strikeFrom * k;
       this.showAim(pull);
       if (this.strike <= 0) {
+        cueHit(clamp((this.speed - 3.5) / 13.5, 0, 1));
         balls[0].vx = this.dir.x * this.speed;
         balls[0].vz = this.dir.y * this.speed;
         this.aimHolder.visible = false;
       }
     }
     this.pool.step(dt);
-    for (const i of this.pool.potted.splice(0)) { this.meshes[i].visible = false; this.onPot(i); }
+    for (const i of this.pool.potted.splice(0)) { this.meshes[i].visible = false; pot(); this.onPot(i); }
     const q = new THREE.Quaternion(), axis = new THREE.Vector3();
     balls.forEach((b, i) => {
       const m = this.meshes[i];

@@ -4,6 +4,7 @@ import { buildStreet, SIGN_STEPS } from './street';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
 import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
+import { wake, soundOn, setSound } from './sound';
 import { INFO, SECTIONS, PIM_LINES, GAME_LINES } from './content';
 import { pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
 import { easeInOut, samuiHour, isOpen } from './util';
@@ -436,7 +437,15 @@ table.onRest = () => {
 // under et parti er kulene spillekuler, ikke meny (kulehylla nederst virker som før)
 table.onSelect = n => { if (game.active || game.over) return; if (n === sel) openSection(n); else select(n); };
 
-$('enter').addEventListener('click', goInside);
+const enterBtn = $<HTMLButtonElement>('enter');
+enterBtn.textContent = 'Come in';
+enterBtn.disabled = false;
+enterBtn.addEventListener('click', goInside);
+addEventListener('pointerdown', wake, { capture: true });
+const soundBtn = $('sound');
+const showSound = () => { soundBtn.textContent = soundOn() ? 'Sound: on' : 'Sound: off'; soundBtn.setAttribute('aria-checked', String(soundOn())); };
+soundBtn.addEventListener('click', () => { setSound(!soundOn()); wake(); showSound(); });
+showSound();
 $('back').addEventListener('click', () => { closeMenu(); back(); });
 breakBtn.addEventListener('click', () => table.breakShot());
 $('rack').addEventListener('click', () => { closeMenu(); select(0); game.stop(); pim.setHalo(false); refreshTableUI(); });

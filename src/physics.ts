@@ -10,6 +10,8 @@ export class Pool {
   pockets = false;
   /** Kuler som har gått i hull siden sist lista ble tømt (indekser). */
   potted: number[] = [];
+  /** Lyd: kule mot kule ('ball') eller vant ('rail'), med farten i treffet. Ikke satt på kopier. */
+  onHit?: (kind: 'ball' | 'rail', speed: number) => void;
   readonly holes: { x: number; z: number; r: number }[];
   constructor(public halfL: number, public halfW: number, public r: number) {
     this.holes = [];
@@ -54,10 +56,10 @@ export class Pool {
         this.potted.push(i);
         continue;
       }
-      if (b.x > halfL - r) { b.x = halfL - r; b.vx = -Math.abs(b.vx) * 0.8; }
-      if (b.x < -halfL + r) { b.x = -halfL + r; b.vx = Math.abs(b.vx) * 0.8; }
-      if (b.z > halfW - r) { b.z = halfW - r; b.vz = -Math.abs(b.vz) * 0.8; }
-      if (b.z < -halfW + r) { b.z = -halfW + r; b.vz = Math.abs(b.vz) * 0.8; }
+      if (b.x > halfL - r) { this.onHit?.('rail', b.vx); b.x = halfL - r; b.vx = -Math.abs(b.vx) * 0.8; }
+      if (b.x < -halfL + r) { this.onHit?.('rail', -b.vx); b.x = -halfL + r; b.vx = Math.abs(b.vx) * 0.8; }
+      if (b.z > halfW - r) { this.onHit?.('rail', b.vz); b.z = halfW - r; b.vz = -Math.abs(b.vz) * 0.8; }
+      if (b.z < -halfW + r) { this.onHit?.('rail', -b.vz); b.z = -halfW + r; b.vz = Math.abs(b.vz) * 0.8; }
     }
     for (let i = 0; i < balls.length; i++) {
       if (balls[i].out) continue;
@@ -72,6 +74,7 @@ export class Pool {
         b.x += nx * push; b.z += nz * push;
         const vn = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
         if (vn < 0) {
+          this.onHit?.('ball', -vn);
           const j2 = -(1 + 0.94) * vn / 2;
           a.vx -= j2 * nx; a.vz -= j2 * nz;
           b.vx += j2 * nx; b.vz += j2 * nz;
