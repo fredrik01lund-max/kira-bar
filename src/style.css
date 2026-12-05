@@ -406,3 +406,8 @@ html.plain { overflow: auto; height: auto; scroll-behavior: smooth; }
 body.plain { overflow: visible; }
 .p-sec figure img { max-height: 300px; }
 .p-skip, .p-foot a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* «Get the app»: appikonet som liten kule i menyen, og iPhone-forklaringen */
+#menu .ball.app { border-radius: 8px; background: url(/icons/icon-192.png) center / cover; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+#install-tip { margin: 6px 12px 2px; font: 400 14px/1.4 var(--sans); color: #5f4c3b; }
+.p-foot #install-tip { color: #cfd8ff; }

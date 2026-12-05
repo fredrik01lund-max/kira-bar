@@ -37,6 +37,7 @@ export function plainHTML(canTry3D: boolean) {
       </section>`).join('')}
     <footer class="p-foot">
       <p>${INFO.name}, ${INFO.address.slice(0, 2).join(', ')}. Open ${INFO.hours}</p>
+      <p><button class="btn ghost" data-install hidden>Get the Kira app</button></p>
       ${canTry3D ? '<p><a href="/">Walk in and play pool in the 3D version</a></p>' : ''}
     </footer>`;
 }
