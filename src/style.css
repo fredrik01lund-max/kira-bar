@@ -322,3 +322,22 @@ body.plain #c, body.plain #ui { display: none; }
 #break:active::before, #play:active::before { transform: rotate(-28deg) translate(3px, 3px) scale(.85); }
 @media (prefers-reduced-motion: reduce) { #enter { animation: none; } }
 #play { padding: 0 15px; }
+
+/* ---------- Første støt: en hånd drar køen bakover fra den hvite kula og slipper ---------- */
+#how { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; --pull: 58px; }
+#how.on { opacity: 1; visibility: visible; transition: opacity .5s; }
+#how .hand { position: absolute; left: -15.5px; top: 0; width: 34px; height: 40px; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .65)); animation: how-hand 2.8s ease-in-out infinite;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 40'%3E%3Cpath d='M12 4a3.5 3.5 0 0 1 7 0v13l2-.5a3.2 3.2 0 0 1 3.8 2.4l.2.1a3 3 0 0 1 4 1.6l.2.6a3 3 0 0 1 3.8 2.6V30c0 5-4 9-9 9h-5c-3 0-5.5-1.4-7.2-3.8L3.6 26.6a3.2 3.2 0 0 1 4.8-4.2L12 25z' fill='%23fff8ec' stroke='%232a1c14' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain; }
+#how.mouse .hand { left: -3px; width: 26px; height: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 32'%3E%3Cpath d='M3 2v22l6-5.5 4 9 3.6-1.6-4-8.8 8.2-.4z' fill='%23fff8ec' stroke='%23111' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#how .trail { position: absolute; left: -1.5px; top: 0; width: 3px; height: var(--pull); transform-origin: top; border-radius: 2px; animation: how-trail 2.8s ease-in-out infinite;
+  background: repeating-linear-gradient(to bottom, rgba(255, 244, 232, .9) 0 5px, rgba(255, 244, 232, 0) 5px 10px); box-shadow: 0 0 6px rgba(255, 90, 31, .6); }
+#how .ring { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff4e8; box-shadow: 0 0 10px rgba(255, 154, 92, .9); animation: how-ring 2.8s ease-out infinite; }
+#how p { position: absolute; left: 0; bottom: 44px; margin: 0; transform: translateX(calc(-50% + var(--dx, 0px))); white-space: nowrap; text-align: center;
+  font: 700 13px/1.25 var(--sans); letter-spacing: .03em; color: #fff4e8; padding: 8px 15px 9px; border-radius: 14px;
+  background: rgba(9, 12, 34, .74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(242, 182, 50, .5); box-shadow: 0 8px 20px rgba(0, 0, 0, .4); }
+#how p small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #f1dcae; letter-spacing: .04em; }
+@keyframes how-hand { 0% { opacity: 0; transform: translateY(-6px) scale(1.12); } 10% { opacity: 1; transform: translateY(0) scale(1.12); } 18% { transform: translateY(0) scale(.94); } 56%, 64% { opacity: 1; transform: translateY(var(--pull)) scale(.94); } 70% { opacity: 1; transform: translateY(calc(var(--pull) - 4px)) scale(1.1); } 80%, 100% { opacity: 0; transform: translateY(calc(var(--pull) - 6px)) scale(1.12); } }
+@keyframes how-trail { 0%, 18% { transform: scaleY(0); opacity: 1; } 56%, 64% { transform: scaleY(1); opacity: 1; } 70% { transform: scaleY(0); opacity: 1; } 71%, 100% { transform: scaleY(0); opacity: 0; } }
+@keyframes how-ring { 0%, 16% { opacity: 0; transform: scale(.5); } 19% { opacity: 1; transform: scale(.7); } 34% { opacity: 0; transform: scale(1.5); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #how .hand, #how .trail, #how .ring { animation: none; } #how .ring { display: none; } }

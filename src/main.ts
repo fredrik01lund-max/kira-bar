@@ -545,11 +545,36 @@ addEventListener('keydown', e => {
   if (!menu.hidden) closeMenu(); else if (mode === 'station') back();
 });
 
-table.onAim = () => { select(0); if (!game.active) say(PIM_LINES.aim, 2); };
-table.onShot = () => { select(0); if (game.active) game.shot(); else say(PIM_LINES.shot, 1.5); pim.setHalo(false); refreshTableUI(); };
+table.onAim = () => { howT = -1e9; howDrag = true; select(0); if (!game.active) say(PIM_LINES.aim, 2); };
+table.onShot = () => { if (howDrag && !howSeen) { howSeen = true; try { localStorage.setItem('kira-shot', '1'); } catch { /* ok */ } } select(0); if (game.active) game.shot(); else say(PIM_LINES.shot, 1.5); pim.setHalo(false); refreshTableUI(); };
 table.onPot = i => game.pot(i);
 table.onMiss = () => select(0);
 const powerEl = $('power');
+// ---------- Første gang ved bordet: en hånd (eller musepeker) viser hvordan du drar køen ----------
+const howEl = $('how'), howP = howEl.querySelector('p')!, howV = new THREE.Vector3();
+let howSeen = false, howT = 0, howDrag = false, howTouch: boolean | null = null;
+try { howSeen = !!localStorage.getItem('kira-shot'); } catch { /* ok */ }
+function howKind(touch: boolean) {
+  if (touch === howTouch) return;
+  howTouch = touch;
+  howEl.classList.toggle('mouse', !touch);
+  howP.innerHTML = touch ? 'Touch the table, pull back and let go<small>Pull further for a harder shot</small>' : 'Click the table, pull the mouse back and let go<small>Pull further for a harder shot</small>';
+}
+howKind(matchMedia('(pointer: coarse)').matches);
+addEventListener('pointerdown', e => howKind(e.pointerType !== 'mouse'), { capture: true, passive: true });
+function updateHow(dt: number) {
+  const c = table.pool.balls[0];
+  const want = !howSeen && mode === 'table' && !fly && !asleep && !sel && table.atRest && !table.locked && menu.hidden && card.hidden && !c.out;
+  howT = want ? howT + dt : Math.min(howT, 0);
+  const on = howT > 1.8;
+  howEl.classList.toggle('on', on);
+  if (!on) return;
+  table.group.localToWorld(howV.set(c.x, FELT_Y, c.z)).project(camera);
+  const x = (howV.x + 1) / 2 * innerWidth, y = (1 - howV.y) / 2 * innerHeight;
+  howEl.style.transform = `translate(${x.toFixed(1)}px, ${(y + 14).toFixed(1)}px)`;
+  const half = Math.min(howP.offsetWidth / 2, innerWidth / 2 - 8);
+  howEl.style.setProperty('--dx', `${(Math.min(innerWidth - 8 - half, Math.max(8 + half, x)) - x).toFixed(1)}px`);
+}
 table.onPower = k => { powerEl.hidden = k < 0; if (k >= 0) powerEl.style.setProperty('--k', `${Math.round(k * 100)}%`); };
 table.onRest = () => {
   if (game.active) game.rest();
@@ -639,7 +664,7 @@ canvas.addEventListener('pointerdown', e => {
   else select(0); // trykk utenfor kulene fjerner valget
 });
 canvas.addEventListener('pointermove', e => { if (canPlay()) table.pointerMove(toNdc(e), camera); });
-canvas.addEventListener('pointerup', () => { if (canPlay()) table.pointerUp(); });
+canvas.addEventListener('pointerup', () => { if (canPlay()) table.pointerUp(); howDrag = false; if (!howSeen) howT = 0; });
 canvas.addEventListener('pointercancel', () => table.pointerUp());
 
 // ---------- Klokka på Samui: åpent-skilt og dag/natt ----------
@@ -738,6 +763,7 @@ function frame(now: number) {
     pim.watch(table.group.localToWorld(watchV.set(c.x, FELT_Y, c.z)), clock, 0.7);
   }
   pim.update(clock, dt);
+  updateHow(dt);
   const clutter = !(portrait && inK > 0.5);
   pendants.forEach((p, i) => { p.visible = clutter; p.rotation.z = calm ? 0 : Math.sin(clock * 1.2 + i * 2) * 0.04; });
   room.overTable.forEach(o => (o.visible = clutter));
