@@ -10,7 +10,13 @@ export function renderPlain(canTry3D: boolean) {
   document.documentElement.classList.add('plain');
   const root = document.getElementById('plain')!;
   root.hidden = false;
-  root.innerHTML = `
+  root.innerHTML = plainHTML(canTry3D);
+  wire(root);
+}
+
+/** Innholdet på den enkle siden. Brukes også av scripts/prerender.mjs for å lage /all/ med ferdig tekst. */
+export function plainHTML(canTry3D: boolean) {
+  return `
     <a class="p-skip" href="#s1">Skip to content</a>
     <header class="p-top">
       <p class="eyebrow">Bophut, Koh Samui</p>
@@ -31,7 +37,6 @@ export function renderPlain(canTry3D: boolean) {
       </section>`).join('')}
     <footer class="p-foot">
       <p>${INFO.name}, ${INFO.address.slice(0, 2).join(', ')}. Open ${INFO.hours}</p>
-      ${canTry3D ? '<p><a href="./">Walk in and play pool in the 3D version</a></p>' : ''}
+      ${canTry3D ? '<p><a href="/">Walk in and play pool in the 3D version</a></p>' : ''}
     </footer>`;
-  wire(root);
 }
