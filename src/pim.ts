@@ -273,6 +273,7 @@ export function buildPim() {
   const CUE_BASE = V3(0.47, 0, 0.3), CUE_HOLD = V3(0.43, 1.47, 0.27), SH1_REST = V3(0.19, SH_Y, 0.03);
   const cue = new THREE.Group();
   cue.position.copy(CUE_BASE);
+  cue.visible = false; // vises når hun selv er lastet inn, så køen ikke står alene
   fig.add(cue);
   add(new THREE.CylinderGeometry(0.022, 0.042, 2.5, 10), mat('#e8c58a', { roughness: 0.4 }), 0, 1.25, 0, cue);
   add(new THREE.CylinderGeometry(0.024, 0.022, 0.06, 10), mat('#7fd4ff'), 0, 2.52, 0, cue);
@@ -459,7 +460,11 @@ export function buildPim() {
     tin.quaternion.copy(tinQ);
     if (shakeK > 0) tin.quaternion.multiply(q.setFromAxisAngle(tmp2.set(1, 0, 0), beat * 0.12 * shakeK));
     lid.visible = lidOn;
-    BOTTLES.forEach(b => { b.g.position.copy(b.pos); b.g.quaternion.copy(b.q); });
+    // flaskene følger hånda mens hun holder dem; ellers glir de rolig på plass (om runden blir avbrutt av en bestilling)
+    BOTTLES.forEach((b, i) => {
+      if (R.grip === botG[i]) { b.g.position.copy(b.pos); b.g.quaternion.copy(b.q); }
+      else { b.g.position.lerp(b.pos, k); b.g.quaternion.slerp(b.q, k); }
+    });
     // kroppen er med: vrir seg mot shakeren og gynger i takt, lener seg fram når hun skjenker
     bodyW.twist = shakeK * (0.3 + beat * 0.06);
     bodyW.lean = lean + shakeK * Math.abs(beat) * 0.04;
@@ -553,7 +558,7 @@ export function buildPim() {
     setShaking(on: boolean) {
       shaking = on;
       bar.visible = on;
-      cue.visible = !on;
+      cue.visible = !on && !!rig;
       t0 = -1; round = -1;
       waveK = danceK = cheerK = 0;
       tinPos.copy(TIN_REST); tinQ.identity();
