@@ -13,7 +13,7 @@ export const openText = () => (isOpen(samuiHour()) ? 'Open now until 02:00' : 'O
 export const openClass = () => 'chip ' + (isOpen(samuiHour()) ? 'open' : 'closed');
 
 const rows = (g: Group) => g.items.map(i =>
-    `<li><span class="nm">${esc(i.name)}${i.pick ? ' <b class="pick" title="House favourite">★</b>' : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</span><span class="pr">${i.p ?? ''}</span></li>`).join('');
+    `<li><span class="nm">${esc(i.name)}${i.pick ? ' <em class="fav">House favourite</em>' : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</span><span class="pr">${i.p ?? ''}</span></li>`).join('');
 
 function group(g: Group, open: boolean) {
   return `<details class="grp"${open ? ' open' : ''}><summary>${esc(g.title)}${g.note ? ` <small>${esc(g.note)}</small>` : ''}</summary><ul class="menu">${rows(g)}</ul></details>`;
@@ -24,15 +24,15 @@ const BODY: Record<number, () => string> = {
     <p class="lead">Pim runs Kira. She mixes the cocktails and cooks the food, and when the bar is quiet she will ask if you want a game of pool.</p>
     <p>Say yes. She looks sweet and innocent, but she will most likely beat you.</p>
     <ul class="facts">
-      <li><span>🎱</span> Pool table on the terrace</li>
-      <li><span>🎯</span> Dartboard on the wall</li>
-      <li><span>🏆</span> Beat Pim and you can brag about it forever</li>
+      <li>Pool table on the terrace</li>
+      <li>Dartboard on the wall</li>
+      <li>Beat Pim and you can brag about it forever</li>
     </ul>
     <p class="fine">Before Samui, Pim worked in and ran restaurants in Oslo, Norway.</p>`,
   2: () => `
     <p class="lead">Cocktails made by hand with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>
     ${photo('cocktails.jpg', 'Two cocktails on the bar at Kira', 'Made at the bar, one at a time.')}
-    <p class="fine">Prices in Thai baht (฿). <b class="pick">★</b> = house favourite.</p>
+    <p class="fine">Prices in Thai baht.</p>
     ${MENU.map((g, i) => group(g, i < 2)).join('')}`,
   3: () => `
     <p class="lead">Pim does the cooking herself.</p>
@@ -65,8 +65,8 @@ const BODY: Record<number, () => string> = {
     <p class="lead">Quiz nights and karaoke nights.</p>
     <p>The days and times change, so they are not listed here. Check Facebook or ask Pim what is on this week.</p>
     <ul class="facts">
-      <li><span>🧠</span> Quiz night</li>
-      <li><span>🎤</span> Karaoke</li>
+      <li>Quiz night</li>
+      <li>Karaoke</li>
     </ul>
     <div class="actions">${ext(INFO.facebook, 'This week on Facebook', 'btn small')}${call()}</div>`,
   8: () => `
@@ -83,7 +83,7 @@ const BODY: Record<number, () => string> = {
 /** Drikkemenyen som et menykort: hopp-knapper øverst, alle gruppene åpne under. */
 const menuCard = () => `
     <nav class="cats" aria-label="Menu sections">${MENU.map((g, i) => `<button data-cat="${i}">${esc(g.title)}</button>`).join('')}</nav>
-    <p class="fine">Prices in Thai baht (฿). <b class="pick">★</b> = house favourite.</p>
+    <p class="fine">Prices in Thai baht.</p>
     ${MENU.map((g, i) => `<section class="card-grp" data-grp="${i}"><h3>${esc(g.title)}${g.note ? ` <small>${esc(g.note)}</small>` : ''}</h3><ul class="menu">${rows(g)}</ul></section>`).join('')}
     ${photo('cocktails.jpg', 'Two cocktails on the bar at Kira', 'Made at the bar, one at a time.')}`;
 
@@ -106,7 +106,7 @@ export const STOPS: Record<number, Stop> = {
 export const mixBody = () => `
     <p class="lead">Pick a drink and watch Pim make it.</p>
     ${MENU.slice(0, 2).map((g, gi) => `<h3 class="mix-h">${esc(g.title)}</h3><div class="mixes">${g.items.map((it, i) =>
-      `<button class="mix" data-mix="${gi}:${i}"><span>${esc(it.name)}${it.pick ? ' <b class="pick">★</b>' : ''}</span><span class="pr">฿${it.p}</span></button>`).join('')}</div>`).join('')}
+      `<button class="mix" data-mix="${gi}:${i}"><span>${esc(it.name)}${it.pick ? ' <em class="fav">House favourite</em>' : ''}</span><span class="pr">฿${it.p}</span></button>`).join('')}</div>`).join('')}
     <p class="fine">This is just for fun, nothing is ordered. The real one is at the bar.</p>`;
 export const pageBody = (n: number) => (n === 2 ? menuCard() : BODY[n]());
 export { STARTERS };

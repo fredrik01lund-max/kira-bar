@@ -159,7 +159,7 @@ export const STARTERS = [
 /** Det Pim sier ved bordet. */
 /** Pims replikker i boblen. Hun snakker engelsk slik en thai gjør det: korte setninger, «na» og «ka». Vennlig, aldri harselas. */
 export const PIM_LINES = {
-  hello: 'Sawasdee ka! Play pool with me? 😇',
+  hello: 'Sawasdee ka! Play pool with me?',
   how: 'Drag back to aim, let go to shoot na.',
   back: 'You come back! Play again?',
   aim: 'No pressure na',
@@ -174,7 +174,7 @@ export const GAME_LINES = {
   rules: 'First to 5 wins. Black ball last ka, it counts 2.',
   youPot: ['Oh! Good shot na.', 'Wow, you can play!', 'Hmm. Not bad ka.', 'Lucky lucky. Do again?'],
   youMiss: [
-    'You miss! My turn na 😇',
+    'You miss! My turn na',
     'Thank you ka. So kind.',
     'So close. Not really na.',
     'Oh. You aim there on purpose?',
@@ -183,23 +183,23 @@ export const GAME_LINES = {
     'You need practice. I am at Kira every day na.',
     'Nice try na. Real table at Kira is waiting.',
     'Hmm. Maybe you better at darts ka?',
-    'I see why you play on phone na 😇',
+    'I see why you play on phone na',
   ],
-  youScratch: ['White ball in hole! That one not on the menu ka.', 'Wrong ball na! White one stay on table.', 'Oops. Hole say thank you ka 😇'],
-  early8: 'Black ball is last ka! No cheating na 😇',
-  pimPot: ['Easy na.', 'One more ka.', 'Same same.', 'I play every day na.', 'You take notes na?', 'Watch and learn ka 😇'],
+  youScratch: ['White ball in hole! That one not on the menu ka.', 'Wrong ball na! White one stay on table.', 'Oops. Hole say thank you ka'],
+  early8: 'Black ball is last ka! No cheating na',
+  pimPot: ['Easy na.', 'One more ka.', 'Same same.', 'I play every day na.', 'You take notes na?', 'Watch and learn ka'],
   pimMiss: ['Oh no, your turn ka.', 'Aiya! Your turn.', 'I let you play na.', "I give you chance. Don't waste ka."],
   pimScratch: 'Oops! You see nothing na. Your turn.',
   pimEarly8: 'Oops, black ball too early. Your turn ka.',
-  pimWins: 'I win ka! Want revenge? Come Kira, real table na 😇',
+  pimWins: 'I win ka! Want revenge? Come Kira, real table na',
   youWin: 'You win?! Lucky lucky. Come Kira, we play for real na!',
 };
 
 /** Små hemmeligheter du finner ved å trykke rundt i lokalet. */
 export const SECRET_LINES = {
-  bull: ['Bullseye?! OK, who are you ka 😳', 'Bullseye! Now try on the real board na.'],
+  bull: ['Bullseye?! OK, who are you ka', 'Bullseye! Now try on the real board na.'],
   dartOk: ['Not bad na. Real darts at Kira ka.', 'Ooh, close! One more ka.', 'OK OK, you can throw na.'],
-  dartBad: ['Careful! That one nearly hit the TV na 😇', 'The board is the round thing ka 😇', 'Hmm. Maybe pool is your game na.'],
-  dragon: ['He likes you ka 🐉', "Shh, don't wake him na.", 'He only blinks for nice people ka.'],
-  mic: ['You sing first na 🎤', 'Mic is ready. Are you ka? 🎤', 'I sing, you dance. Deal na?'],
+  dartBad: ['Careful! That one nearly hit the TV na', 'The board is the round thing ka', 'Hmm. Maybe pool is your game na.'],
+  dragon: ['He likes you ka', "Shh, don't wake him na.", 'He only blinks for nice people ka.'],
+  mic: ['You sing first na', 'Mic is ready. Are you ka?', 'I sing, you dance. Deal na?'],
 };

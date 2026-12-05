@@ -13,7 +13,7 @@ export async function loadWeather(): Promise<Weather | null> {
     const now = (await r.json()).properties.timeseries[0].data;
     const code = String(test ?? now.next_1_hours?.summary?.symbol_code ?? '');
     const rain = /rain|sleet|thunder/.test(code);
-    const icon = rain ? '🌧️' : /cloudy|fog/.test(code) ? '☁️' : /night/.test(code) ? '🌙' : /partly|fair/.test(code) ? '⛅' : '☀️';
+    const icon = rain ? 'rain' : /fog/.test(code) ? 'fog' : /partly|fair/.test(code) ? 'some clouds' : /cloudy/.test(code) ? 'cloudy' : /night/.test(code) ? 'clear night' : 'sunny';
     return { temp: Math.round(now.instant.details.air_temperature), rain, icon };
   } catch { return null; }
 }

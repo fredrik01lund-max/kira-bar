@@ -221,7 +221,7 @@ function goInside() {
     menuBtn.hidden = false;
     showTable();
     const hi = greeting(); // Pim husker deg fra sist
-    if (!isOpen(samuiHour())) { asleep = true; pim.setSleep(true); say('Zzz 💤', 900); return; } // stengt: hun sover til du trykker
+    if (!isOpen(samuiHour())) { asleep = true; pim.setSleep(true); say('Zzz', 900); return; } // stengt: hun sover til du trykker
     setTimeout(() => { if (extraLine && mode === 'table' && !game.active && !sel && clock > bubbleUntil) { say(extraLine, 5.5); extraLine = ''; } }, 9000);
     if (table.broken) say(PIM_LINES.back, 3);
     else if (hi) say(hi, 5);
@@ -235,7 +235,7 @@ addEventListener('pointerdown', () => {
   if (!asleep || mode !== 'table') return;
   asleep = false;
   pim.setSleep(false);
-  setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na. OK, you look around ka 😇', 5); pim.wave(clock, 2); } }, 50);
+  setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na. OK, you look around ka', 5); pim.wave(clock, 2); } }, 50);
 }, { capture: true });
 function goOutside() {
   setInside(false);
@@ -424,12 +424,12 @@ function fillStrip(n: number) {
   const act = $('strip-act');
   act.classList.remove('two');
   if (stop.kind === 'link') {
-    act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label} ↗</a>`;
+    act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label}</a>`;
     return;
   }
   act.classList.toggle('two', stop.kind === 'contact');
   if (stop.kind === 'contact') {
-    act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label} ↗</a><a class="btn small ghost dark" href="${INFO.phoneHref}">Call</a>`;
+    act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label}</a><a class="btn small ghost dark" href="${INFO.phoneHref}">Call</a>`;
     return;
   }
   act.classList.toggle('two', !!stop.alt);
@@ -606,11 +606,11 @@ rain.visible = rain2.visible = false;
 scene.add(rain, rain2);
 loadWeather().then(w => {
   if (!w) return;
-  document.querySelector('#street-ui .eyebrow')!.textContent = `Bophut, Koh Samui  ${w.temp}° ${w.icon}`;
+  document.querySelector('#street-ui .eyebrow')!.textContent = `Bophut, Koh Samui, ${w.temp}° and ${w.icon}`;
   if (w.rain) {
     rain.visible = rain2.visible = true;
     setRain(true);
-    if (!extraLine) extraLine = 'Raining in Bophut now na. Dry in here ka 😇';
+    if (!extraLine) extraLine = 'Raining in Bophut now na. Dry in here ka';
   }
 });
 const enterBtn = $<HTMLButtonElement>('enter');
