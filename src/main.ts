@@ -649,11 +649,13 @@ function refreshTime() {
   scene.fog!.color.copy(sky);
   hemi.color.copy(HEMI_DAY).lerp(HEMI_NIGHT, n);
   hemi.groundColor.copy(GROUND_DAY).lerp(GROUND_NIGHT, n);
-  hemi.intensity = mix(1.25, 0.55, n);
+  hemi.intensity = mix(1.25, 0.2, n);
   sun.intensity = (1 - n) * 2.0;
-  scene.environmentIntensity = mix(0.7, 0.3, n);
-  renderer.toneMappingExposure = mix(0.95, 1.15, n);
+  scene.environmentIntensity = mix(0.7, 0.15, n);
+  renderer.toneMappingExposure = mix(0.95, 1.08, n);
   street.setNight(n);
+  room.setNight(n);
+  pim.setNight(n);
 }
 refreshTime();
 setInterval(refreshTime, 60_000);

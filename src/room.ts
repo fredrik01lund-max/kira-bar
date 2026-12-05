@@ -90,6 +90,44 @@ function fridgeFront() {
   g.strokeStyle = '#8fa2b8'; g.lineWidth = 3; g.strokeRect(64, 36, 0, 220);
   return tex(c);
 }
+/** Lyset bak flaskene: en lysstripe under hver hylle som faller nedover, mørkere ut mot sidene. */
+function shelfLight() {
+  const [c, g] = makeCanvas(256, 192);
+  for (let r = 0; r < 3; r++) {
+    const gr = g.createLinearGradient(0, r * 64, 0, r * 64 + 64);
+    gr.addColorStop(0, '#d2ffe6'); gr.addColorStop(0.1, '#5cf2a8'); gr.addColorStop(0.5, '#1fd683'); gr.addColorStop(1, '#0c8f52');
+    g.fillStyle = gr; g.fillRect(0, r * 64, 256, 64);
+  }
+  const side = g.createLinearGradient(0, 0, 256, 0);
+  side.addColorStop(0, 'rgba(0,40,24,.55)'); side.addColorStop(0.2, 'rgba(0,40,24,0)'); side.addColorStop(0.8, 'rgba(0,40,24,0)'); side.addColorStop(1, 'rgba(0,40,24,.55)');
+  g.fillStyle = side; g.fillRect(0, 0, 256, 192);
+  return tex(c);
+}
+/** Gjenskinn i den blanke diskplata: grønne og fargede striper fra hylla, sterkest innerst. */
+function counterShine() {
+  const [c, g] = makeCanvas(256, 64);
+  g.fillStyle = '#000'; g.fillRect(0, 0, 256, 64);
+  const cols = ['#21e58a', '#21e58a', '#7dffc0', '#21e58a', '#ffd84a', '#21e58a', '#58b8ff', '#21e58a', '#ff8ab0', '#21e58a'];
+  for (let i = 0; i < 64; i++) {
+    const x = i * 4 + ((i * 7) % 3), a = 0.25 + ((i * 37) % 10) / 14;
+    const gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, cols[(i * 3) % cols.length]); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = a; g.fillStyle = gr; g.fillRect(x, 0, 3 + (i % 3), 64);
+  }
+  g.globalAlpha = 1;
+  const edge = g.createLinearGradient(0, 0, 256, 0);
+  edge.addColorStop(0, '#000'); edge.addColorStop(0.12, 'rgba(0,0,0,0)'); edge.addColorStop(0.88, 'rgba(0,0,0,0)'); edge.addColorStop(1, '#000');
+  g.fillStyle = edge; g.fillRect(0, 0, 256, 64);
+  return tex(c);
+}
+/** Lys som faller nedover steinfronten fra lista under diskkanten, og litt opp fra gulvlista. */
+function washLight() {
+  const [c, g] = makeCanvas(8, 128);
+  const gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#c99a5c'); gr.addColorStop(0.22, '#5a4024'); gr.addColorStop(0.6, '#000'); gr.addColorStop(0.86, '#000'); gr.addColorStop(1, '#5a4220');
+  g.fillStyle = gr; g.fillRect(0, 0, 8, 128);
+  return tex(c);
+}
 function glowSpot(color: string) {
   const [c, g] = makeCanvas(64, 64);
   const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -172,8 +210,12 @@ export function buildRoom(tableX: number, tableZ: number) {
 
   // disk: steinfront, mørk marmorplate, lyslister
   const cx = BAR_CX, cw = 8;
-  boxM(cw, 1.62, 0.34, new THREE.MeshStandardMaterial({ map: stone(), roughness: 0.9, emissive: '#3a3f48', emissiveIntensity: 0.55 }), cx, 0.81, COUNTER_Z - 0.17);
-  boxM(cw + 0.3, 0.09, 1.1, new THREE.MeshStandardMaterial({ color: '#1a1420', roughness: 0.12, metalness: 0.3 }), cx, 1.68, COUNTER_Z - 0.42);
+  const counterFront = new THREE.MeshStandardMaterial({ map: stone(), roughness: 0.9, emissive: '#3a3f48', emissiveIntensity: 0.55 });
+  boxM(cw, 1.62, 0.34, counterFront, cx, 0.81, COUNTER_Z - 0.17);
+  const addM = (t: THREE.Texture, o: number) => new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const wash = add(new THREE.Mesh(new THREE.PlaneGeometry(cw, 1.56), addM(washLight(), 0.3)), cx, 0.8, COUNTER_Z + 0.004);
+  const counterTop = new THREE.MeshStandardMaterial({ color: '#1a1420', roughness: 0.12, metalness: 0.3 });
+  boxM(cw + 0.3, 0.09, 1.1, counterTop, cx, 1.68, COUNTER_Z - 0.42);
   boxM(cw, 0.07, 0.07, basic('#ffd27a'), cx, 0.05, COUNTER_Z + 0.04);
   boxM(cw + 0.3, 0.05, 0.05, basic('#ffe9b0'), cx, 1.6, COUNTER_Z + 0.12);
   const floorGlow = (w: number, d: number, color: string, x: number, y: number, z: number, o: number) => {
@@ -181,7 +223,7 @@ export function buildRoom(tableX: number, tableZ: number) {
     m.rotation.x = -Math.PI / 2;
     return add(m, x, y, z);
   };
-  floorGlow(cw + 2, 3.4, '#ffcf70', cx, 0.012, COUNTER_Z + 0.9, 0.8);
+  const underGlow = floorGlow(cw + 2, 3.4, '#ffcf70', cx, 0.012, COUNTER_Z + 0.9, 0.8);
   // seks blå barstoler
   for (let i = 0; i < 6; i++) {
     const p = at(cx - 3.25 + i * 1.3, COUNTER_Z + 0.8, Math.PI, 1.3);
@@ -193,7 +235,8 @@ export function buildRoom(tableX: number, tableZ: number) {
   // hylla bak baren: mørk ramme, grønt lys, flasker
   const sz = BAR_END + 0.45;
   boxM(6.8, 3.6, 0.5, mat('#17171f', { roughness: 0.5 }), cx, 2.0, sz - 0.1);
-  boxM(4.5, 1.95, 0.06, basic('#21e58a'), cx, 2.65, sz + 0.17);
+  const shelfBack = new THREE.MeshBasicMaterial({ map: shelfLight(), toneMapped: false });
+  boxM(4.5, 1.95, 0.06, shelfBack, cx, 2.65, sz + 0.17);
   for (const y of [1.65, 2.3, 2.95, 3.6]) boxes.add(6.7, 0.06, 0.42, cx, y, sz + 0.2, '#101016');
   for (const s of [-1, 1]) { boxM(0.95, 1.95, 0.06, basic('#ffe2b0'), cx + s * 2.8, 2.65, sz + 0.17); boxes.add(0.08, 3.4, 0.42, cx + s * 2.28, 2.0, sz + 0.2, '#101016'); }
   // Flaskene: seks ulike fasonger (whisky, vin/likør, gin, rom, vodka, musserende) med etikett og kork.
@@ -239,10 +282,13 @@ export function buildRoom(tableX: number, tableZ: number) {
     });
     g.add(labels, caps);
   }
-  floorGlow(7, 3, '#21e58a', cx, 1.74, COUNTER_Z - 0.5, 0.4);
+  const topGlow = floorGlow(7, 3, '#21e58a', cx, 1.74, COUNTER_Z - 0.5, 0.4);
+  const shine = new THREE.Mesh(new THREE.PlaneGeometry(cw + 0.2, 1.04), addM(counterShine(), 0));
+  shine.rotation.x = -Math.PI / 2;
+  add(shine, cx, 1.728, COUNTER_Z - 0.42);
   // flasker og glass på disken
   // «KIRA · BAR» i lysbokstaver
-  add(new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.65), new THREE.MeshBasicMaterial({ map: marquee(), transparent: true, toneMapped: false })), cx, 4.12, sz + 0.2);
+  const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.65), new THREE.MeshBasicMaterial({ map: marquee(), transparent: true, toneMapped: false })), cx, 4.12, sz + 0.2);
   // kjøleskap og høyttaler
   boxM(1.05, 2.95, 0.8, mat('#e9eef5', { roughness: 0.4, emissive: '#56616e', emissiveIntensity: 0.5 }), BAR_X0 + 0.85, 1.475, BAR_END + 0.6);
   add(new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.8), new THREE.MeshBasicMaterial({ map: fridgeFront(), toneMapped: false })), BAR_X0 + 0.85, 1.48, BAR_END + 1.01);
@@ -458,9 +504,33 @@ export function buildRoom(tableX: number, tableZ: number) {
   spot.shadow.bias = -0.0004;
   spot.shadow.radius = 4;
   g.add(spot, spot.target);
-  add(new THREE.PointLight('#ff9a5a', 30, 16, 1.8), 0, 3.2, -2.4);
-  add(new THREE.PointLight('#d9b8ff', 38, 22, 1.7), -3.5, 3.8, -9.5);
-  add(new THREE.PointLight('#d6ffe9', 44, 18, 1.6), cx, 3.7, -15.8);
+  const doorLight = add(new THREE.PointLight('#ff9a5a', 30, 16, 1.8), 0, 3.2, -2.4);
+  const fill = add(new THREE.PointLight('#d9b8ff', 38, 22, 1.7), -3.5, 3.8, -9.5);
+  const barLight = add(new THREE.PointLight('#d6ffe9', 44, 18, 1.6), cx, 3.7, -15.8);
+  // Om kvelden dempes rommet, så lampene blir øyer av lys. Om dagen er alt som før.
+  const mixN = (a: number, b: number, k: number) => a + (b - a) * k;
+  const WALL_DAY = new THREE.Color('#a9a3c8'), WALL_NIGHT = new THREE.Color('#5d5884'), BARWALL_DAY = new THREE.Color('#8f92a6'), BARWALL_NIGHT = new THREE.Color('#4b4d66');
+  const SPOT_DAY = new THREE.Color('#fff1dc'), SPOT_NIGHT = new THREE.Color('#ffd9a6'), BAR_DAY = new THREE.Color('#d6ffe9'), BAR_NIGHT = new THREE.Color('#ffd2a8');
+  const floorM = barFloor.material as THREE.MeshStandardMaterial, terraceM = terraceFloor.material as THREE.MeshStandardMaterial, ceilM = ceil.material as THREE.MeshStandardMaterial;
+  let night = 0;
+  const setNight = (n: number) => {
+    night = n;
+    floorM.emissiveIntensity = mixN(0.3, 0.07, n); floorM.roughness = mixN(0.5, 0.26, n);
+    terraceM.roughness = mixN(0.55, 0.42, n);
+    wall.color.copy(WALL_DAY).lerp(WALL_NIGHT, n); barWall.color.copy(BARWALL_DAY).lerp(BARWALL_NIGHT, n);
+    barWall.emissiveIntensity = mixN(0.7, 0.1, n);
+    ceilM.emissiveIntensity = mixN(0.6, 0.08, n);
+    counterFront.emissiveIntensity = mixN(0.55, 0.14, n);
+    counterTop.roughness = mixN(0.12, 0.07, n);
+    (wash.material as THREE.MeshBasicMaterial).opacity = mixN(0.2, 0.42, n);
+    (underGlow.material as THREE.MeshBasicMaterial).opacity = mixN(0.8, 0.32, n);
+    (topGlow.material as THREE.MeshBasicMaterial).opacity = mixN(0.4, 0.12, n);
+    (shine.material as THREE.MeshBasicMaterial).opacity = mixN(0.15, 0.75, n);
+    spot.color.copy(SPOT_DAY).lerp(SPOT_NIGHT, n); spot.intensity = mixN(110, 150, n); spot.angle = mixN(0.5, 0.4, n); spot.penumbra = mixN(0.75, 0.95, n);
+    doorLight.intensity = mixN(30, 13, n);
+    fill.intensity = mixN(38, 6, n);
+    barLight.color.copy(BAR_DAY).lerp(BAR_NIGHT, n); barLight.intensity = mixN(44, 17, n); barLight.position.set(cx, mixN(3.7, 2.9, n), mixN(-15.8, -16.7, n));
+  };
 
   // TV-sløyfe: ballen triller i mål
   let tvLast = -1;
@@ -516,6 +586,8 @@ export function buildRoom(tableX: number, tableZ: number) {
       return r / 0.4;
     },
     blink() { blinkT = now; },
+    /** Kveld (1) eller dag (0): demper rommet og løfter lampene. */
+    setNight,
     /** Festlys når musikken spiller (k = av/på 0–1, b = bassen 0–1). */
     setParty(k: number, b: number) { party = k; partyBeat = b; },
     debug: () => ({ now, blinkT, singT, dartT }),

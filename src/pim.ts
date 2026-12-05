@@ -89,6 +89,8 @@ export function buildPim() {
   const jewels: THREE.Object3D[] = [];
   /** Utseendet etter bildene av Pim: x = hårfargen (0 = som tegnet, 1 = lyst brunt med rosa lengder), y = røde lepper, z = vis hårmasken (feilsøking). */
   const lookU = { value: new THREE.Vector4(1, 1, 0, 0) };
+  /** Kantlys om kvelden (styrke): rosa på den ene sida, blått på den andre, som fra neonskiltene. */
+  const rimU = { value: 0 };
   /** Blikket (x, y: hvor pupillene ser, -1 til 1) og svingen i hestehalen (i modellens mål). */
   const gazeU = { value: new THREE.Vector2() }, swayU = { value: new THREE.Vector3() };
   /** Øyevippene: buen langs det øvre øyelokket (høyde, helning utover, løft) og hvor sterkt de tegnes. */
@@ -213,11 +215,12 @@ export function buildPim() {
     mesh.updateMorphTargets();
     const mm = mesh.material as THREE.MeshStandardMaterial;
     mm.onBeforeCompile = sh => {
-      sh.uniforms.uFace = faceU; sh.uniforms.uLook = lookU; sh.uniforms.uGaze = gazeU; sh.uniforms.uLash = lashU; sh.uniforms.uSway = swayU;
+      sh.uniforms.uFace = faceU; sh.uniforms.uLook = lookU; sh.uniforms.uGaze = gazeU; sh.uniforms.uLash = lashU; sh.uniforms.uSway = swayU; sh.uniforms.uRim = rimU;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLow;\nattribute float aHair;\nattribute float aTail;\nuniform vec3 uSway;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = aLow;\nvHair = aHair;\nvRest = position;\ntransformed += uSway * aTail;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFace;\nuniform vec4 uLook;\nuniform vec4 uLash;\nuniform vec2 uGaze;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n' + FACE_GLSL);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uRim;\nuniform vec4 uFace;\nuniform vec4 uLook;\nuniform vec4 uLash;\nuniform vec2 uGaze;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + FACE_GLSL)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6); totalEmissiveRadiance += uRim * rimF * mix(vec3(0.25, 0.55, 1.0), vec3(1.0, 0.3, 0.62), smoothstep(-0.25, 0.25, normal.x)) * smoothstep(-0.6, 0.1, normal.y); }');
     };
     mm.customProgramCacheKey = () => 'pim-ansikt';
     faceMesh = mesh;
@@ -1034,6 +1037,8 @@ export function buildPim() {
     setSleep(on: boolean) { asleep = on; },
     /** Danser når musikken er på. */
     setDance(on: boolean, _beat: number) { dancing = on; },
+    /** Kveld (1) eller dag (0): kantlyset fra neonet synes bare når det er mørkt. */
+    setNight(n: number) { rimU.value = n * 1.5; },
     /** I baren: køen bort, bartenderutstyret fram. */
     setShaking(on: boolean) {
       shaking = on;
