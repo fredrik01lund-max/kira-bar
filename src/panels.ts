@@ -62,12 +62,11 @@ const BODY: Record<number, () => string> = {
     <p>Tell Pim the date and how many you are. She answers herself and takes it from there.</p>
     <div class="actions big">${msg('Message Pim on Messenger')}${call('Call Pim')}</div>`,
   7: () => `
-    <p class="lead">Quiz nights. Karaoke nights. Sometimes a happy hour.</p>
+    <p class="lead">Quiz nights. Karaoke nights.</p>
     <p>The days and times change, so we don’t print them here. Check Facebook or ask Pim what’s on this week.</p>
     <ul class="facts">
       <li><span>🧠</span> Quiz night</li>
       <li><span>🎤</span> Karaoke</li>
-      <li><span>🍹</span> Happy hour — ask at the bar</li>
     </ul>
     <div class="actions">${ext(INFO.facebook, 'What’s on — Facebook', 'btn small')}${call()}</div>`,
   8: () => `
