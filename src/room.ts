@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { glows } from './glow';
 import { makeCanvas, tex, mat } from './util';
 import { drawMural } from './mural';
 import { FLAGS, FLAG_COLS, FLAG_ROWS } from './flags';
@@ -216,8 +217,8 @@ export function buildRoom(tableX: number, tableZ: number) {
   const wash = add(new THREE.Mesh(new THREE.PlaneGeometry(cw, 1.56), addM(washLight(), 0.3)), cx, 0.8, COUNTER_Z + 0.004);
   const counterTop = new THREE.MeshStandardMaterial({ color: '#1a1420', roughness: 0.12, metalness: 0.3 });
   boxM(cw + 0.3, 0.09, 1.1, counterTop, cx, 1.68, COUNTER_Z - 0.42);
-  boxM(cw, 0.07, 0.07, basic('#ffd27a'), cx, 0.05, COUNTER_Z + 0.04);
-  boxM(cw + 0.3, 0.05, 0.05, basic('#ffe9b0'), cx, 1.6, COUNTER_Z + 0.12);
+  glows(boxM(cw, 0.07, 0.07, basic('#ffd27a'), cx, 0.05, COUNTER_Z + 0.04));
+  glows(boxM(cw + 0.3, 0.05, 0.05, basic('#ffe9b0'), cx, 1.6, COUNTER_Z + 0.12));
   const floorGlow = (w: number, d: number, color: string, x: number, y: number, z: number, o: number) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: glowSpot(color), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     m.rotation.x = -Math.PI / 2;
@@ -237,6 +238,8 @@ export function buildRoom(tableX: number, tableZ: number) {
   boxM(6.8, 3.6, 0.5, mat('#17171f', { roughness: 0.5 }), cx, 2.0, sz - 0.1);
   const shelfBack = new THREE.MeshBasicMaterial({ map: shelfLight(), toneMapped: false });
   boxM(4.5, 1.95, 0.06, shelfBack, cx, 2.65, sz + 0.17);
+  // en tynn lyslist under hver hylle: det er den som gløder, ikke hele bakveggen
+  for (const y of [2.255, 2.905, 3.555]) glows(boxM(4.5, 0.03, 0.03, basic('#c8ffe2'), cx, y, sz + 0.22));
   for (const y of [1.65, 2.3, 2.95, 3.6]) boxes.add(6.7, 0.06, 0.42, cx, y, sz + 0.2, '#101016');
   for (const s of [-1, 1]) { boxM(0.95, 1.95, 0.06, basic('#ffe2b0'), cx + s * 2.8, 2.65, sz + 0.17); boxes.add(0.08, 3.4, 0.42, cx + s * 2.28, 2.0, sz + 0.2, '#101016'); }
   // Flaskene: seks ulike fasonger (whisky, vin/likør, gin, rom, vodka, musserende) med etikett og kork.
@@ -288,7 +291,7 @@ export function buildRoom(tableX: number, tableZ: number) {
   add(shine, cx, 1.728, COUNTER_Z - 0.42);
   // flasker og glass på disken
   // «KIRA · BAR» i lysbokstaver
-  const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.65), new THREE.MeshBasicMaterial({ map: marquee(), transparent: true, toneMapped: false })), cx, 4.12, sz + 0.2);
+  const sign = add(glows(new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.65), new THREE.MeshBasicMaterial({ map: marquee(), transparent: true, toneMapped: false }))), cx, 4.12, sz + 0.2);
   // kjøleskap og høyttaler
   boxM(1.05, 2.95, 0.8, mat('#e9eef5', { roughness: 0.4, emissive: '#56616e', emissiveIntensity: 0.5 }), BAR_X0 + 0.85, 1.475, BAR_END + 0.6);
   add(new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.8), new THREE.MeshBasicMaterial({ map: fridgeFront(), toneMapped: false })), BAR_X0 + 0.85, 1.48, BAR_END + 1.01);
@@ -457,6 +460,32 @@ export function buildRoom(tableX: number, tableZ: number) {
   }
   const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), new THREE.MeshStandardMaterial({ color: '#e8ecff', metalness: 1, roughness: 0.12, flatShading: true }));
   add(disco, KARAOKE[0] + 0.2, 3.65, KARAOKE[1]);
+  // Lysprikker fra discokula: vandrer over gulv og vegger når musikken spiller eller noen synger
+  const DOTS = 64, dotB = new THREE.Vector3(KARAOKE[0] + 0.2, 3.65, KARAOKE[1]);
+  const dots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), addM(glowSpot('#ffffff'), 0), DOTS);
+  dots.frustumCulled = false; dots.visible = false;
+  {
+    const c = new THREE.Color(), tint = ['#ffffff', '#ffd6f2', '#cfe8ff', '#fff3c4', '#d8ffe6'];
+    for (let i = 0; i < DOTS; i++) dots.setColorAt(i, c.set(tint[i % tint.length]));
+  }
+  g.add(dots);
+  const dotM = new THREE.Matrix4(), dotP = new THREE.Vector3(), dotS = new THREE.Vector3(), dotQ = new THREE.Quaternion();
+  const Q_FLOOR = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), Q_LEFT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), Q_BACK = new THREE.Quaternion();
+  const placeDots = (spin: number) => {
+    for (let i = 0; i < DOTS; i++) {
+      const a = i * 2.39996 + spin, e = -(0.1 + ((i * 0.618) % 1) * 1.15);
+      const dx = Math.cos(e) * Math.cos(a), dy = Math.sin(e), dz = Math.cos(e) * Math.sin(a);
+      let k = (0.012 - dotB.y) / dy, size = 0.3 + k * 0.022, q = Q_FLOOR;
+      dotP.set(dotB.x + dx * k, 0.012, dotB.z + dz * k);
+      if (dotP.x < -9.98 && dx < 0) { k = (-9.98 - dotB.x) / dx; dotP.set(-9.98, dotB.y + dy * k, dotB.z + dz * k); q = Q_LEFT; }
+      else if (dotP.z < BACK_Z + 0.02 && dz < 0) { k = (BACK_Z + 0.02 - dotB.z) / dz; dotP.set(dotB.x + dx * k, dotB.y + dy * k, BACK_Z + 0.02); q = Q_BACK; }
+      const ok = dotP.x > -9.99 && dotP.x < 10 && dotP.z < -0.6 && dotP.z > BACK_Z && dotP.y >= 0 && dotP.y < 4.3 && (q !== Q_BACK || dotP.x < BAR_X0);
+      dots.setMatrixAt(i, dotM.compose(dotP, q, dotS.setScalar(ok ? size : 0)));
+    }
+    dots.instanceMatrix.needsUpdate = true;
+  };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let flickAt = 6;
   const micHit = add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.6, 1.5), new THREE.MeshBasicMaterial({ visible: false })), KARAOKE[0] + 0.3, 1.3, KARAOKE[1] + 0.2);
   const tableParty = add(new THREE.PointLight('#ff4fd8', 0, 11, 1.5), 0, 3.5, -6.2);
   let party = 0, partyBeat = 0;
@@ -493,7 +522,7 @@ export function buildRoom(tableX: number, tableZ: number) {
   // ---------- Bygg samlingene ----------
   const std = new THREE.MeshStandardMaterial({ roughness: 0.65 });
   g.add(boxes.build(new THREE.BoxGeometry(1, 1, 1), std), cyls.build(new THREE.CylinderGeometry(0.5, 0.5, 1, 12), std), balls.build(new THREE.SphereGeometry(0.5, 12, 10), std));
-  g.add(glowBalls.build(new THREE.SphereGeometry(0.5, 12, 10), new THREE.MeshBasicMaterial({ toneMapped: false })));
+  g.add(glows(glowBalls.build(new THREE.SphereGeometry(0.5, 12, 10), new THREE.MeshBasicMaterial({ toneMapped: false }))));
 
   // ---------- Lys ----------
   const spot = new THREE.SpotLight('#fff1dc', 110, 24, 0.5, 0.75, 1.6);
@@ -601,6 +630,17 @@ export function buildRoom(tableX: number, tableZ: number) {
       const sk = Math.max(0, 1 - (t - singT) / 5);
       disco.rotation.y = t * (0.6 + party * 1.6) + (t - singT < 5 ? (t - singT) * 6 * sk : 0);
       tableParty.intensity = party * (14 + partyBeat * 34);
+      // discoprikker
+      const dk0 = calm ? 0 : Math.max(party, sk);
+      dots.visible = dk0 > 0.02;
+      if (dots.visible) { (dots.material as THREE.MeshBasicMaterial).opacity = dk0 * (0.5 + partyBeat * 0.25); placeDots(-disco.rotation.y * 0.5); }
+      // neonskiltet blafrer et kort øyeblikk nå og da, og hylla puster svakt (med bassen når musikken spiller)
+      if (!calm) {
+        const fd = t - flickAt;
+        if (fd > 0.4) flickAt = t + 5 + ((t * 7.13) % 1) * 8;
+        (sign.material as THREE.MeshBasicMaterial).opacity = (fd > 0 && fd < 0.05) || (fd > 0.12 && fd < 0.16) ? 0.4 : 1;
+        shelfBack.color.setScalar(0.93 + 0.05 * Math.sin(t * 0.9) + party * partyBeat * 0.2);
+      }
       if (party > 0) tableParty.color.setHSL((t * 0.12) % 1, 1, 0.6);
       partyLight.intensity = sk * 60 * (0.6 + 0.4 * Math.sin(t * 14));
       if (sk > 0) partyLight.color.setHSL((t * 0.9) % 1, 1, 0.6);

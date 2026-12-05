@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeCanvas, tex, mat } from './util';
+import { glows } from './glow';
 
 const SERIF = 'Georgia, "Times New Roman", serif';
 const WORD1 = 'Kira Bar';
@@ -61,7 +62,8 @@ export function buildStreet() {
     parent.add(mesh);
     return mesh;
   };
-  const glow = (color: string) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  const glowMats: THREE.Material[] = [];
+  const glow = (color: string) => { const m = new THREE.MeshBasicMaterial({ color, toneMapped: false }); glowMats.push(m); return m; };
 
   // --- Bakke ---
   box(90, 0.2, 30, mat('#15172a', { roughness: 0.95 }), 0, -0.28, 18.4);
@@ -321,6 +323,10 @@ export function buildStreet() {
   g.add(green);
 
   let flick = -1, flickUntil = 0, lit = 0;
+  // alt som lyser av seg selv får glød rundt seg
+  const litMats = new Set<THREE.Material>([welcome.material, bulbs.material, signMesh.material, openMesh.material, moon.material, ...glowMats]);
+  g.traverse(o => { const m = (o as THREE.Mesh).material; if (m && !Array.isArray(m) && litMats.has(m)) glows(o); });
+
   return {
     group: g,
     sign,

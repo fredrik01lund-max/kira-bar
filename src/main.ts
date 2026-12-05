@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildStreet, SIGN_STEPS } from './street';
+import { buildGlow } from './glow';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
 import { buildPim, BAR_LIFT, BAR_BACK } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
@@ -40,6 +41,15 @@ sun.position.set(-10, 22, 16);
 scene.add(hemi, sun);
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
+
+// Glød rundt neon og lyspærer. Slås av for godt hvis mobilen ikke holder farten (?glow=0 / ?glow=1 overstyrer).
+const glow = buildGlow(renderer, scene, camera);
+const glowAsk = new URLSearchParams(location.search).get('glow');
+let glowOn = glowAsk !== '0', glowK = 1, slowFor = 0;
+function draw() {
+  renderer.render(scene, camera);
+  if (glowOn) glow.render(glowK);
+}
 
 // ---------- Verden ----------
 const street = buildStreet();
@@ -299,7 +309,7 @@ function makeCard(youWon: boolean) {
   const g = c.getContext('2d')!;
   g.fillStyle = '#0b1030'; g.fillRect(0, 0, W, H);
   // øverst: et bilde av Pim ved bordet, akkurat slik det ser ut nå
-  renderer.render(scene, camera);
+  draw();
   const src = renderer.domElement, cw = Math.min(src.width * 0.74, src.height * 0.9), ch = cw * 0.5;
   g.drawImage(src, (src.width - cw) / 2 + cw * 0.06, Math.max(0, src.height * 0.36 - ch * 0.55), cw, ch, 0, 0, W, W * 0.5);
   const top = W * 0.5;
@@ -655,6 +665,7 @@ function refreshTime() {
   renderer.toneMappingExposure = mix(0.95, 1.08, n);
   street.setNight(n);
   room.setNight(n);
+  glowK = mix(0.3, 1, n);
   pim.setNight(n);
 }
 refreshTime();
@@ -678,9 +689,14 @@ function place(el: HTMLElement, p: THREE.Vector3, keepIn = false) {
 
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
   last = now;
   if (document.hidden) return;
+  // Gløden koster litt. Kommer bildene saktere enn ca. 38 i sekundet i tre sekunder, slås den av for godt.
+  if (glowOn && glowAsk !== '1' && clock > 4 && raw < 0.25) {
+    slowFor = raw > 0.026 ? slowFor + raw : Math.max(0, slowFor - raw * 2);
+    if (slowFor > 3) glowOn = false;
+  }
   clock += dt;
 
   if (signStep < SIGN_STEPS && clock > signAt) {
@@ -749,7 +765,7 @@ function frame(now: number) {
     }
     else place(bubble, wp.copy(pim.headTop).add(pim.group.position), true);
   }
-  renderer.render(scene, camera);
+  draw();
 }
 
 addEventListener('resize', layout);
@@ -757,4 +773,4 @@ fillStrip(1); // så stripa har riktig høyde når kameraet regnes ut
 layout();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__kira = { beat, pim, clock: () => clock, room, table, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
+if (import.meta.env.DEV) (window as any).__kira = { beat, pim, clock: () => clock, room, table, glow: (on?: boolean) => { if (on !== undefined) glowOn = on; return glowOn; }, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
