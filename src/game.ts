@@ -26,6 +26,8 @@ export class Game {
   onChange = () => {};
   say = (_s: string, _secs?: number) => {};
   onPimPot = () => {};
+  /** Partiet er slutt. */
+  onEnd = (_youWon: boolean) => {};
 
   private pots: number[] = [];
   private live = false;
@@ -77,6 +79,7 @@ export class Game {
       t.locked = true;
       this.say(this.score.pim >= 5 ? T.pimWins : T.youWin, 9);
       if (this.score.pim >= 5) this.onPimPot();
+      this.onEnd(this.score.you >= 5);
       this.onChange();
       return;
     }

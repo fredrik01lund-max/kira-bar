@@ -5,6 +5,7 @@ import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAO
 import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound } from './sound';
+import { greeting, addGame, verdict, record } from './memory';
 import { INFO, SECTIONS, PIM_LINES, GAME_LINES } from './content';
 import { loadMatches, tickerLines } from './matches';
 import { pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
@@ -205,7 +206,9 @@ function goInside() {
     document.body.classList.add('inside');
     menuBtn.hidden = false;
     showTable();
+    const hi = greeting(); // Pim husker deg fra sist
     if (table.broken) say(PIM_LINES.back, 3);
+    else if (hi) say(hi, 5);
     else { say(PIM_LINES.hello, 3.2); sayNext = { s: PIM_LINES.how, secs: 6 }; } // første gang: Pim forklarer hvordan du støter
     pim.wave(clock, 2.6);
   });
@@ -260,6 +263,76 @@ function startGame() {
   sayNext = { s: GAME_LINES.rules, secs: 7 };
 }
 playBtn.addEventListener('click', () => { closeMenu(); startGame(); });
+
+// ---------- Resultatkortet: et bilde du kan dele eller vise fram i baren ----------
+const card = $('card'), cardImg = $<HTMLImageElement>('card-img'), cardNote = $('card-note');
+let cardBlob: Blob | null = null, cardText = '';
+const SITE = 'https://fredrik01lund-max.github.io/kira-bar/';
+function wrapText(g: CanvasRenderingContext2D, s: string, x: number, y: number, w: number, lh: number) {
+  let line = '';
+  for (const word of s.split(' ')) {
+    if (line && g.measureText(line + ' ' + word).width > w) { g.fillText(line, x, y); y += lh; line = word; }
+    else line = line ? line + ' ' + word : word;
+  }
+  g.fillText(line, x, y);
+  return y + lh;
+}
+function makeCard(youWon: boolean) {
+  const W = 1080, H = 1350, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#0b1030'; g.fillRect(0, 0, W, H);
+  // øverst: et bilde av Pim ved bordet, akkurat slik det ser ut nå
+  renderer.render(scene, camera);
+  const src = renderer.domElement, cw = Math.min(src.width * 0.74, src.height * 0.9), ch = cw * 0.5;
+  g.drawImage(src, (src.width - cw) / 2 + cw * 0.06, Math.max(0, src.height * 0.36 - ch * 0.55), cw, ch, 0, 0, W, W * 0.5);
+  const top = W * 0.5;
+  const fade = g.createLinearGradient(0, top - 160, 0, top);
+  fade.addColorStop(0, 'rgba(11,16,48,0)'); fade.addColorStop(1, '#0b1030');
+  g.fillStyle = fade; g.fillRect(0, top - 160, W, 160);
+  g.textAlign = 'center';
+  g.fillStyle = '#7fd4ff'; g.font = '600 34px Arial, sans-serif';
+  g.fillText('KIRA BAR & RESTAURANT · KOH SAMUI', W / 2, top + 40);
+  g.fillStyle = youWon ? '#ffd23f' : '#ff8fc0'; g.font = 'bold 92px Georgia, serif';
+  g.fillText(youWon ? 'I beat Pim at pool!' : 'Pim beat me at pool', W / 2, top + 160);
+  g.fillStyle = '#fff'; g.font = 'bold 150px Arial, sans-serif';
+  g.fillText(`${game.score.you} – ${game.score.pim}`, W / 2, top + 330);
+  g.fillStyle = '#cfd8ff'; g.font = '600 36px Arial, sans-serif';
+  g.fillText('ME                         PIM', W / 2, top + 385);
+  g.fillStyle = '#fff5e6'; g.font = 'italic 48px Georgia, serif';
+  cardText = verdict(youWon);
+  const y = wrapText(g, `“${cardText}”`, W / 2, top + 500, W - 160, 64);
+  g.fillStyle = '#ff9a5a'; g.font = '600 36px Arial, sans-serif';
+  g.fillText('— Pim', W / 2, y + 14);
+  const r = record();
+  g.fillStyle = '#9fb0e8'; g.font = '32px Arial, sans-serif';
+  g.fillText(`All time: me ${r.wins} – ${r.losses} Pim   ·   Can you beat her?`, W / 2, H - 92);
+  g.fillStyle = '#fff'; g.font = '600 32px Arial, sans-serif';
+  g.fillText(SITE.replace('https://', ''), W / 2, H - 44);
+  cardImg.src = c.toDataURL('image/jpeg', 0.9);
+  cardImg.alt = `${youWon ? 'I beat Pim' : 'Pim beat me'} ${game.score.you}–${game.score.pim}. Pim says: ${cardText}`;
+  cardBlob = null;
+  c.toBlob(b => (cardBlob = b), 'image/jpeg', 0.9);
+  cardNote.textContent = youWon ? 'Show this to Pim at the bar.' : 'Save it, share it — or win it back.';
+  card.hidden = false;
+}
+const closeCard = () => { card.hidden = true; };
+game.onEnd = youWon => {
+  addGame(youWon);
+  setTimeout(() => { if (game.over && mode === 'table') makeCard(youWon); }, 2600);
+};
+$('card-close').addEventListener('click', closeCard);
+$('card-again').addEventListener('click', () => { closeCard(); startGame(); });
+$('card-share').addEventListener('click', async () => {
+  const won = game.score.you > game.score.pim;
+  const text = `${won ? 'I beat Pim at pool' : 'Pim beat me at pool'} ${game.score.you}–${game.score.pim} at Kira Bar, Koh Samui. Can you beat her?`;
+  try {
+    const file = cardBlob && new File([cardBlob], 'kira-pool.jpg', { type: 'image/jpeg' });
+    if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text, url: SITE });
+    else if (navigator.share) await navigator.share({ text, url: SITE });
+    else { await navigator.clipboard.writeText(`${text} ${SITE}`); cardNote.textContent = 'Copied — paste it anywhere.'; }
+  } catch { /* delingen ble avbrutt */ }
+});
 
 // ---------- Pims boble: kort replikk som forsvinner, eller knapp til kula du har valgt ----------
 let bubbleUntil = 0;
@@ -422,6 +495,7 @@ strip.addEventListener('pointerup', e => {
 strip.addEventListener('pointercancel', () => { swipeX = null; });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  if (!card.hidden) { closeCard(); return; }
   if (!menu.hidden) closeMenu(); else if (mode === 'station') back();
 });
 
