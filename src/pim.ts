@@ -100,7 +100,7 @@ export function buildPim() {
       float ex = vRest.x + 0.0006;
       vec2 e = vec2((abs(ex) - 0.03756) / 0.0235, (vRest.y - 1.3942) / 0.0125);
       float w = front * (1.0 - smoothstep(0.35, 0.95, length(e)));
-      if (w > 0.001) diffuseColor.rgb = texture2D(map, vMapUv - vec2(uGaze.x, -uGaze.y) * 0.0045 * w).rgb;
+      diffuseColor.rgb = texture2D(map, vMapUv - uGaze * 0.0045 * w).rgb; // (i teksturen går v nedover, som blikket)
     }
     // håret: alt som følger hodet og ikke er hud, får ny farge (mørkt blir lyst brunt, det rosa blir lysere rosa)
     {
@@ -256,7 +256,7 @@ export function buildPim() {
         const h = Math.min(dt, 0.033);
         swayV.addScaledVector(sway, -55 * h).multiplyScalar(Math.exp(-3.2 * h));
         sway.addScaledVector(swayV, h);
-        sway.x = clamp(sway.x, -0.09, 0.09); sway.y = clamp(sway.y, -0.03, 0.05); sway.z = clamp(sway.z, -0.07, 0.07);
+        sway.x = clamp(sway.x, -0.045, 0.045); sway.y = clamp(sway.y, -0.015, 0.025); sway.z = clamp(sway.z, -0.035, 0.035); // mer enn dette strekker håret der det ligger mot skulderen
       }
       headWas.copy(headNow); headYawWas = yaw; swayReady = true;
       swayU.value.copy(sway).multiplyScalar(swayGain / SCALE);
@@ -1034,7 +1034,7 @@ export function buildPim() {
       // klippet først (fra det klippet selv satte forrige ramme), så det vi legger oppå
       r.touched.forEach((b, i) => b.quaternion.copy(r.saved[i]));
       want.smile = 0.25; want.open = want.happy = want.close = want.wink = 0;
-      if (shaking) bartend(t, dt); else stand(t, dt);
+      if (shaking) { shiftW = shiftW > 0 ? 0.001 : -0.001; bartend(t, dt); } else stand(t, dt); // bak baren står hun rett
       const sm = (x: number) => x * x * (3 - 2 * x);
       const wCheer = shaking ? 0 : sm(cheerK), wWave = shaking ? 0 : sm(waveK) * (1 - wCheer), wDance = shaking ? 0 : sm(danceK) * (1 - wWave - wCheer);
       r.act.cheer.setEffectiveWeight(wCheer);
