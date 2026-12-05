@@ -6,6 +6,7 @@ import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound } from './sound';
 import { INFO, SECTIONS, PIM_LINES, GAME_LINES } from './content';
+import { loadMatches, tickerLines } from './matches';
 import { pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
 import { easeInOut, samuiHour, isOpen, easeOutBack } from './util';
 import { Game } from './game';
@@ -438,6 +439,8 @@ table.onRest = () => {
 // under et parti er kulene spillekuler, ikke meny (kulehylla nederst virker som før)
 table.onSelect = n => { if (game.active || game.over) return; if (n === sel) openSection(n); else select(n); };
 
+// TV-ene i baren viser dagens ekte kamper (hvis kamplisten lar seg hente)
+loadMatches().then(list => room.setTicker(tickerLines(list))).catch(() => {});
 const enterBtn = $<HTMLButtonElement>('enter');
 enterBtn.textContent = 'Come in';
 enterBtn.disabled = false;

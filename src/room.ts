@@ -427,6 +427,8 @@ export function buildRoom(tableX: number, tableZ: number) {
 
   // TV-sløyfe: ballen triller i mål
   let tvLast = -1;
+  const SOUP = [FOOD_TABLE[0], 1.42, FOOD_TABLE[1] - 0.38];
+  let ticker: string[] = [];
   const drawTv = (t: number) => {
     const k = (t % 7) / 7;
     tvG.fillStyle = '#2c9c4b'; tvG.fillRect(0, 0, 256, 144);
@@ -440,21 +442,44 @@ export function buildRoom(tableX: number, tableZ: number) {
     for (const [px, py, c] of [[bx - 40, by + 18, '#e23b2e'], [bx - 80, 50, '#e23b2e'], [200, 72 + Math.sin(t * 3) * 14, '#1f6fd1'], [150, 100, '#1f6fd1']] as const) { tvG.fillStyle = c; tvG.beginPath(); tvG.arc(px, py, 6, 0, 7); tvG.fill(); }
     tvG.fillStyle = '#fff'; tvG.beginPath(); tvG.arc(bx, by, 5, 0, 7); tvG.fill();
     if (k > 0.72) { tvG.fillStyle = Math.floor(t * 6) % 2 ? '#ffe55c' : '#fff'; tvG.font = 'bold 44px Arial'; tvG.textAlign = 'center'; tvG.fillText('GOAL!', 128, 88); }
-    tvG.fillStyle = '#0b1030'; tvG.fillRect(8, 8, 74, 18); tvG.fillStyle = '#fff'; tvG.font = 'bold 12px Arial'; tvG.textAlign = 'left'; tvG.fillText('LIVE  KIRA TV', 12, 21);
+    tvG.fillStyle = '#0b1030'; tvG.fillRect(8, 8, 74, 18); tvG.fillStyle = '#fff'; tvG.font = 'bold 12px Arial'; tvG.textAlign = 'left'; tvG.fillText('KIRA TV', 22, 21);
+    if (ticker.length) {
+      // dagens kamper ruller nederst på skjermen, én om gangen
+      const line = ticker[Math.floor(t / 4) % ticker.length];
+      tvG.fillStyle = 'rgba(11,16,48,.92)'; tvG.fillRect(0, 112, 256, 32);
+      tvG.fillStyle = line.startsWith('LIVE') ? '#ff5a4a' : '#ffd23f'; tvG.fillRect(0, 112, 5, 32);
+      tvG.fillStyle = '#fff'; tvG.font = 'bold 15px Arial'; tvG.textAlign = 'left';
+      tvG.fillText(line, 12, 133, 238);
+    }
     tvTex.needsUpdate = true;
   };
+  // Damp over suppa på matbordet
+  const steam = [0, 1, 2, 3].map(i => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
+    m.userData.i = i;
+    g.add(m);
+    return m;
+  });
   drawTv(0);
 
   return {
     group: g,
     /** Pynt rett over bordet – skjules når kameraet står høyt (stående skjerm). */
     overTable,
+    /** Dagens kamper som tekstlinjer til TV-en. */
+    setTicker(lines: string[]) { ticker = lines; },
     update(t: number) {
       parasols.forEach((p, i) => (p.rotation.y = t * 0.22 * (i % 2 ? 1 : -1) + i));
       const f = Math.floor(t * 12);
       if (f !== tvLast) { tvLast = f; drawTv(t); }
       balloons.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * 1.1 + i * 1.9) * 0.06; });
       disco.rotation.y = t * 0.6;
+      for (const s of steam) {
+        const k = (t * 0.35 + s.userData.i * 0.25) % 1;
+        s.position.set(SOUP[0] + Math.sin(t * 1.3 + s.userData.i * 2) * 0.05 * k, SOUP[1] + k * 0.55, SOUP[2] + Math.cos(t * 1.1 + s.userData.i) * 0.04 * k);
+        s.scale.setScalar(0.5 + k * 1.3);
+        (s.material as THREE.MeshBasicMaterial).opacity = 0.32 * Math.sin(k * Math.PI);
+      }
     },
   };
 }

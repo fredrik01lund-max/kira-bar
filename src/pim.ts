@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mat, easeOutBack, clamp } from './util';
+import { rattle, clink, trickle } from './sound';
 
 /**
  * Pim som tegnefilmfigur. Stilisert etter bilder Fredrik sendte (05.12.2026): langt mørkt hår,
@@ -96,13 +97,20 @@ export function buildPim(BAR_LIFT = 0.95) {
   add(new THREE.SphereGeometry(0.022, 8, 8), mat('#e8b08c'), 0, -0.07, 0.42, head).castShadow = false;
 
   // armer: korte ermer, underarm og hånd
+  const UPPER = 0.29;
   const arm = (s: number) => {
     const a = new THREE.Group();
     a.position.set(s * 0.25, 1.44, 0);
     fig.add(a);
     add(new THREE.SphereGeometry(0.11, 12, 10), dress, 0, 0, 0, a);
-    add(new THREE.CapsuleGeometry(0.058, 0.44, 6, 10), skin, 0, -0.3, 0, a);
-    add(new THREE.SphereGeometry(0.075, 12, 10), skin, 0, -0.58, 0, a);
+    add(new THREE.CapsuleGeometry(0.058, 0.2, 6, 10), skin, 0, -0.16, 0, a);
+    const fore = new THREE.Group();
+    fore.position.y = -UPPER;
+    a.add(fore);
+    add(new THREE.SphereGeometry(0.06, 10, 8), skin, 0, 0, 0, fore);
+    add(new THREE.CapsuleGeometry(0.054, 0.2, 6, 10), skin, 0, -0.15, 0, fore);
+    add(new THREE.SphereGeometry(0.075, 12, 10), skin, 0, -UPPER, 0, fore);
+    a.userData.fore = fore;
     return a;
   };
   const armL = arm(-1);
@@ -114,143 +122,205 @@ export function buildPim(BAR_LIFT = 0.95) {
   cue.rotation.z = -0.03;
   add(new THREE.CylinderGeometry(0.024, 0.022, 0.06, 10), mat('#7fd4ff'), 0, 1.27, 0, cue);
 
-  // ---------- Bartenderen: flaske, shaker, glass og stråle (bare synlig når hun står i baren) ----------
+  // ---------- Bartenderen: is, flasker, shaker, glass og stråle (bare synlig når hun står i baren) ----------
   // BAR_LIFT = hvor høyt hun står løftet bak disken; glasset skal stå på diskplata (1,725 over gulvet).
   const bar = new THREE.Group();
   bar.visible = false;
   fig.add(bar);
   const steel = new THREE.MeshStandardMaterial({ color: '#dfe3ea', metalness: 0.9, roughness: 0.22 });
-  const juice = new THREE.MeshStandardMaterial({ color: '#ffb21f', roughness: 0.2, emissive: '#ffb21f', emissiveIntensity: 0.4 });
+  const liquidM = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.2, emissive: c, emissiveIntensity: 0.4 });
+  const drinkM = liquidM('#ffb21f'), streamM = liquidM('#ffb21f'), mixM = new THREE.MeshStandardMaterial({ color: '#ff7a1f', roughness: 0.15 }), garnishM = mat('#b6e04a', { roughness: 0.5 });
   const clear = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.25, roughness: 0.05, depthWrite: false });
+  const iceM = new THREE.MeshStandardMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.8, roughness: 0.1 });
   const COUNTER_Y = 1.725 - BAR_LIFT;
+  const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const lathe = (pts: number[][]) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 14);
   const tin = new THREE.Group();
   add(new THREE.CylinderGeometry(0.085, 0.062, 0.3, 16), steel, 0, 0, 0, tin);
   const lid = new THREE.Group();
   add(new THREE.CylinderGeometry(0.05, 0.086, 0.1, 16), steel, 0, 0.2, 0, lid);
   add(new THREE.CylinderGeometry(0.035, 0.04, 0.07, 12), steel, 0, 0.28, 0, lid);
   tin.add(lid);
-  const bottle = new THREE.Group();
-  add(new THREE.LatheGeometry([[0.055, -0.2], [0.06, -0.18], [0.06, 0.05], [0.03, 0.14], [0.022, 0.17], [0.022, 0.27]].map(([r, y]) => new THREE.Vector2(r, y)), 14), mat('#8a4b12', { roughness: 0.15 }), 0, 0, 0, bottle);
-  add(new THREE.CylinderGeometry(0.062, 0.062, 0.12, 14, 1, true), mat('#f3ead2', { roughness: 0.8 }), 0, -0.08, 0, bottle);
-  const stream = add(new THREE.CylinderGeometry(0.012, 0.012, 1, 8), juice, 0, 0, 0, bar);
+  // to flasker: sprit (rav) og en mindre med farget mikser
+  const spirit = new THREE.Group();
+  add(lathe([[0.055, -0.2], [0.06, -0.18], [0.06, 0.05], [0.03, 0.14], [0.022, 0.17], [0.022, 0.27]]), mat('#8a4b12', { roughness: 0.15 }), 0, 0, 0, spirit);
+  add(new THREE.CylinderGeometry(0.062, 0.062, 0.12, 14, 1, true), mat('#f3ead2', { roughness: 0.8 }), 0, -0.08, 0, spirit);
+  const mixer = new THREE.Group();
+  add(lathe([[0.045, -0.15], [0.05, -0.13], [0.05, 0.02], [0.024, 0.09], [0.018, 0.11], [0.018, 0.2]]), mixM, 0, 0, 0, mixer);
+  add(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 10), mat('#16161c'), 0, 0.2, 0, mixer);
+  const BOTTLES = [
+    { g: spirit, rest: V3(0.46, COUNTER_Y + 0.2, 0.72), top: 0.27, q: new THREE.Quaternion() },
+    { g: mixer, rest: V3(0.66, COUNTER_Y + 0.15, 0.72), top: 0.2, q: new THREE.Quaternion() },
+  ];
+  BOTTLES.forEach(b => b.g.position.copy(b.rest));
+  // isbøtte med isbiter, og tre biter som faller ned i shakeren
+  const BUCKET = V3(-0.62, COUNTER_Y + 0.11, 0.74);
+  add(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 16, 1, true), steel, BUCKET.x, BUCKET.y, BUCKET.z, bar);
+  for (let k = 0; k < 5; k++) add(new THREE.BoxGeometry(0.07, 0.07, 0.07), iceM, BUCKET.x + Math.cos(k * 1.3) * 0.05, BUCKET.y + 0.1 + (k % 2) * 0.03, BUCKET.z + Math.sin(k * 1.3) * 0.05, bar).rotation.set(k, k * 2, 0);
+  const cubes = [0, 1, 2].map(() => { const c = add(new THREE.BoxGeometry(0.06, 0.06, 0.06), iceM, 0, 0, 0, bar); c.visible = false; return c; });
+  const stream = add(new THREE.CylinderGeometry(0.012, 0.012, 1, 8), streamM, 0, 0, 0, bar);
   stream.castShadow = false;
-  // glasset står på disken foran henne
-  const GLASS = new THREE.Vector3(0.04, COUNTER_Y, 0.84), RIM = 0.34;
+  // glasset står midt på disken foran henne
+  const GLASS = V3(0.04, COUNTER_Y, 0.84), RIM = 0.34;
   const glass = new THREE.Group();
-  glass.position.copy(GLASS);
   add(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 16), clear, 0, 0.006, 0, glass);
   add(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 8), clear, 0, 0.1, 0, glass);
   add(new THREE.ConeGeometry(0.15, 0.15, 24, 1, true).rotateX(Math.PI), clear, 0, 0.275, 0, glass).castShadow = false;
-  const drink = add(new THREE.ConeGeometry(0.13, 0.13, 24).rotateX(Math.PI).translate(0, 0.065, 0), juice, 0, 0.205, 0, glass);
-  const garnish = add(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 14), mat('#b6e04a', { roughness: 0.5 }), 0.12, 0.34, 0, glass);
+  const drink = add(new THREE.ConeGeometry(0.13, 0.13, 24).rotateX(Math.PI).translate(0, 0.065, 0), drinkM, 0, 0.205, 0, glass);
+  const garnish = add(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 14), garnishM, 0.12, 0.34, 0, glass);
   garnish.rotation.z = Math.PI / 2;
-  bar.add(tin, bottle, glass);
+  bar.add(tin, spirit, mixer, glass);
 
-  const SH = [new THREE.Vector3(-0.25, 1.44, 0), new THREE.Vector3(0.25, 1.44, 0)]; // skuldre: venstre, høyre
-  const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
-  const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  /** Fire drinker på rundgang: farge i glasset, farge på mikseren, pynt. */
+  const ROUNDS = [
+    { drink: '#ffb21f', mix: '#ff7a1f', garnish: '#b6e04a' },
+    { drink: '#ff6fae', mix: '#e23b5a', garnish: '#ffe14a' },
+    { drink: '#6fd0ff', mix: '#2a8cff', garnish: '#ff9a2e' },
+    { drink: '#bfe69a', mix: '#4fbf5a', garnish: '#d8f26a' },
+  ];
+  const SPIRIT_COL = '#f0d9a0';
+
+  const SH = [V3(-0.25, 1.44, 0), V3(0.25, 1.44, 0)]; // skuldre: venstre, høyre
+  const POLE = [V3(-0.75, -0.6, -0.25).normalize(), V3(0.75, -0.6, -0.25).normalize()]; // albuene peker ut og ned
+  const DOWN = V3(0, -1, 0), UP = V3(0, 1, 0);
   const hand = [V3(-0.3, 0.9, 0.2), V3(0.3, 0.9, 0.2)], want = [V3(0, 0, 0), V3(0, 0, 0)];
-  const tinPos = V3(-0.35, COUNTER_Y + 0.15, 0.6), tinWant = V3(0, 0, 0), tinQ = new THREE.Quaternion(), tinQW = new THREE.Quaternion();
-  const botQ = new THREE.Quaternion(), botQW = new THREE.Quaternion();
-  const tmp = V3(0, 0, 0), tmp2 = V3(0, 0, 0), q = new THREE.Quaternion();
+  const tinPos = V3(0, 0, 0), tinWant = V3(0, 0, 0), tinQ = new THREE.Quaternion(), tinQW = new THREE.Quaternion();
+  const tmp = V3(0, 0, 0), tmp2 = V3(0, 0, 0), axis = V3(0, 0, 0), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   const SHAKE_AXIS = V3(0.25, 0.5, 0.83).normalize(), POUR_TIN = V3(0, -0.45, 0.9).normalize(), POUR_BOT = V3(-0.82, -0.57, 0).normalize();
-  const TIN_REST = V3(-0.42, COUNTER_Y + 0.15, 0.7), BOT_REST = V3(0.5, COUNTER_Y + 0.2, 0.7);
-  const CYCLE = 12.4;
-  let shaking = false, t0 = -1;
+  const TIN_REST = V3(-0.3, COUNTER_Y + 0.15, 0.72), TIN_HOLD = V3(-0.1, 1.12, 0.5);
+  const CYCLE = 15.2;
+  let shaking = false, t0 = -1, round = -1, lastBeat = 0, lastDrip = 0, lastCube = -1;
   const ss = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-  /** Setter armen så hånda havner i punktet (armen strekker seg litt, som i en tegnefilm). */
-  const reach = (arm: THREE.Group, i: number) => {
-    tmp.copy(hand[i]).sub(SH[i]);
-    const len = tmp.length();
-    arm.quaternion.setFromUnitVectors(DOWN, tmp.divideScalar(len));
-    arm.scale.set(1, clamp(len / 0.58, 0.55, 1.3), 1);
+  /** Arm med albue: skulder og albue bøyes så hånda havner i punktet. */
+  const reach = (arm: THREE.Group, i: number, target: THREE.Vector3) => {
+    tmp.copy(target).sub(SH[i]);
+    const len = tmp.length(), L = clamp(len, 0.14, UPPER * 2 - 0.004);
+    tmp.divideScalar(len);
+    const a = Math.acos(L / (UPPER * 2));
+    axis.crossVectors(tmp, POLE[i]).normalize();
+    tmp2.copy(tmp).applyAxisAngle(axis, a);                 // overarmen
+    arm.quaternion.setFromUnitVectors(DOWN, tmp2);
+    tmp2.multiplyScalar(-UPPER).addScaledVector(tmp, L).normalize(); // underarmen, fra albue til hånd
+    q.setFromUnitVectors(DOWN, tmp2);
+    (arm.userData.fore as THREE.Group).quaternion.copy(q2.copy(arm.quaternion).invert()).multiply(q);
+    arm.scale.set(1, clamp(len / (UPPER * 2), 1, 1.18), 1);
   };
 
-  /** Én runde: helle fra flaska, lokk på, shake over skulderen, skjenke i glasset, pynte, «ta-da». */
+  /**
+   * Én runde: is i shakeren, sprit, mikser, lokk på, shake over skulderen, skjenke i glasset,
+   * pynte, «ta-da» og skyve glasset fram til gjesten.
+   */
   function bartend(t: number, dt: number) {
-    if (t0 < 0) t0 = t;
-    const u = (t - t0) % CYCLE;
+    if (t0 < 0) { t0 = t; lastCube = -1; }
+    const u = (t - t0) % CYCLE, n = Math.floor((t - t0) / CYCLE) % ROUNDS.length;
+    if (n !== round) {
+      round = n;
+      drinkM.color.set(ROUNDS[n].drink); drinkM.emissive.set(ROUNDS[n].drink);
+      mixM.color.set(ROUNDS[n].mix); garnishM.color.set(ROUNDS[n].garnish);
+      lastCube = -1;
+    }
     const [L, R] = want;
-    let lidOn = false, bottleOn = false, pour1 = false, pour2 = false, shakeK = 0, lean = 0, lookDown = 0.22;
-    tinQW.identity(); botQW.identity();
-    if (u < 3.0) {
-      // 1: shakeren i venstre hånd, flaska i høyre – hell oppi
-      tinWant.set(-0.1, 1.12, 0.5);
-      L.set(-0.1, 1.1, 0.42);
-      const tilt = ss(0.7, 1.2, u) * (1 - ss(2.3, 2.7, u));
-      R.set(0.42 - tilt * 0.16, 1.2 + tilt * 0.36, 0.5);
-      botQW.setFromUnitVectors(UP, tmp.copy(UP).lerp(POUR_BOT, tilt).normalize());
-      bottleOn = u > 0.25;
-      pour1 = u > 1.25 && u < 2.3;
-      if (u > 2.75) R.copy(BOT_REST);
-    } else if (u < 3.9) {
-      // 2: flaska ned, lokket på
+    let lidOn = false, held = -1, pour = -1, pourGlass = false, shakeK = 0, lean = 0, lookDown = 0.22;
+    tinQW.identity();
+    BOTTLES.forEach(b => b.q.identity());
+    tinWant.copy(TIN_HOLD);
+    L.set(-0.1, 1.1, 0.42);
+    /** Høyre hånd henter flaske b, heller mellom a og z, og setter den tilbake. */
+    const bottlePour = (b: number, a: number, z: number) => {
+      const B = BOTTLES[b], tilt = ss(a + 0.6, a + 1.0, u) * (1 - ss(z - 0.75, z - 0.4, u));
+      const grab = ss(a, a + 0.35, u) * (1 - ss(z - 0.3, z, u));
+      R.copy(B.rest).lerp(tmp.set(0.4 - tilt * 0.16, 1.2 + tilt * 0.36, 0.5), ss(a + 0.3, a + 0.7, u) * (1 - ss(z - 0.45, z - 0.1, u)));
+      B.q.setFromUnitVectors(UP, tmp.copy(UP).lerp(POUR_BOT, tilt).normalize());
+      if (grab > 0.5) held = b;
+      if (tilt > 0.9) pour = b;
+    };
+    if (u < 1.9) {
+      // 1: is – høyre hånd til isbøtta, så over shakeren, og tre biter faller oppi
+      const k = ss(0.5, 0.95, u);
+      R.copy(BUCKET).setY(BUCKET.y + 0.2).lerp(tmp.set(-0.08, 1.42, 0.5), k);
+      for (let c = 0; c < 3; c++) {
+        const f = (u - 1.0 - c * 0.2) / 0.28;
+        cubes[c].visible = f > 0 && f < 1;
+        if (cubes[c].visible) { cubes[c].position.set(-0.1 + (c - 1) * 0.02, 1.36 - f * f * 0.22, 0.5); cubes[c].rotation.set(f * 4 + c, f * 3, c); }
+        if (f >= 1 && lastCube < c) { lastCube = c; clink(); }
+      }
+    } else if (u < 4.3) bottlePour(0, 1.9, 4.3);       // 2: sprit
+    else if (u < 6.3) bottlePour(1, 4.3, 6.3);         // 3: mikser
+    else if (u < 7.1) {
+      // 4: lokket på
       tinWant.set(-0.05, 1.15, 0.5);
       L.set(-0.1, 1.08, 0.44);
       R.set(0.0, 1.42, 0.5);
-      lidOn = u > 3.45;
-    } else if (u < 7.4) {
-      // 3: shake over skulderen – rykk fram og tilbake langs shakeren, med hele kroppen
-      shakeK = ss(3.9, 4.5, u) * (1 - ss(7.0, 7.4, u));
+      lidOn = u > 6.7;
+    } else if (u < 10.6) {
+      // 5: shake over skulderen – rykk fram og tilbake langs shakeren, med hele kroppen
+      shakeK = ss(7.1, 7.7, u) * (1 - ss(10.2, 10.6, u));
       tinWant.set(0.3, 1.74, 0.32);
       tinQW.setFromUnitVectors(UP, SHAKE_AXIS);
       L.copy(tinWant).addScaledVector(SHAKE_AXIS, -0.14);
       R.copy(tinWant).addScaledVector(SHAKE_AXIS, 0.2);
       lidOn = true; lookDown = -0.05;
-    } else if (u < 9.9) {
-      // 4: lokket av, skjenk i glasset
-      const tilt = ss(7.7, 8.2, u) * (1 - ss(9.5, 9.85, u));
+    } else if (u < 13.0) {
+      // 6: lokket av, skjenk i glasset
+      const tilt = ss(10.9, 11.4, u) * (1 - ss(12.6, 12.95, u));
       tmp.copy(UP).lerp(POUR_TIN, tilt).normalize();
       tinQW.setFromUnitVectors(UP, tmp);
       tinWant.set(GLASS.x, COUNTER_Y + RIM + 0.2, GLASS.z).addScaledVector(tmp, -0.17);
       tinWant.y += (1 - tilt) * 0.05;
       R.copy(tinWant);
       L.set(-0.2, 1.05, 0.5);
-      lidOn = u < 7.55;
-      pour2 = u > 8.25 && u < 9.45;
+      lidOn = u < 10.75;
+      pourGlass = u > 11.45 && u < 12.55;
       lean = 0.16 * tilt;
     } else {
-      // 5: shakeren ned, lime på kanten, «ta-da»
+      // 7: shakeren ned, lime på kanten, «ta-da», og glasset skyves fram til gjesten
       tinWant.copy(TIN_REST);
-      const ta = ss(10.5, 10.9, u) * (1 - ss(11.9, 12.3, u));
+      const ta = ss(13.5, 13.9, u) * (1 - ss(14.3, 14.6, u));
       R.set(0.3 + ta * 0.3, 1.25 + ta * 0.3, 0.55 - ta * 0.2);
       L.set(-0.3 - ta * 0.3, 1.05 + ta * 0.5, 0.5 - ta * 0.15);
-      if (u < 10.2) R.copy(TIN_REST).setY(TIN_REST.y + 0.1);
+      if (u < 13.3) R.copy(TIN_REST).setY(TIN_REST.y + 0.12);
+      if (u > 14.5) R.set(GLASS.x + 0.05, COUNTER_Y + 0.2, GLASS.z - 0.05 + ss(14.5, 15.0, u) * 0.2);
       lookDown = 0.22 - ta * 0.3;
     }
     const k = 1 - Math.exp(-11 * dt);
     hand[0].lerp(L, k); hand[1].lerp(R, k);
-    tinPos.lerp(tinWant, k); tinQ.slerp(tinQW, k); botQ.slerp(botQW, k);
+    tinPos.lerp(tinWant, k); tinQ.slerp(tinQW, k);
     // selve shakingen: fire–fem harde rykk i sekundet, litt ujevnt, så den ikke ser mekanisk ut
     const beat = Math.sin(u * 29) * (0.75 + 0.25 * Math.sin(u * 7.3));
     const off = beat * 0.15 * shakeK;
+    if (shakeK > 0.4 && beat * lastBeat < 0) rattle(shakeK);
+    lastBeat = beat;
     tin.position.copy(tinPos).addScaledVector(SHAKE_AXIS, off);
     tin.quaternion.copy(tinQ);
-    if (shakeK > 0) tin.quaternion.multiply(q.setFromAxisAngle(UP, 0).setFromAxisAngle(tmp2.set(1, 0, 0), beat * 0.12 * shakeK));
+    if (shakeK > 0) tin.quaternion.multiply(q.setFromAxisAngle(tmp2.set(1, 0, 0), beat * 0.12 * shakeK));
     lid.visible = lidOn;
-    for (const i of [0, 1]) { tmp2.copy(hand[i]); hand[i].addScaledVector(SHAKE_AXIS, off); reach(i ? armR : armL, i); hand[i].copy(tmp2); }
-    // flaska følger høyre hånd mens hun heller, ellers står den på disken
-    bottle.visible = true;
-    if (bottleOn && u < 2.75) bottle.position.copy(hand[1]).addScaledVector(tmp.set(0, 1, 0).applyQuaternion(botQ), 0.02);
-    else bottle.position.lerp(BOT_REST, k);
-    bottle.quaternion.copy(botQ);
+    [armL, armR].forEach((a, i) => reach(a, i, tmp2.copy(hand[i]).addScaledVector(SHAKE_AXIS, off)));
+    // flaskene følger høyre hånd mens hun heller, ellers står de på disken
+    BOTTLES.forEach((b, i) => {
+      if (held === i) b.g.position.copy(hand[1]); else b.g.position.lerp(b.rest, k);
+      b.g.quaternion.slerp(b.q, k);
+    });
     // strålen: fra flaska ned i shakeren, eller fra shakeren ned i glasset
-    stream.visible = pour1 || pour2;
-    if (pour1) {
-      tmp.set(0, 0.27, 0).applyQuaternion(botQ).add(bottle.position);
+    stream.visible = pour >= 0 || pourGlass;
+    if (pour >= 0) {
+      const B = BOTTLES[pour];
+      streamM.color.set(pour ? ROUNDS[n].mix : SPIRIT_COL); streamM.emissive.copy(streamM.color);
+      tmp.set(0, B.top, 0).applyQuaternion(B.g.quaternion).add(B.g.position);
       const bottom = tin.position.y - 0.1;
       stream.position.set(tmp.x, (tmp.y + bottom) / 2, tmp.z); stream.scale.y = Math.max(0.02, tmp.y - bottom);
-    } else if (pour2) {
+    } else if (pourGlass) {
+      streamM.color.set(ROUNDS[n].drink); streamM.emissive.copy(streamM.color);
       tmp.set(0, 0.15, 0).applyQuaternion(tin.quaternion).add(tin.position);
       const bottom = COUNTER_Y + 0.21;
       stream.position.set(GLASS.x, (tmp.y + bottom) / 2, GLASS.z); stream.scale.y = Math.max(0.02, tmp.y - bottom);
     }
-    // glasset fylles, pyntes og byttes til neste runde
-    const fill = ss(8.3, 9.45, u);
-    drink.scale.setScalar(Math.max(0.001, fill));
-    garnish.visible = u > 10.35;
-    const swap = u > CYCLE - 0.3 ? 1 - (CYCLE - u) / 0.3 : u < 0.3 ? 1 - u / 0.3 : 0;
+    if (stream.visible && t - lastDrip > 0.11) { lastDrip = t; trickle(); }
+    // glasset fylles, pyntes, skyves fram og byttes til neste runde
+    drink.scale.setScalar(Math.max(0.001, ss(11.5, 12.55, u)));
+    garnish.visible = u > 13.35;
+    const swap = u > CYCLE - 0.2 ? 1 - (CYCLE - u) / 0.2 : u < 0.3 ? 1 - u / 0.3 : 0;
     glass.scale.setScalar(Math.max(0.001, 1 - swap));
+    glass.position.copy(GLASS).setZ(GLASS.z + ss(14.5, 15.0, u) * 0.3);
     // kroppen er med: vrir seg og gynger i takt når hun shaker, lener seg fram når hun skjenker
     fig.rotation.y = shakeK * (0.3 + beat * 0.05);
     fig.rotation.x = lean;
@@ -279,14 +349,16 @@ export function buildPim(BAR_LIFT = 0.95) {
       shaking = on;
       bar.visible = on;
       cue.visible = !on;
-      t0 = -1;
+      t0 = -1; round = -1;
+      for (const a of [armL, armR]) { a.scale.set(1, 1, 1); (a.userData.fore as THREE.Group).quaternion.identity(); }
       if (!on) {
-        armR.scale.set(1, 1, 1); armL.scale.set(1, 1, 1);
         armR.rotation.set(-0.25, 0, 0.62); armL.rotation.set(0, 0, -0.28);
         fig.rotation.set(0, 0, 0);
       } else {
         hand[0].set(-0.3, 0.9, 0.2); hand[1].set(0.3, 0.9, 0.2);
-        tinPos.copy(TIN_REST); tinQ.identity(); botQ.identity(); bottle.position.copy(BOT_REST);
+        tinPos.copy(TIN_REST); tinQ.identity();
+        BOTTLES.forEach(b => { b.g.position.copy(b.rest); b.g.quaternion.identity(); });
+        cubes.forEach(c => (c.visible = false));
       }
     },
     update(t: number, dt: number) {

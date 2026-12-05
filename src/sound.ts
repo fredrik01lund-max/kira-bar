@@ -86,3 +86,26 @@ export function pot() {
   tone(c, 300, 70, 0.45, 0.22);
   burst(c, 'lowpass', 700, 1, 0.3, 0.16);
 }
+
+let lastSmall = 0;
+/** Is som slår i shakeren. */
+export function rattle(k: number) {
+  const c = ready();
+  if (!c || c.currentTime - lastSmall < 0.05) return;
+  lastSmall = c.currentTime;
+  burst(c, 'highpass', 3200, 1, 0.1 * k, 0.05);
+  burst(c, 'bandpass', 900, 2, 0.12 * k, 0.04);
+}
+/** En isbit i metall. */
+export function clink() {
+  const c = ready();
+  if (!c) return;
+  tone(c, 2400 + Math.random() * 700, 1800, 0.12, 0.09);
+  burst(c, 'bandpass', 1400, 3, 0.1, 0.04);
+}
+/** Væske som renner (kalles tett mens det helles). */
+export function trickle() {
+  const c = ready();
+  if (!c) return;
+  burst(c, 'bandpass', 1100 + Math.random() * 900, 1.5, 0.035, 0.13);
+}

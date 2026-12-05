@@ -55,7 +55,7 @@ export function pickMatches(feeds: (any | null)[], now: number): Match[] {
 }
 
 let cache: { at: number; list: Match[] } | null = null;
-async function load(): Promise<Match[]> {
+export async function loadMatches(): Promise<Match[]> {
   const now = Date.now();
   if (cache && now - cache.at < 50e3) return cache.list;
   const test = (window as any).__matchFeed as undefined | (() => (any | null)[]); // bare til prøving
@@ -80,6 +80,9 @@ function html(list: Match[]) {
     <p class="fine">Kick-off in Samui time. Scores update by themselves.</p>`;
 }
 
+/** Korte linjer til TV-en i baren: «LIVE Chelsea 1–2 Liverpool» eller «19:30 Chelsea v Liverpool». */
+export const tickerLines = (list: Match[]) => list.slice(0, 5).map(m => (m.live ? `LIVE  ${m.home} ${m.hs}–${m.as} ${m.away}` : `${samuiTime.format(m.t)}  ${m.home} v ${m.away}`));
+
 /** Fyller en kampliste og holder den fersk så lenge den står på siden. */
 export function showMatches(el: HTMLElement) {
   let timer = 0;
@@ -87,7 +90,7 @@ export function showMatches(el: HTMLElement) {
     if (!el.isConnected) { clearInterval(timer); return; }
     if (document.hidden) return;
     try {
-      const list = await load();
+      const list = await loadMatches();
       if (el.isConnected) el.innerHTML = html(list);
     } catch {
       if (el.isConnected && !el.querySelector('.matches')) el.innerHTML = '<p class="m-none">Can’t load today’s matches right now. Ask Pim what’s on.</p>';
