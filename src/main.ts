@@ -7,7 +7,7 @@ import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound } from './sound';
 import { INFO, SECTIONS, PIM_LINES, GAME_LINES } from './content';
 import { pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
-import { easeInOut, samuiHour, isOpen } from './util';
+import { easeInOut, samuiHour, isOpen, easeOutBack } from './util';
 import { Game } from './game';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -64,7 +64,8 @@ ring.rotation.x = -Math.PI / 2;
 ring.visible = false;
 table.group.add(ring);
 // Pim står i døråpningen sett fra gata (A) og ved bordet når du er inne (B)
-const pimA = P(0, 0, 0), pimB = P(0, 0, 0);
+const pimA = P(0, 0, 0), pimB = P(0, 0, 0), PIM_BAR = P(BAR_CX, 0.95, COUNTER_Z - 1.5);
+let atBar = false, pimPop = 1;
 let pimRotB = 0, inK = 0, wantIn = false;
 
 // ---------- Kameraoppsett ----------
@@ -146,7 +147,7 @@ function layout() {
   };
   const [fx, fz] = FOOD_TABLE, [gx, gz] = BDAY_TABLE, [tx, tz] = TALK_TABLE, [kx, kz] = KARAOKE;
   st(1, P(pimB.x, 2.0, pimB.z), P(-0.2, 0.16, 1), [P(pimB.x, 3.35, pimB.z), P(pimB.x - 1.15, 1.0, pimB.z), P(pimB.x + 1.15, 1.0, pimB.z)]);
-  st(2, P(BAR_CX, 2.7, COUNTER_Z - 1.2), P(-0.14, 0.13, 1), [P(BAR_CX - 1.4, 1.7, COUNTER_Z - 0.3), P(BAR_CX + 1.4, 1.7, COUNTER_Z - 0.3), P(BAR_CX, 4.5, COUNTER_Z - 3.6)]);
+  st(2, P(BAR_CX, 2.7, COUNTER_Z - 1.2), P(-0.14, 0.13, 1), [P(BAR_CX - 1.4, 1.7, COUNTER_Z - 0.3), P(BAR_CX + 1.4, 1.7, COUNTER_Z - 0.3), P(BAR_CX, 4.5, COUNTER_Z - 1.5), P(BAR_CX, 4.5, COUNTER_Z - 3.6)]);
   st(3, P(fx, 1.3, fz), P(-0.5, 0.8, 0.75), [P(fx - 0.95, 1.2, fz - 0.85), P(fx + 0.95, 1.2, fz - 0.85), P(fx - 0.95, 1.2, fz + 0.85), P(fx + 0.95, 1.2, fz + 0.85)]);
   if (portrait) st(4, P(-9.4, 2.35, -7.8), P(1, 0.13, 0.3), [P(-9.88, 3.75, -7.1), P(-9.88, 3.75, -9.3), P(-9.88, 2.25, -9.3), P(-7.4, 1.25, -6.3), P(-7.4, 1.25, -7.5)]);
   else st(4, P(-9.88, 2.7, -6.0), P(1, 0.03, 0.12), [P(-9.88, 3.7, -2.7), P(-9.88, 3.7, -9.3), P(-9.88, 1.4, -2.7), P(-9.88, 1.4, -9.3)]);
@@ -524,8 +525,14 @@ function frame(now: number) {
   // Pim går fra døråpningen til plassen sin ved bordet når du kommer inn
   inK += ((wantIn ? 1 : 0) - inK) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
   const k2 = easeInOut(Math.min(1, Math.max(0, inK)));
-  pim.group.position.lerpVectors(pimA, pimB, k2);
-  pim.group.rotation.y = pimRotB * k2;
+  // På cocktail-stoppet står hun bak baren og shaker: hun «popper» bort og dukker opp der.
+  const wantBar = mode === 'station' && section === 2;
+  pimPop += ((wantBar === atBar ? 1 : -1) * dt) / 0.22;
+  if (pimPop <= 0) { atBar = wantBar; pim.setShaking(atBar); pimPop = 0; }
+  pimPop = Math.min(1, pimPop);
+  pim.group.scale.setScalar(Math.max(0.001, easeOutBack(pimPop)));
+  if (atBar) { pim.group.position.copy(PIM_BAR); pim.group.rotation.y = 0; }
+  else { pim.group.position.lerpVectors(pimA, pimB, k2); pim.group.rotation.y = pimRotB * k2; }
   look += ((mode === 'table' ? (portrait ? 0.3 : 0.1) : 0) - look) * (1 - Math.exp(-4 * dt));
   pim.lookUp(look);
   pim.update(clock, dt);

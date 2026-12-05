@@ -176,17 +176,51 @@ export function buildRoom(tableX: number, tableZ: number) {
   boxM(4.5, 1.95, 0.06, basic('#21e58a'), cx, 2.65, sz + 0.17);
   for (const y of [1.65, 2.3, 2.95, 3.6]) boxes.add(6.7, 0.06, 0.42, cx, y, sz + 0.2, '#101016');
   for (const s of [-1, 1]) { boxM(0.95, 1.95, 0.06, basic('#ffe2b0'), cx + s * 2.8, 2.65, sz + 0.17); boxes.add(0.08, 3.4, 0.42, cx + s * 2.28, 2.0, sz + 0.2, '#101016'); }
-  const bottleCols = ['#3b2a16', '#1f6b3a', '#d9c7a0', '#101014', '#b8651f', '#e8e8f0', '#7a1f1f', '#2a4f8a'];
+  // Flaskene: seks ulike fasonger (whisky, vin/likør, gin, rom, vodka, musserende) med etikett og kork.
+  // Ingen merkenavn – bare form og farge.
+  const SHAPES: { pts: number[][]; label: [number, number, number]; cap: [number, number] }[] = [
+    { pts: [[0.07, 0], [0.075, 0.02], [0.075, 0.25], [0.05, 0.31], [0.026, 0.34], [0.026, 0.43]], label: [0.077, 0.07, 0.13], cap: [0.03, 0.05] },   // whisky
+    { pts: [[0.058, 0], [0.06, 0.02], [0.06, 0.27], [0.03, 0.39], [0.022, 0.42], [0.022, 0.52]], label: [0.062, 0.08, 0.12], cap: [0.025, 0.06] },  // vin / høy likør
+    { pts: [[0.085, 0], [0.09, 0.02], [0.09, 0.2], [0.07, 0.25], [0.034, 0.28], [0.034, 0.35]], label: [0.092, 0.05, 0.11], cap: [0.04, 0.045] },   // gin, bred og lav
+    { pts: [[0.06, 0], [0.095, 0.05], [0.1, 0.12], [0.085, 0.2], [0.035, 0.27], [0.026, 0.3], [0.026, 0.4]], label: [0.101, 0.08, 0.07], cap: [0.03, 0.05] }, // rom, rund
+    { pts: [[0.055, 0], [0.057, 0.02], [0.057, 0.36], [0.03, 0.41], [0.024, 0.43], [0.024, 0.49]], label: [0.059, 0.12, 0.16], cap: [0.028, 0.04] }, // vodka, høy og rett
+    { pts: [[0.068, 0], [0.072, 0.03], [0.072, 0.22], [0.045, 0.36], [0.025, 0.44], [0.025, 0.5]], label: [0.074, 0.07, 0.1], cap: [0.03, 0.11] },   // musserende
+  ];
+  const GLASS = ['#8a4b12', '#17472a', '#dfe9ee', '#2a67c9', '#1b120c', '#8c1d2a', '#e0b93a', '#b9d8c2', '#5a2a0e'];
+  const LABEL = ['#f3ead2', '#16161c', '#c8242c', '#e2b23c', '#ffffff', '#1f3f7a', '#2f7d4a'];
+  const CAPS = ['#16161c', '#c9a23a', '#c8242c', '#d9d9de'];
+  const spots: { k: number; x: number; y: number; z: number; s: number; n: number }[] = [];
   [1.68, 2.33, 2.98].forEach((y, r) => {
-    for (let i = 0; i < 17; i++) {
-      const h = 0.34 + ((i * 7 + r * 3) % 5) * 0.035, x = cx - 3.1 + i * 0.3875;
-      cyls.add(0.13, h, 0.13, x, y + h / 2, sz + 0.26, bottleCols[(i * 3 + r * 5) % bottleCols.length]);
-      cyls.add(0.05, 0.12, 0.05, x, y + h + 0.05, sz + 0.26, '#d8d2c0');
-    }
+    for (let i = 0; i < 17; i++) spots.push({ k: (i * 5 + r * 2 + ((i * i) % 3)) % 6, x: cx - 3.1 + i * 0.3875, y, z: sz + 0.26, s: 1.05 + ((i * 7 + r * 3) % 4) * 0.04, n: i * 3 + r * 5 });
   });
+  // noen flasker på disken også
+  [[cx - 3.1, 0], [cx - 2.8, 3], [cx - 2.5, 4], [cx + 2.6, 2], [cx + 2.9, 5], [cx + 3.2, 1]].forEach(([x, k], i) => spots.push({ k, x, y: 1.725, z: COUNTER_Z - 0.6, s: 1.15, n: i * 4 + 1 }));
+  {
+    const glassM = new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.15 });
+    const paper = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+    const m4 = new THREE.Matrix4(), col = new THREE.Color(), q0 = new THREE.Quaternion();
+    const labels = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), paper, spots.length);
+    const caps = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10), paper, spots.length);
+    SHAPES.forEach((sh, k) => {
+      const mine = spots.filter(p => p.k === k);
+      const body = new THREE.InstancedMesh(new THREE.LatheGeometry(sh.pts.map(([r, y]) => new THREE.Vector2(r, y)), 14), glassM, mine.length);
+      mine.forEach((p, i) => {
+        body.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, p.y, p.z), q0, new THREE.Vector3(p.s, p.s, p.s)));
+        body.setColorAt(i, col.set(GLASS[(p.n + k * 2) % GLASS.length]));
+      });
+      g.add(body);
+    });
+    spots.forEach((p, i) => {
+      const sh = SHAPES[p.k], [lr, ly, lh] = sh.label, [cr, ch] = sh.cap, top = sh.pts[sh.pts.length - 1][1];
+      labels.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, p.y + (ly + lh / 2) * p.s, p.z), q0, new THREE.Vector3(lr * p.s, lh * p.s, lr * p.s)));
+      labels.setColorAt(i, col.set(LABEL[(p.n * 2 + p.k) % LABEL.length]));
+      caps.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, p.y + (top + ch / 2 - 0.01) * p.s, p.z), q0, new THREE.Vector3(cr * p.s, ch * p.s, cr * p.s)));
+      caps.setColorAt(i, col.set(p.k === 5 ? '#c9a23a' : CAPS[(p.n + p.k) % CAPS.length]));
+    });
+    g.add(labels, caps);
+  }
   floorGlow(7, 3, '#21e58a', cx, 1.74, COUNTER_Z - 0.5, 0.4);
   // flasker og glass på disken
-  for (const [x, c] of [[cx - 3.1, '#1f6b3a'], [cx - 2.8, '#b8651f'], [cx + 2.9, '#e8e8f0'], [cx + 3.2, '#7a1f1f']] as const) cyls.add(0.13, 0.42, 0.13, x, 1.93, COUNTER_Z - 0.55, c);
   // «KIRA · BAR» i lysbokstaver
   add(new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.65), new THREE.MeshBasicMaterial({ map: marquee(), transparent: true, toneMapped: false })), cx, 4.12, sz + 0.2);
   // kjøleskap og høyttaler
