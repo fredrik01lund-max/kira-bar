@@ -361,6 +361,7 @@ function say(s: string, secs = 2.5) {
   bubble.classList.remove('off', 'go');
   bubble.removeAttribute('aria-label');
   bubbleUntil = clock + secs;
+  if (!asleep) pim.talk(clock, Math.min(3.2, Math.max(0.6, s.length * 0.055))); // munnen går mens hun sier det
 }
 
 // ---------- Kulehylla: åtte store knapper som alltid står på samme sted ----------
@@ -582,6 +583,10 @@ enterBtn.textContent = 'Come in';
 enterBtn.disabled = false;
 enterBtn.addEventListener('click', goInside);
 addEventListener('pointerdown', wake, { capture: true });
+const watchV = new THREE.Vector3();
+// hun ser dit du tar på skjermen
+addEventListener('pointerdown', e => pim.attend((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1, clock), { capture: true });
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) pim.attend((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1, clock); }, { capture: true, passive: true });
 const soundBtn = $('sound');
 const showSound = () => { soundBtn.textContent = soundOn() ? 'Sound: on' : 'Sound: off'; soundBtn.setAttribute('aria-checked', String(soundOn())); };
 soundBtn.addEventListener('click', () => { setSound(!soundOn()); wake(); showSound(); });
@@ -702,6 +707,10 @@ function frame(now: number) {
   partyK += ((musicPlaying() && !calm ? 1 : 0) - partyK) * (1 - Math.exp(-2 * dt));
   room.setParty(partyK, bt);
   pim.setDance(musicPlaying() && !calm && mode === 'table' && !game.active, bt);
+  if (mode === 'table' && table.pool.moving) { // hun følger den hvite kula med blikket
+    const c = table.pool.balls[0];
+    pim.watch(table.group.localToWorld(watchV.set(c.x, FELT_Y, c.z)), clock, 0.7);
+  }
   pim.update(clock, dt);
   const clutter = !(portrait && inK > 0.5);
   pendants.forEach((p, i) => { p.visible = clutter; p.rotation.z = calm ? 0 : Math.sin(clock * 1.2 + i * 2) * 0.04; });

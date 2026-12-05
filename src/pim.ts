@@ -89,10 +89,19 @@ export function buildPim() {
   const jewels: THREE.Object3D[] = [];
   /** Utseendet etter bildene av Pim: x = hårfargen (0 = som tegnet, 1 = lyst brunt med rosa lengder), y = røde lepper, z = vis hårmasken (feilsøking). */
   const lookU = { value: new THREE.Vector4(1, 1, 0, 0) };
+  /** Blikket (x, y: hvor pupillene ser, -1 til 1) og svingen i hestehalen (i modellens mål). */
+  const gazeU = { value: new THREE.Vector2() }, swayU = { value: new THREE.Vector3() };
   const FACE_GLSL = /* glsl */`
   #ifdef USE_MAP
   {
     float front = step(0.09, vRest.z);
+    // blikket: det malte øyet flyttes litt innenfor øyeåpningen
+    {
+      float ex = vRest.x + 0.0006;
+      vec2 e = vec2((abs(ex) - 0.03756) / 0.0235, (vRest.y - 1.3942) / 0.0125);
+      float w = front * (1.0 - smoothstep(0.35, 0.95, length(e)));
+      if (w > 0.001) diffuseColor.rgb = texture2D(map, vMapUv - vec2(uGaze.x, -uGaze.y) * 0.0045 * w).rgb;
+    }
     // håret: alt som følger hodet og ikke er hud, får ny farge (mørkt blir lyst brunt, det rosa blir lysere rosa)
     {
       vec3 c = diffuseColor.rgb;
@@ -100,12 +109,15 @@ export function buildPim() {
       // ikke leppene, nesa og øynene; brynene farges for seg (mørkere enn håret)
       vec2 eb = vec2(abs(abs(vRest.x + 0.0006) - 0.03756) / 0.027, abs(vRest.y - 1.3942) / 0.012);
       float inFace = front * max(step(abs(vRest.x), 0.06) * step(1.3, vRest.y) * step(vRest.y, 1.376), step(max(eb.x, eb.y), 1.0));
-      float brow = front * step(abs(vRest.x), 0.057) * step(1.4062, vRest.y) * step(vRest.y, 1.44);
-      float hair = smoothstep(0.03, 0.12, vHair) * (1.0 - smoothstep(0.22, 0.36, c.g / r)) * (1.0 - inFace);
+      float brow = front * step(abs(vRest.x), 0.066) * step(1.4062, vRest.y) * step(vRest.y, 1.44);
+      // i ansiktet er grensa strengere, ellers tas rødmen i kinnene for hår
+      float onFace = front * step(abs(vRest.x), 0.095) * step(1.3, vRest.y) * step(vRest.y, 1.44);
+      float skinAt = mix(0.22, 0.17, onFace);
+      float hair = smoothstep(0.03, 0.12, vHair) * (1.0 - smoothstep(skinAt, skinAt + mix(0.14, 0.08, onFace), c.g / r)) * (1.0 - inFace);
       float pk = smoothstep(0.08, 0.18, c.b / r);
       float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
       float sh = clamp(lum / mix(0.04, 0.235, pk), 0.45, mix(1.35, 1.05, pk));
-      vec3 nc = mix(mix(vec3(0.40, 0.21, 0.09), vec3(0.15, 0.065, 0.03), brow), vec3(0.80, 0.26, 0.40), pk * (1.0 - brow)) * sh;
+      vec3 nc = mix(mix(vec3(0.40, 0.21, 0.09), vec3(0.24, 0.11, 0.045), brow), vec3(0.80, 0.26, 0.40), pk * (1.0 - brow)) * sh;
       diffuseColor.rgb = mix(c, nc, hair * uLook.x);
       if (uLook.z > 0.5) diffuseColor.rgb = mix(c, vec3(1.0, 0.0, 1.0), hair);
       // leppene: rødere
@@ -164,13 +176,22 @@ export function buildPim() {
     const headB = new Set(mesh.skeleton.bones.map((b, i) => (/Head/.test(b.name) ? i : -1)).filter(i => i >= 0));
     for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) if (headB.has(si.getComponent(i, j))) hair[i] += sw.getComponent(i, j);
     g.setAttribute('aHair', new THREE.Float32BufferAttribute(hair, 1));
+    // hestehalen: jo lenger fra hodet, jo mer svinger den
+    const tail = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (hair[i] < 0.03) continue;
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const out = Math.max(ss(-0.05, -0.09, z), ss(0.095, 0.115, Math.abs(x)));
+      tail[i] = out * ss(0.125, 0.33, Math.hypot(x, y - 1.39, z - 0.03)) * ss(0.03, 0.3, hair[i]);
+    }
+    g.setAttribute('aTail', new THREE.Float32BufferAttribute(tail, 1));
     mesh.updateMorphTargets();
     const mm = mesh.material as THREE.MeshStandardMaterial;
     mm.onBeforeCompile = sh => {
-      sh.uniforms.uFace = faceU; sh.uniforms.uLook = lookU;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLow;\nattribute float aHair;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = aLow;\nvHair = aHair;\nvRest = position;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFace;\nuniform vec4 uLook;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
+      sh.uniforms.uFace = faceU; sh.uniforms.uLook = lookU; sh.uniforms.uGaze = gazeU; sh.uniforms.uSway = swayU;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLow;\nattribute float aHair;\nattribute float aTail;\nuniform vec3 uSway;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = aLow;\nvHair = aHair;\nvRest = position;\ntransformed += uSway * aTail;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFace;\nuniform vec4 uLook;\nuniform vec2 uGaze;\nvarying float vLow;\nvarying float vHair;\nvarying vec3 vRest;')
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + FACE_GLSL);
     };
     mm.customProgramCacheKey = () => 'pim-ansikt';
@@ -180,6 +201,10 @@ export function buildPim() {
   const want = { smile: 0, open: 0, happy: 0, close: 0, wink: 0 }, face = { smile: 0, open: 0, happy: 0, close: 0, wink: 0 };
   let faceForce: Partial<typeof want> | null = null;
   let blinkAt = 2, blinkT = -9, reactKind = '', reactAt = -1, reactSecs = 0;
+  let talkAt = -1, talkSecs = 0; // hun snakker (munnen går) så lenge
+  const gaze = { x: 0, y: 0 }, gazeW = { x: 0, y: 0 };
+  const sway = V3(), swayV = V3(), headWas = V3(), headNow = V3();
+  let headYawWas = 0, swayReady = false, swayGain = 1;
   function faceUpdate(t: number, dt: number) {
     if (!faceMesh) return;
     // korte reaksjoner: overrasket (munnen faller opp) eller lur (smil og et blunk med ett øye)
@@ -190,6 +215,15 @@ export function buildPim() {
         const k = ss(0, 0.12, v) * (1 - ss(reactSecs - 0.3, reactSecs, v));
         if (reactKind === 'surprise') { want.open = Math.max(want.open, 0.85 * k); want.smile *= 1 - k; want.happy *= 1 - k; }
         else { want.smile = Math.max(want.smile, k); want.wink = Math.max(want.wink, ss(0.2, 0.3, v) * (1 - ss(0.65, 0.8, v))); }
+      }
+    }
+    // snakker: munnen åpner og lukker seg i ujevn takt (ikke så mye at tennene blinker)
+    if (talkAt >= 0) {
+      const v = t - talkAt;
+      if (v > talkSecs) talkAt = -1;
+      else if (v >= 0 && want.close < 0.5) {
+        const syl = Math.max(0, Math.sin(v * 17) * 0.6 + Math.sin(v * 7.3 + 1) * 0.4);
+        want.open = Math.max(want.open, (0.06 + 0.2 * syl) * ss(0, 0.1, v) * (1 - ss(talkSecs - 0.15, talkSecs, v)));
       }
     }
     if (faceForce) Object.assign(want, faceForce);
@@ -207,6 +241,27 @@ export function buildPim() {
     const inf = faceMesh.morphTargetInfluences!;
     inf[0] = face.smile; inf[1] = face.open;
     faceU.value.set(Math.max(face.close, bl), Math.max(face.close, bl, face.wink), face.happy, face.open);
+    // øynene går først dit hun vil se, hodet kommer etter
+    const kg = 1 - Math.exp(-18 * dt);
+    gaze.x += (gazeW.x - gaze.x) * kg; gaze.y += (gazeW.y - gaze.y) * kg;
+    gazeU.value.set(gaze.x, gaze.y);
+    // hestehalen henger etter når hodet flytter og snur seg, og svinger ut igjen som en pendel
+    if (rig) {
+      figPos(rig.head, headNow);
+      tA.set(0, 0, 1).applyQuaternion(figQuat(rig.head, tq));
+      const yaw = Math.atan2(tA.x, tA.z);
+      if (swayReady && dt > 0) {
+        const dx = clamp(headNow.x - headWas.x, -0.05, 0.05), dy = clamp(headNow.y - headWas.y, -0.05, 0.05), dz = clamp(headNow.z - headWas.z, -0.05, 0.05), dyaw = clamp(yaw - headYawWas, -0.2, 0.2);
+        swayV.x += -dx * 9 - dyaw * 1.1; swayV.y += -dy * 5; swayV.z += -dz * 9;
+        const h = Math.min(dt, 0.033);
+        swayV.addScaledVector(sway, -55 * h).multiplyScalar(Math.exp(-3.2 * h));
+        sway.addScaledVector(swayV, h);
+        sway.x = clamp(sway.x, -0.09, 0.09); sway.y = clamp(sway.y, -0.03, 0.05); sway.z = clamp(sway.z, -0.07, 0.07);
+      }
+      headWas.copy(headNow); headYawWas = yaw; swayReady = true;
+      swayU.value.copy(sway).multiplyScalar(swayGain / SCALE);
+      swayU.value.x += Math.sin(t * 1.3) * 0.003; // litt liv også når hun står stille
+    }
   }
 
   new GLTFLoader().load(`${import.meta.env.BASE_URL}models/pim.glb`, gltf => {
@@ -357,7 +412,13 @@ export function buildPim() {
   const body = { lean: 0, twist: 0, yaw: 0, pitch: 0, roll: 0 }, bodyW = { lean: 0, twist: 0, yaw: 0, pitch: 0, roll: 0 };
   const focus = V3(), headAt = V3();
   /** Hvor hun ser: 0 = som klippet, 1 = på punktet focus, 2 = i retningen aimYaw/aimPitch. */
-  let aim = 0, aimYaw = 0, aimPitch = 0, aimW = 1; // aimW = hvor mye av hodet hun styrer selv (resten er klippet)
+  let aim = 0, aimYaw = 0, aimPitch = 0, aimW = 1;
+  // Det som får henne til å se et annet sted enn på deg: kula som ruller, der du tar på skjermen, og små blikk rundt i rommet
+  const watchP = V3(); let watchUntil = -1;
+  let attX = 0, attY = 0, attUntil = -1;
+  let glanceAt = 6, glanceEnd = -1, glanceYaw = 0, glancePitch = 0;
+  // vekta flyttes fra den ene foten til den andre innimellom
+  let shift = 0, shiftW = 0.03, shiftAt = 5; // aimW = hvor mye av hodet hun styrer selv (resten er klippet)
 
   /** Skulder, albue og håndledd så hånda havner der den skal, og fingrene rundt det hun holder. */
   function solveArm(i: number, dt: number) {
@@ -480,7 +541,8 @@ export function buildPim() {
     const k = 1 - Math.exp(-5 * dt);
     body.lean += (bodyW.lean - body.lean) * k; body.twist += (bodyW.twist - body.twist) * k; body.roll += (bodyW.roll - body.roll) * k;
     const lean = (body.lean + fast.lean) / 3, twist = (body.twist + fast.twist) / 3;
-    const br = Math.sin(t * 1.7), sw = Math.sin(t * 0.53 + 1) * 0.008; // pust, og en liten langsom gynging
+    shift += (shiftW - shift) * (1 - Math.exp(-1.6 * dt));
+    const br = Math.sin(t * 1.7), sw = Math.sin(t * 0.53 + 1) * 0.008 + shift; // pust, en liten langsom gynging, og vekta på den ene foten
     rotFig(r.spine[0], tq.setFromEuler(eu.set(lean, twist, sw, 'YXZ')));
     rotFig(r.spine[1], tq.setFromEuler(eu.set(lean - br * 0.01, twist, sw, 'YXZ')));
     rotFig(r.spine[2], tq.setFromEuler(eu.set(lean - br * 0.012, twist, 0, 'YXZ')));
@@ -497,8 +559,12 @@ export function buildPim() {
       bodyW.pitch = clamp(aimPitch - fp, -0.6, 0.7) * aimW;
     }
     body.yaw += (bodyW.yaw - body.yaw) * k; body.pitch += (bodyW.pitch - body.pitch) * k;
-    rotFig(r.neck, tq.setFromEuler(eu.set(body.pitch * 0.35, body.yaw * 0.35, body.roll * 0.35, 'YXZ')));
-    rotFig(r.head, tq.setFromEuler(eu.set(body.pitch * 0.65, body.yaw * 0.65, body.roll * 0.65, 'YXZ')));
+    // hodet holdes nokså rett selv om ryggen lener seg til sida
+    rotFig(r.neck, tq.setFromEuler(eu.set(body.pitch * 0.35, body.yaw * 0.35, body.roll * 0.35 - shift * 0.6, 'YXZ')));
+    rotFig(r.head, tq.setFromEuler(eu.set(body.pitch * 0.65, body.yaw * 0.65, body.roll * 0.65 - shift * 0.8, 'YXZ')));
+    // øynene ser dit hodet er på vei
+    gazeW.x = aim ? clamp((bodyW.yaw - body.yaw) * 2.2, -1, 1) : 0;
+    gazeW.y = aim ? clamp((bodyW.pitch - body.pitch) * 2.2, -1, 1) : 0;
   }
 
   // ---------- Køen: står på gulvet, hun holder rundt den med hånda på +x. Når hun danser eller jubler,
@@ -889,6 +955,20 @@ export function buildPim() {
     aimW = 1 - Math.max(danceK, cheerK); // glir tilbake til å se på deg når dansen er over
     aimYaw = Math.sin(t * 0.41) * 0.09 + Math.sin(t * 0.17 + 2) * 0.06;
     aimPitch = -lookA + Math.sin(t * 0.31) * 0.03;
+    if (!asleep) {
+      if (t < watchUntil) { aim = 1; focus.copy(watchP); glanceAt = Math.max(glanceAt, t + 3); } // kula som ruller
+      else if (t < attUntil) { // der du tar på skjermen
+        const k = ss(attUntil, attUntil - 0.6, t);
+        aimYaw += attX * 0.42 * k; aimPitch += attY * 0.16 * k;
+        glanceAt = Math.max(glanceAt, t + 3);
+      } else {
+        // et kort blikk til sida innimellom, som folk gjør
+        if (t > glanceAt) { glanceEnd = t + 0.9 + Math.random() * 0.9; glanceAt = glanceEnd + 5 + Math.random() * 7; glanceYaw = (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.3); glancePitch = (Math.random() - 0.4) * 0.12; }
+        if (t < glanceEnd) { aimYaw += glanceYaw; aimPitch += glancePitch; }
+      }
+      if (t > shiftAt) { shiftW = -Math.sign(shiftW || 1) * (0.022 + Math.random() * 0.018); shiftAt = t + 6 + Math.random() * 7; }
+    }
+    if (asleep || danceK > 0 || cheerK > 0) shiftW = shiftW > 0 ? 0.001 : -0.001; // står rett når hun sover, danser eller jubler
     bodyW.twist = 0;
     bodyW.lean += sleepK * (0.1 + Math.sin(t * 0.9) * 0.015);
     if (!aim) { bodyW.yaw = asleep ? 0.2 : 0; bodyW.pitch = asleep ? 0.6 + Math.sin(t * 0.9) * 0.05 : -lookA * 0.5; }
@@ -905,7 +985,7 @@ export function buildPim() {
     group: g,
     headTop: new THREE.Vector3(0, 2.95, 0),
     /** Til feilsøking i utviklingsmodus. */
-    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, look: lookU.value, jewels, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; }, face, expr: (o: Partial<typeof want> | null) => { faceForce = o; } }; },
+    get dbg() { return { rig, spec, body, fig, figPos, figQuat, tin, lid, glass, BOTTLES, cue, T, look: lookU.value, jewels, gaze, sway, swayGain: (k: number) => { swayGain = k; }, u: () => (lastT - t0) % CYCLE, seek: (u: number) => { t0 = lastT - u; }, face, expr: (o: Partial<typeof want> | null) => { faceForce = o; } }; },
     setHalo(on: boolean) { haloOn = on; },
     /** Vipp hodet litt bakover når kameraet står høyere enn henne. */
     lookUp(a: number) { lookA = a; },
@@ -917,6 +997,12 @@ export function buildPim() {
     setRail(z: number, y: number) { rail = { z, y }; },
     /** Lag akkurat denne drinken nå; done kalles når den står ferdig pyntet. */
     order(look: { drink: string; mix: string; garnish: string }, done: () => void) { custom = look; served = done; t0 = -1; prevU = 0; lastCube = -1; cubes.forEach(c => (c.visible = false)); },
+    /** Hun sier noe: munnen går så lenge. */
+    talk(t: number, seconds: number) { talkAt = t; talkSecs = seconds; },
+    /** Følg dette punktet i verden med blikket en liten stund (kula som ruller). */
+    watch(p: THREE.Vector3, t: number, seconds = 0.4) { fig.worldToLocal(watchP.copy(p)); watchUntil = t + seconds; },
+    /** Du tok på skjermen her (-1 til 1 bortover og nedover): hun ser dit en liten stund. */
+    attend(x: number, y: number, t: number) { attX = x; attY = y; attUntil = t + 2.4; },
     /** En kort reaksjon i ansiktet: overrasket, eller lur med et blunk. */
     react(kind: 'surprise' | 'smug', t: number, seconds = 1.1) { reactKind = kind; reactAt = t; reactSecs = seconds; },
     /** Stengt: hun står og sover. */
