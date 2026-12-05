@@ -51,7 +51,7 @@ export function buildPim() {
   const PALM_T = 0.022;      // fra knoklene i hånda ut til håndflata
   const SH_Y = 1.87;         // skulderhøyde
   /** Et bein: lår, legg og fot, og om foten står i gulvet akkurat nå. */
-  type Leg = { up: THREE.Object3D; lo: THREE.Object3D; foot: THREE.Object3D; toe: THREE.Object3D; down: boolean; planted: boolean; anchor: THREE.Vector3; rel: number; step: number; from: THREE.Vector3 };
+  type Leg = { up: THREE.Object3D; lo: THREE.Object3D; foot: THREE.Object3D; toe: THREE.Object3D; down: boolean; planted: boolean; anchor: THREE.Vector3; rel: number; step: number; from: THREE.Vector3; cur: THREE.Vector3; yaw: number; yawFrom: number; len: number };
   let rig: {
     mixer: THREE.AnimationMixer; act: Record<string, THREE.AnimationAction>;
     spine: THREE.Object3D[]; neck: THREE.Object3D; head: THREE.Object3D; headQ0: THREE.Quaternion; arms: Arm[];
@@ -418,7 +418,7 @@ export function buildPim() {
       } as Arm;
     });
     const spine = [B('Spine'), B('Spine1'), B('Spine2')], neck = B('Neck'), head = B('Head');
-    const legs: Leg[] = ['Left', 'Right'].map(sd => ({ up: B(sd + 'UpLeg'), lo: B(sd + 'Leg'), foot: B(sd + 'Foot'), toe: B(sd + 'ToeBase'), down: false, planted: false, anchor: V3(), rel: 0, step: -1, from: V3() }));
+    const legs: Leg[] = ['Left', 'Right'].map(sd => ({ up: B(sd + 'UpLeg'), lo: B(sd + 'Leg'), foot: B(sd + 'Foot'), toe: B(sd + 'ToeBase'), down: false, planted: false, anchor: V3(), rel: 0, step: -1, from: V3(), cur: V3(), yaw: 0, yawFrom: 0, len: 0 }));
     const touched = [...spine, neck, head, ...arms.flatMap(a => [a.up, a.fo, a.ha]), ...legs.flatMap(l => [l.up, l.lo, l.foot])];
     rig = { mixer, act, spine, neck, head, headQ0: figQuat(head, new THREE.Quaternion()).invert(), arms, touched, saved: touched.map(b => b.quaternion.clone()), dur, legs };
     // Smykker, som på bildene av henne: perlekjede og en perle i hvert øre. Litt større enn ekte, ellers synes de ikke.
@@ -571,9 +571,12 @@ export function buildPim() {
   // ---- Føttene. Når hun flytter seg i dansen skal en fot som står i gulvet bli stående der. Kroppen flytter seg
   // over den, og når foten blir hengende for langt etter tar hun et steg. Føtter som dansen selv løfter, er frie.
   const lH = V3(), lK = V3(), lA = V3(), lT = V3(), lAx = V3(), lV1 = V3(), lV2 = V3(), lQ = new THREE.Quaternion(), lFootQ = new THREE.Quaternion();
-  let legsOn = false;
-  const STEP_SECS = 0.22, STEP_AT = 0.2, TOE_DOWN = 0.14, TOE_UP = 0.175; // tåa står i gulvet under dette (i figurens mål)
-  function legTo(lg: Leg, T: THREE.Vector3) {
+  let legsOn = false, velX = 0, velZ = 0, lastX = 0, lastZ = 0;
+  const lead = V3();
+  const STEP_SECS = 0.3, STEP_AT = 0.3, LEAD = 0.16, TOE_DOWN = 0.14, TOE_UP = 0.175; // tåa står i gulvet under dette (i figurens mål)
+  const lQ2 = new THREE.Quaternion(), wrapPi = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+  /** Flytter foten til T. turn = hvor mye av kroppens dreining foten ikke skal følge (en fot i gulvet vrir seg ikke). */
+  function legTo(lg: Leg, T: THREE.Vector3, turn: number) {
     figPos(lg.up, lH); figPos(lg.lo, lK); figPos(lg.foot, lA);
     figQuat(lg.foot, lFootQ);
     const L1 = lK.distanceTo(lH), L2 = lA.distanceTo(lK);
@@ -590,37 +593,57 @@ export function buildPim() {
     rotFig(lg.up, lQ.setFromUnitVectors(lV1.copy(lA).sub(lH).normalize(), lV2.copy(T).sub(lH).normalize()));
     // foten peker som før
     figQuat(lg.foot, lQ);
-    rotFig(lg.foot, lQ.invert().premultiply(lFootQ));
+    lQ.invert().premultiply(lFootQ);
+    if (turn) lQ.premultiply(lQ2.setFromAxisAngle(lV1.set(0, 1, 0), turn));
+    rotFig(lg.foot, lQ);
   }
   function solveLegs(dt: number) {
     if (!rig) return;
     const moving = danceK > 0 || Math.hypot(danceOff.x, danceOff.z) > 0.004 || Math.abs(danceOff.y) > 0.01;
-    if (!moving) { if (legsOn) { legsOn = false; rig.legs.forEach(l => { l.planted = l.down = false; l.rel = 0; l.step = -1; }); } return; }
+    if (!moving && !legsOn) return;
     legsOn = true;
-    const spinning = dancing && danceT > spinAt && danceT < spinAt + 1.2;
-    const pos = rig.legs.map(l => figPos(l.foot, V3()));
+    const yaw = stage ? stage.rotation.y : 0;
+    // hvor hun er på vei: et steg settes ned litt foran kroppen, så hun slipper å trippe
+    if (dt > 0) { const k = 1 - Math.exp(-8 * dt); velX += ((danceOff.x - lastX) / dt - velX) * k; velZ += ((danceOff.z - lastZ) / dt - velZ) * k; }
+    lastX = danceOff.x; lastZ = danceOff.z;
+    lead.set(velX, 0, velZ).multiplyScalar(moving ? 0.4 : 0);
+    if (lead.length() > LEAD) lead.setLength(LEAD);
+    let busy = false;
     rig.legs.forEach((lg, i) => {
-      const A = pos[i], other = rig!.legs[1 - i];
-      lg.down = !spinning && figPos(lg.toe, lV1).y < (lg.down ? TOE_UP : TOE_DOWN);
-      if (lg.down && !lg.planted) { lg.planted = true; lg.anchor.copy(A); lg.step = -1; }
+      const A = figPos(lg.foot, lg.cur), other = rig!.legs[1 - i];
+      if (!lg.len) lg.len = figPos(lg.up, lH).distanceTo(figPos(lg.lo, lK)) + lK.distanceTo(A);
+      const drift = Math.hypot(A.x - lg.anchor.x, A.z - lg.anchor.z);
+      // etter dansen blir føttene stående til de har tatt et siste steg tilbake på plass
+      lg.down = moving ? figPos(lg.toe, lV1).y < (lg.down ? TOE_UP : TOE_DOWN)
+        : lg.planted && (lg.step >= 0 || drift > 0.012 || Math.abs(wrapPi(lg.yaw - yaw)) > 0.04);
+      if (lg.down && !lg.planted) { lg.planted = true; lg.anchor.copy(A); lg.step = -1; lg.yaw = yaw; }
       else if (!lg.down && lg.planted) { lg.planted = false; lg.rel = 1; }
       if (lg.planted) {
-        if (lg.step < 0 && other.step < 0 && Math.hypot(A.x - lg.anchor.x, A.z - lg.anchor.z) > STEP_AT) { lg.step = 0; lg.from.copy(lg.anchor); }
+        busy = true;
+        let turn = wrapPi(lg.yaw - yaw);
+        lT.set(lg.anchor.x, A.y, lg.anchor.z);
+        const far = figPos(lg.up, lH).distanceTo(lT) > lg.len * 0.985 && drift > 0.1; // beinet er nesten strakt
+        if (lg.step < 0 && other.step < 0 && (far || drift > (moving ? STEP_AT : 0.012) || Math.abs(turn) > (moving ? 0.5 : 0.04))) { lg.step = 0; lg.from.copy(lg.anchor); lg.yawFrom = lg.yaw; }
         if (lg.step >= 0) {
           // et steg: foten løftes i en bue og settes ned der kroppen er nå
           lg.step += dt / STEP_SECS;
           const u = Math.min(1, lg.step), e = u * u * (3 - 2 * u);
-          lT.lerpVectors(lg.from, A, e); lT.y = A.y + Math.sin(Math.PI * u) * 0.13;
-          if (u >= 1) { lg.step = -1; lg.anchor.copy(A); }
-        } else lT.set(lg.anchor.x, A.y, lg.anchor.z);
-        legTo(lg, lT);
+          lV2.copy(A).add(lead);
+          lT.lerpVectors(lg.from, lV2, e); lT.y = A.y + Math.sin(Math.PI * u) * 0.11;
+          turn = wrapPi(lg.yawFrom - yaw) * (1 - e);
+          if (u >= 1) { lg.step = -1; lg.anchor.copy(lV2); lg.yaw = yaw; }
+        }
+        legTo(lg, lT, turn);
       } else if (lg.rel > 0) {
         // foten slipper gulvet mykt
+        busy = true;
         lg.rel = Math.max(0, lg.rel - dt / 0.12);
-        lT.copy(A).lerp(V3(lg.anchor.x, A.y, lg.anchor.z), lg.rel * lg.rel);
-        legTo(lg, lT);
+        const k = lg.rel * lg.rel;
+        lT.set(lg.anchor.x, A.y, lg.anchor.z).lerp(A, 1 - k);
+        legTo(lg, lT, wrapPi(lg.yaw - yaw) * k);
       }
     });
+    if (!moving && !busy) legsOn = false;
   }
   function solveBody(t: number, dt: number) {
     const r = rig!;
@@ -750,7 +773,7 @@ export function buildPim() {
   let dancing = false, danceK = 0, waveK = 0, sleepK = 0, cheerK = 0;
   // Når hun danser flytter hun seg litt rundt bak bordet: sidesteg i takt, et lite steg bakover, og en snurr nå og da.
   // Bare selve figuren flyttes, så køen blir stående mot bordkanten.
-  let stage: THREE.Object3D | null = null, danceT = 0, spinAt = 9;
+  let stage: THREE.Object3D | null = null, danceT = 0;
   const danceOff = new THREE.Vector3(); // x, z og dreining (i y-feltet)
   let shaking = false, t0 = -1, round = -1, lastBeat = 0, lastDrip = 0, lastCube = -1;
 
@@ -984,7 +1007,7 @@ export function buildPim() {
     {
       let tx = 0, tz = 0, ty = 0;
       if (dance) {
-        if (danceK < 0.02) { danceT = 0; spinAt = 9; }
+        if (danceK < 0.02) danceT = 0;
         danceT += dt;
         // stegene kommer i rykk: flytt, stå, flytt
         const u = danceT * 1.6, st = Math.floor(u) + ss(0, 0.5, u - Math.floor(u));
@@ -993,8 +1016,6 @@ export function buildPim() {
         tz = -0.22 * (1 - Math.cos(a * 0.8));
         ty = 0.4 * Math.sin(a + 1.2) * ss(0, 2.5, danceT);
         // en hel snurr omtrent hvert tolvte sekund
-        if (danceT > spinAt + 1.2) spinAt += 12;
-        ty += Math.PI * 2 * ss(0, 1.2, danceT - spinAt) * (danceT < spinAt + 1.2 ? 1 : 0);
       }
       const k = 1 - Math.exp(-(dance ? 5 : 2.2) * dt);
       danceOff.x += (tx - danceOff.x) * k; danceOff.z += (tz - danceOff.z) * k;
