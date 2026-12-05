@@ -1,24 +1,19 @@
 import * as THREE from 'three';
 import { mat, easeOutBack, clamp } from './util';
 import { rattle, clink, trickle } from './sound';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/** Hvor høyt Pim står løftet bak disken i baren. */
+export const BAR_LIFT = 0.54;
 
 /**
  * Pim som animasjonsfigur (Pixar-aktig: store øyne med øyelokk, myk hud, hår i lokker). Stilisert etter
  * bilder Fredrik sendte (05.12.2026): langt mørkt hår, to fletter, rosa topp og hvitt skjørt. Ikke et portrett. Høyde ca. 2,6 enheter (≈ 1,6 m).
  */
-export function buildPim(BAR_LIFT = 0.95) {
+export function buildPim() {
   const g = new THREE.Group();
   const fig = new THREE.Group();
   g.add(fig);
-  // ---- Materialer: myk hud med varm glans i kantene og silkeaktig hår (Pixar-aktig) ----
-  const phys = (color: string, o: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, ...o });
-  const skin = phys('#f1c19c', { roughness: 0.5, sheen: 0.8, sheenColor: new THREE.Color('#ffae92'), sheenRoughness: 0.5 });
-  const dress = phys('#ffaec6', { roughness: 0.75, sheen: 0.9, sheenColor: new THREE.Color('#ffe3ee'), sheenRoughness: 0.45 });
-  const white = phys('#fffaf4', { roughness: 0.8, sheen: 0.6, sheenColor: new THREE.Color('#ffffff') });
-  const hair = phys('#2a1912', { roughness: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.3, sheen: 0.7, sheenColor: new THREE.Color('#8a5f4c'), sheenRoughness: 0.35 });
-  const dark = phys('#24140e', { roughness: 0.5 });
-  const tie = phys('#ff5fa8', { roughness: 0.45, clearcoat: 0.6 });
-  const shoe = phys('#ff7fa8', { roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.2 });
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = fig) => {
     const mesh = new THREE.Mesh(geo, m);
     mesh.position.set(x, y, z);
@@ -26,219 +21,128 @@ export function buildPim(BAR_LIFT = 0.95) {
     parent.add(mesh);
     return mesh;
   };
-  const face = (m: THREE.Mesh) => { m.castShadow = false; return m; };
-  /** Bøyd, avsmalnende lokk langs punktene, tykkelse r0 → r1 (hårlokker, øyenbryn, dusker). */
-  const strand = (pts: number[][], r0: number, r1: number, m: THREE.Material, parent: THREE.Object3D) => {
-    const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
-    const TS = 20, RS = 10;
-    const geo = new THREE.TubeGeometry(curve, TS, 1, RS, false);
-    const pos = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
-    for (let i = 0; i <= TS; i++) {
-      const k = i / TS;
-      curve.getPointAt(k, c);
-      const r = THREE.MathUtils.lerp(r0, r1, Math.pow(k, 1.4));
-      for (let j = 0; j <= RS; j++) {
-        const n = i * (RS + 1) + j;
-        v.fromBufferAttribute(pos, n).sub(c).multiplyScalar(r).add(c);
-        pos.setXYZ(n, v.x, v.y, v.z);
-      }
-    }
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.castShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
 
-  // ---- Bein og sko (ballerinasko med hvit sokkekant) ----
-  for (const s of [-1, 1]) {
-    add(new THREE.CapsuleGeometry(0.08, 0.5, 8, 16), skin, s * 0.13, 0.43, 0);
-    add(new THREE.TorusGeometry(0.075, 0.018, 8, 20), white, s * 0.13, 0.17, 0).rotation.x = Math.PI / 2;
-    add(new THREE.SphereGeometry(0.13, 20, 14), shoe, s * 0.13, 0.08, 0.05).scale.set(0.85, 0.55, 1.45);
-  }
+  // ---- Pim er en ferdig 3D-modell (laget fra Fredriks tegning av henne). Animasjonene styrer en usynlig
+  // kontrollrigg (hode, skuldre, albuer), og modellens skjelett følger riggen hver ramme. ----
+  // Leddene målt på modellen (høyde 2,5, ansiktet mot +z). Indeks 0 = armen på -x, 1 = armen på +x.
+  const P3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const NECK = P3(0, 1.97, 0.1), TAIL = P3(0.04, 2.3, -0.12);
+  const SHJ = [P3(-0.22, 1.85, 0.03), P3(0.22, 1.85, 0.03)];
+  const ELB = [P3(-0.325, 1.57, 0.03), P3(0.325, 1.57, 0.03)];
+  const HAND = [P3(-0.49, 1.15, 0.07), P3(0.49, 1.15, 0.07)];
+  const UP_LEN = ELB[0].distanceTo(SHJ[0]), FORE_LEN = HAND[0].distanceTo(ELB[0]);
+  const DOWN0 = P3(0, -1, 0);
+  const qUp = [0, 1].map(i => new THREE.Quaternion().setFromUnitVectors(DOWN0, ELB[i].clone().sub(SHJ[i]).normalize()));
+  const qFore = [0, 1].map(i => new THREE.Quaternion().setFromUnitVectors(DOWN0, HAND[i].clone().sub(ELB[i]).normalize()));
 
-  // ---- Rosa topp med Peter Pan-krage, hvitt skjørt med folder ----
-  const V = (a: number[][]) => a.map(([r, y]) => new THREE.Vector2(r, y));
-  add(new THREE.LatheGeometry(V([[0, 1.53], [0.12, 1.53], [0.21, 1.5], [0.26, 1.42], [0.28, 1.3], [0.28, 1.2], [0.26, 1.1], [0.27, 1.03], [0, 1.03]]), 40), dress, 0, 0, 0);
-  {
-    const geo = new THREE.LatheGeometry(V([[0, 1.1], [0.27, 1.1], [0.295, 1.06], [0.36, 0.93], [0.45, 0.77], [0.52, 0.65], [0.5, 0.61], [0, 0.61]]), 72);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z);
-      if (r < 0.01) continue;
-      const k = clamp((1.06 - y) / 0.42, 0, 1), f = 1 + 0.055 * k * Math.sin(Math.atan2(z, x) * 14);
-      p.setX(i, x * f); p.setZ(i, z * f);
-    }
-    geo.computeVertexNormals();
-    add(geo, white, 0, 0, 0);
-  }
-  add(new THREE.TorusGeometry(0.278, 0.022, 10, 40), dress, 0, 1.085, 0).rotation.x = Math.PI / 2;
-  for (const s of [-1, 1]) {
-    const collar = add(new THREE.SphereGeometry(0.1, 20, 12), white, s * 0.075, 1.51, 0.1);
-    collar.scale.set(1.05, 0.3, 0.85);
-    collar.rotation.z = -s * 0.28;
-  }
-  add(new THREE.CylinderGeometry(0.072, 0.085, 0.17, 20), skin, 0, 1.58, 0);
-
-  // ---- Hode: stor hjerneskalle, myke kinn, liten hake ----
   const head = new THREE.Group();
-  head.position.set(0, 1.98, 0);
+  head.position.copy(NECK);
   fig.add(head);
-  {
-    const geo = new THREE.SphereGeometry(0.44, 48, 36);
-    const p = geo.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i);
-      const y = v.y / 0.44;
-      if (y < 0) { const k = y * y; v.x *= 1 - 0.24 * k; v.z *= 1 - 0.06 * k; v.y *= 1 - 0.12 * Math.sqrt(k); }
-      const cheek = Math.exp(-((y + 0.28) ** 2) / 0.04) * Math.max(0, v.z / 0.44);
-      v.x *= 1 + 0.045 * cheek;
-      p.setXYZ(i, v.x, v.y, v.z);
-    }
-    geo.computeVertexNormals();
-    add(geo, skin, 0, 0, 0, head).scale.set(1, 0.96, 0.95);
-  }
-  for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.07, 14, 10), skin, s * 0.42, -0.05, 0, head).scale.set(0.45, 1, 0.8);
-  face(add(new THREE.SphereGeometry(0.036, 16, 12), skin, 0, -0.085, 0.405, head)).scale.set(1.15, 0.8, 0.9);
-
-  // øyne: hvite, brun iris, pupill, to glimt og et øyelokk som blunker
-  const irisM = phys('#5b3420', { roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
-  const scleraM = phys('#fbfaf7', { roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const shine = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  const ER = 0.09, ES = [0.85, 1.05, 0.62];
-  const lids: THREE.Group[] = [];
-  for (const s of [-1, 1]) {
-    const e = new THREE.Group();
-    e.position.set(s * 0.155, -0.02, 0.35);
-    e.rotation.y = s * 0.12;
-    head.add(e);
-    face(add(new THREE.SphereGeometry(ER, 28, 20), scleraM, 0, 0, 0, e)).scale.set(ES[0], ES[1], ES[2]);
-    face(add(new THREE.SphereGeometry(0.052, 24, 16), irisM, -s * 0.004, -0.004, 0.046, e)).scale.set(1, 1.05, 0.25);
-    face(add(new THREE.SphereGeometry(0.027, 16, 12), dark, -s * 0.004, -0.004, 0.051, e)).scale.set(1, 1.05, 0.3);
-    face(add(new THREE.SphereGeometry(0.013, 10, 8), shine, 0.016, 0.02, 0.057, e)).scale.z = 0.3;
-    face(add(new THREE.SphereGeometry(0.007, 8, 6), shine, -0.014, -0.022, 0.055, e)).scale.z = 0.3;
-    const pivot = new THREE.Group();
-    pivot.scale.set(ES[0] * 1.08, ES[1] * 1.08, ES[2] * 1.22);
-    e.add(pivot);
-    const eyelid = new THREE.Group();
-    pivot.add(eyelid);
-    face(add(new THREE.SphereGeometry(ER, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), skin, 0, 0, 0, eyelid));
-    face(add(new THREE.TorusGeometry(ER, 0.009, 6, 28, Math.PI), dark, 0, 0, 0, eyelid)).rotation.x = Math.PI / 2;
-    // vipper: tre små buer i ytre krok
-    for (let i = 0; i < 3; i++) {
-      const a = Math.PI * (s > 0 ? 0.12 + i * 0.1 : 0.88 - i * 0.1);
-      const l = face(add(new THREE.ConeGeometry(0.008, 0.04, 6), dark, Math.cos(a) * ER * 1.02, 0.012, Math.sin(a) * ER * 1.02, eyelid));
-      l.rotation.set(0.6, 0, -s * (0.9 + i * 0.25));
-    }
-    lids.push(eyelid);
-    // øyenbryn
-    strand([[0, 0, 0], [s * 0.05, 0.016, -0.004], [s * 0.1, 0.004, -0.018]], 0.013, 0.006, dark, head).position.set(s * 0.09, 0.125, 0.39);
-  }
-  const setEyes = (closed: number) => lids.forEach(l => (l.rotation.x = THREE.MathUtils.lerp(-0.45, 1.62, closed)));
-  setEyes(0);
-
-  // munn: åpent smil med tenner og tunge
-  {
-    const m = new THREE.Group();
-    m.position.set(0, -0.175, 0.392);
-    m.rotation.x = -0.2;
-    head.add(m);
-    const outline = new THREE.Shape();
-    outline.moveTo(-0.075, 0); outline.quadraticCurveTo(0, 0.014, 0.075, 0); outline.quadraticCurveTo(0, -0.115, -0.075, 0);
-    face(add(new THREE.ShapeGeometry(outline, 16), phys('#6e1f2d', { roughness: 0.7 }), 0, 0, 0, m));
-    const teeth = new THREE.Shape();
-    teeth.moveTo(-0.062, -0.002); teeth.quadraticCurveTo(0, 0.01, 0.062, -0.002); teeth.lineTo(0.052, -0.02); teeth.quadraticCurveTo(0, -0.014, -0.052, -0.02);
-    face(add(new THREE.ShapeGeometry(teeth, 12), white, 0, 0, 0.002, m));
-    face(add(new THREE.CircleGeometry(0.03, 16), phys('#ff7d8e', { roughness: 0.5 }), 0, -0.04, 0.002, m)).scale.set(1.2, 0.55, 1);
-    strand([[-0.078, 0.002, 0], [-0.04, -0.045, 0.002], [0, -0.06, 0.003], [0.04, -0.045, 0.002], [0.078, 0.002, 0]], 0.009, 0.006, phys('#d9677e', { roughness: 0.4 }), m);
-  }
-  // rosa kinn (myk sminke-glød)
-  {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const g2 = c.getContext('2d')!;
-    const grd = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grd.addColorStop(0, 'rgba(255,120,140,0.55)'); grd.addColorStop(1, 'rgba(255,120,140,0)');
-    g2.fillStyle = grd; g2.fillRect(0, 0, 64, 64);
-    const blush = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
-    for (const s of [-1, 1]) {
-      const b = face(add(new THREE.CircleGeometry(0.085, 20), blush, s * 0.25, -0.13, 0.338, head));
-      b.rotation.y = s * 0.62;
-      b.scale.y = 0.7;
-    }
-  }
-
-  // ---- Hår: kalott, midtskill med lokker som rammer inn ansiktet, langt hår bak og to fletter ----
-  add(new THREE.SphereGeometry(0.468, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.58), hair, 0, 0.02, -0.03, head).rotation.x = -0.7;
-  for (const s of [-1, 1]) {
-    // lokkene ligger tett inntil hodet (radius ≈ 0.47) og faller rett ned fra der hodet er bredest
-    const on = (x: number, y: number, z: number, r = 0.465) => { const l = Math.hypot(x, y, z); return [x / l * r, y / l * r, z / l * r]; };
-    for (let i = 0; i < 5; i++) {
-      const b = i * 0.09;
-      strand([
-        on(s * 0.02, 1, 0.42 - b),
-        on(s * (0.45 + b * 0.5), 0.8, 0.75 - b * 1.6),
-        on(s * 0.9, 0.3, 0.6 - b * 1.8, 0.47),
-        [s * (0.455 - b * 0.03), -0.14, 0.2 - b * 1.1],
-        [s * (0.44 - b * 0.03), -0.4, 0.13 - b * 1.1],
-      ], 0.052 - i * 0.003, 0.02, hair, head);
-    }
-  }
-  for (let a = 110; a <= 250; a += 20) {
-    const r = (a * Math.PI) / 180, sx = Math.sin(r), cz = Math.cos(r);
-    strand([[sx * 0.1, 0.44, cz * 0.1], [sx * 0.46, 0.12, cz * 0.46], [sx * 0.46, -0.42, cz * 0.44]], 0.08, 0.045, hair, head);
-  }
-  for (let i = 0; i < 7; i++) {
-    const x = -0.27 + i * 0.09;
-    strand([[x * 0.8, 2.15, -0.3], [x * 1.05, 1.75, -0.41], [x * 1.1, 1.4, -0.36], [x, 1.14, -0.33 - Math.abs(x) * 0.05]], 0.095, 0.03, hair, fig);
-  }
-  for (const s of [-1, 1]) {
-    const P = (k: number) => new THREE.Vector3(s * (0.38 - 0.13 * k), 1.82 - 0.72 * k, 0.06 + 0.17 * Math.sin(k * 2.2));
-    const N = 12;
-    for (let n = 0; n < N; n++) {
-      const k = n / (N - 1), p = P(k), side = n % 2 ? 1 : -1;
-      const lobe = add(new THREE.SphereGeometry(0.068 - 0.022 * k, 16, 12), hair, p.x + side * 0.02, p.y, p.z);
-      lobe.scale.set(1, 1.3, 0.85);
-      lobe.rotation.z = side * 0.55;
-    }
-    const end = P(1);
-    add(new THREE.SphereGeometry(0.045, 14, 10), tie, end.x, end.y - 0.06, end.z).scale.set(1.2, 0.8, 1.2);
-    strand([[end.x, end.y - 0.07, end.z], [end.x + s * 0.01, end.y - 0.14, end.z + 0.01], [end.x + s * 0.03, end.y - 0.22, end.z]], 0.045, 0.012, hair, fig);
-  }
-  // blomst i håret
-  const flower = new THREE.Group();
-  flower.position.set(0.33, 0.3, 0.24);
-  flower.rotation.set(-0.5, 0.5, 0);
-  head.add(flower);
-  const petal = phys('#ff8fc0', { roughness: 0.55, sheen: 1, sheenColor: new THREE.Color('#ffd6e8') });
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const pm = add(new THREE.SphereGeometry(0.055, 14, 10), petal, Math.cos(a) * 0.065, Math.sin(a) * 0.065, 0, flower);
-    pm.scale.set(1, 0.7, 0.35);
-    pm.rotation.z = a;
-  }
-  add(new THREE.SphereGeometry(0.04, 12, 10), phys('#ffd23f', { roughness: 0.4 }), 0, 0, 0.025, flower);
-
-  // ---- Armer: puffermer, overarm, albue, underarm og hånd med tommel ----
-  const UPPER = 0.29;
   const arm = (s: number) => {
     const a = new THREE.Group();
-    a.position.set(s * 0.25, 1.44, 0);
+    a.position.copy(SHJ[s < 0 ? 0 : 1]);
     fig.add(a);
-    add(new THREE.SphereGeometry(0.115, 18, 14), dress, 0, -0.01, 0, a).scale.set(1, 0.92, 1);
-    add(new THREE.TorusGeometry(0.083, 0.016, 8, 20), white, 0, -0.085, 0, a).rotation.x = Math.PI / 2;
-    add(new THREE.CapsuleGeometry(0.055, 0.2, 8, 16), skin, 0, -0.16, 0, a);
     const fore = new THREE.Group();
-    fore.position.y = -UPPER;
+    fore.position.y = -UP_LEN;
     a.add(fore);
-    add(new THREE.SphereGeometry(0.056, 14, 10), skin, 0, 0, 0, fore);
-    add(new THREE.CapsuleGeometry(0.05, 0.2, 8, 16), skin, 0, -0.15, 0, fore);
-    add(new THREE.SphereGeometry(0.066, 16, 12), skin, 0, -UPPER - 0.01, 0, fore).scale.set(0.9, 1.12, 0.65);
-    const thumb = add(new THREE.CapsuleGeometry(0.02, 0.04, 4, 8), skin, -s * 0.045, -UPPER + 0.005, 0.02, fore);
-    thumb.rotation.z = -s * 0.6;
     a.userData.fore = fore;
     return a;
   };
+  const setEyes = (_closed: number) => { /* modellen har ikke øyelokk */ };
+
+  // Skjelettet: rot (kropp) → hode → hestehale, og skulder → underarm på hver side
+  const bone = (p: THREE.Vector3, parent?: THREE.Bone, parentAt?: THREE.Vector3) => {
+    const b = new THREE.Bone();
+    b.position.copy(p).sub(parentAt ?? P3(0, 0, 0));
+    parent?.add(b);
+    return b;
+  };
+  const rootB = bone(P3(0, 0, 0));
+  const headB = bone(NECK, rootB);
+  const tailB = bone(TAIL, headB, NECK);
+  const upB = [0, 1].map(i => bone(SHJ[i], rootB));
+  const foreB = [0, 1].map(i => bone(ELB[i], upB[i], SHJ[i]));
+  const BONES = [rootB, headB, tailB, upB[0], foreB[0], upB[1], foreB[1]];
+  let model: THREE.SkinnedMesh | null = null;
+
+  /** Vekter per hjørne: armene følger albue/skulder, hodet og hestehalen følger hodet, resten kroppen. */
+  function skin(geo: THREE.BufferGeometry) {
+    const pos = geo.attributes.position, n = pos.count;
+    const idx = new Uint16Array(n * 4), wt = new Float32Array(n * 4);
+    const v = P3(0, 0, 0), c = P3(0, 0, 0), ab = P3(0, 0, 0);
+    const ss = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+    /** Avstand fra v til stykket a→b, og hvor langt langs (0–1). */
+    const seg = (a: THREE.Vector3, b: THREE.Vector3) => {
+      ab.copy(b).sub(a);
+      const t = clamp(c.copy(v).sub(a).dot(ab) / ab.lengthSq(), 0, 1);
+      return { d: v.distanceTo(c.copy(a).addScaledVector(ab, t)), t };
+    };
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(pos, i);
+      const w = [0, 0, 0, 0, 0, 0, 0];
+      let armSum = 0;
+      for (let s = 0; s < 2; s++) {
+        if ((s === 0) !== (v.x < 0)) continue;
+        const tip = HAND[s].clone().addScaledVector(HAND[s].clone().sub(ELB[s]).normalize(), 0.3);
+        const u = seg(SHJ[s], ELB[s]), f = seg(ELB[s], tip);
+        const d = Math.min(u.d, f.d);
+        let m = 1 - ss(0.09, 0.13, d);
+        m *= ss(0.15, 0.19, Math.abs(v.x));
+        if (u.d <= f.d) m *= ss(-0.05, 0.3, u.t);
+        if (Math.abs(v.x) > 0.37 && v.y < ELB[s].y) m = 1; // hånda og fingrene henger utenfor skjørtet
+        const along = u.d <= f.d ? u.t * UP_LEN : UP_LEN + f.t * FORE_LEN;
+        const kf = ss(UP_LEN - 0.03, UP_LEN + 0.03, along);
+        w[3 + s * 2] = m * (1 - kf);
+        w[4 + s * 2] = m * kf;
+        armSum += m;
+      }
+      const rest = 1 - armSum;
+      const tailZone = ss(-0.06, -0.1, v.z) * ss(1.7, 1.76, v.y);
+      const headK = Math.max(ss(1.93, 2.0, v.y), tailZone);
+      const tailK = tailZone * ss(0.06, 0.22, v.distanceTo(TAIL));
+      w[2] = rest * headK * tailK;
+      w[1] = rest * headK * (1 - tailK);
+      w[0] = rest * (1 - headK);
+      const order = w.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0]).slice(0, 4);
+      const sum = order.reduce((a, o) => a + o[0], 0) || 1;
+      order.forEach((o, k) => { idx[i * 4 + k] = o[1]; wt[i * 4 + k] = o[0] / sum; });
+    }
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4));
+  }
+
+  new GLTFLoader().load(`${import.meta.env.BASE_URL}models/pim.glb`, gltf => {
+    let src: THREE.Mesh | null = null;
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse(o => { if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh; });
+    if (!src) return;
+    const s = src as THREE.Mesh;
+    const geo = s.geometry.clone().applyMatrix4(s.matrixWorld);
+    skin(geo);
+    const m = s.material as THREE.MeshStandardMaterial;
+    m.roughness = 0.75; m.metalness = 0;
+    const mesh = new THREE.SkinnedMesh(geo, m);
+    mesh.add(rootB);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton(BONES));
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    fig.add(mesh);
+    model = mesh;
+  });
+
+  /** Skjelettet følger kontrollriggen (kalles etter hver animasjonsramme). */
+  const qa = new THREE.Quaternion();
+  function syncBones(t: number, sway: number) {
+    if (!model) return;
+    headB.quaternion.copy(head.quaternion);
+    [armL, armR].forEach((a, i) => {
+      upB[i].quaternion.copy(a.quaternion).multiply(qa.copy(qUp[i]).invert());
+      foreB[i].quaternion.copy(qUp[i]).multiply((a.userData.fore as THREE.Group).quaternion).multiply(qa.copy(qFore[i]).invert());
+    });
+    // hestehalen svinger litt etter, mer når hun danser eller shaker
+    tailB.rotation.set(Math.sin(t * 1.3) * 0.04 + sway * 0.5, 0, Math.sin(t * 1.7) * 0.06 + sway);
+  }
   const armL = arm(-1);
   const armR = arm(1);
   armR.rotation.z = 0.62;
@@ -246,6 +150,15 @@ export function buildPim(BAR_LIFT = 0.95) {
   // køen står på gulvet og holdes i høyre hånd
   const cue = add(new THREE.CylinderGeometry(0.022, 0.042, 2.5, 10), mat('#e8c58a', { roughness: 0.4 }), 0.6, 1.25, 0.16);
   cue.rotation.z = -0.03;
+  /** Køen står der høyre hånd er. */
+  const cueAt = () => {
+    armR.updateMatrix();
+    const f = armR.userData.fore as THREE.Group;
+    f.updateMatrix();
+    const p = P3(0, -FORE_LEN, 0).applyMatrix4(f.matrix).applyMatrix4(armR.matrix);
+    cue.position.set(p.x + 0.03, 1.25, p.z + 0.03);
+  };
+  cueAt();
   add(new THREE.CylinderGeometry(0.024, 0.022, 0.06, 10), mat('#7fd4ff'), 0, 1.27, 0, cue);
 
   // ---------- Bartenderen: is, flasker, shaker, glass og stråle (bare synlig når hun står i baren) ----------
@@ -306,14 +219,16 @@ export function buildPim(BAR_LIFT = 0.95) {
   ];
   const SPIRIT_COL = '#f0d9a0';
 
-  const SH = [V3(-0.25, 1.44, 0), V3(0.25, 1.44, 0)]; // skuldre: venstre, høyre
+  const SH = SHJ; // skuldrene
+  /** Bartender-posisjonene ble laget for den gamle figuren (skuldre på 1,44); flyttes opp til de nye skuldrene. */
+  const DY = SHJ[0].y - 1.44, Y = (y: number) => y + DY;
   const POLE = [V3(-0.75, -0.6, -0.25).normalize(), V3(0.75, -0.6, -0.25).normalize()]; // albuene peker ut og ned
   const DOWN = V3(0, -1, 0), UP = V3(0, 1, 0);
-  const hand = [V3(-0.3, 0.9, 0.2), V3(0.3, 0.9, 0.2)], want = [V3(0, 0, 0), V3(0, 0, 0)];
+  const hand = [V3(-0.3, Y(0.9), 0.2), V3(0.3, Y(0.9), 0.2)], want = [V3(0, 0, 0), V3(0, 0, 0)];
   const tinPos = V3(0, 0, 0), tinWant = V3(0, 0, 0), tinQ = new THREE.Quaternion(), tinQW = new THREE.Quaternion();
   const tmp = V3(0, 0, 0), tmp2 = V3(0, 0, 0), axis = V3(0, 0, 0), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   const SHAKE_AXIS = V3(0.25, 0.5, 0.83).normalize(), POUR_TIN = V3(0, -0.45, 0.9).normalize(), POUR_BOT = V3(-0.82, -0.57, 0).normalize();
-  const TIN_REST = V3(-0.3, COUNTER_Y + 0.15, 0.72), TIN_HOLD = V3(-0.1, 1.12, 0.58);
+  const TIN_REST = V3(-0.3, COUNTER_Y + 0.15, 0.72), TIN_HOLD = V3(-0.1, Y(1.12), 0.58);
   const CYCLE = 15.2;
   let custom: { drink: string; mix: string; garnish: string } | null = null, served: (() => void) | null = null, prevU = 0, asleep = false;
   let dancing = false, danceK = 0, danceBeat = 0;
@@ -322,16 +237,15 @@ export function buildPim(BAR_LIFT = 0.95) {
   /** Arm med albue: skulder og albue bøyes så hånda havner i punktet. */
   const reach = (arm: THREE.Group, i: number, target: THREE.Vector3) => {
     tmp.copy(target).sub(SH[i]);
-    const len = tmp.length(), L = clamp(len, 0.14, UPPER * 2 - 0.004);
+    const len = tmp.length(), L = clamp(len, Math.abs(UP_LEN - FORE_LEN) + 0.05, UP_LEN + FORE_LEN - 0.004);
     tmp.divideScalar(len);
-    const a = Math.acos(L / (UPPER * 2));
+    const a = Math.acos(clamp((UP_LEN * UP_LEN + L * L - FORE_LEN * FORE_LEN) / (2 * UP_LEN * L), -1, 1));
     axis.crossVectors(tmp, POLE[i]).normalize();
     tmp2.copy(tmp).applyAxisAngle(axis, a);                 // overarmen
     arm.quaternion.setFromUnitVectors(DOWN, tmp2);
-    tmp2.multiplyScalar(-UPPER).addScaledVector(tmp, L).normalize(); // underarmen, fra albue til hånd
+    tmp2.multiplyScalar(-UP_LEN).addScaledVector(tmp, L).normalize(); // underarmen, fra albue til hånd
     q.setFromUnitVectors(DOWN, tmp2);
     (arm.userData.fore as THREE.Group).quaternion.copy(q2.copy(arm.quaternion).invert()).multiply(q);
-    arm.scale.set(1, clamp(len / (UPPER * 2), 1, 1.18), 1);
   };
 
   /**
@@ -353,7 +267,7 @@ export function buildPim(BAR_LIFT = 0.95) {
     tinQW.identity();
     BOTTLES.forEach(b => b.q.identity());
     tinWant.copy(TIN_HOLD);
-    L.set(-0.1, 1.1, 0.5);
+    L.set(-0.1, Y(1.1), 0.5);
     /** Høyre hånd henter flaske b, heller mellom a og z, og setter den tilbake. */
     const bottlePour = (b: number, a: number, z: number) => {
       const B = BOTTLES[b], tilt = ss(a + 0.6, a + 1.0, u) * (1 - ss(z - 0.75, z - 0.4, u));
@@ -369,24 +283,24 @@ export function buildPim(BAR_LIFT = 0.95) {
     if (u < 1.9) {
       // 1: is – høyre hånd til isbøtta, så over shakeren, og tre biter faller oppi
       const k = ss(0.5, 0.95, u);
-      R.copy(BUCKET).setY(BUCKET.y + 0.2).lerp(tmp.set(TIN_HOLD.x + 0.02, 1.44, TIN_HOLD.z), k);
+      R.copy(BUCKET).setY(BUCKET.y + 0.2).lerp(tmp.set(TIN_HOLD.x + 0.02, Y(1.44), TIN_HOLD.z), k);
       for (let c = 0; c < 3; c++) {
         const f = (u - 1.0 - c * 0.2) / 0.28;
         cubes[c].visible = f > 0 && f < 1;
-        if (cubes[c].visible) { cubes[c].position.set(TIN_HOLD.x + (c - 1) * 0.02, 1.38 - f * f * 0.22, TIN_HOLD.z); cubes[c].rotation.set(f * 4 + c, f * 3, c); }
+        if (cubes[c].visible) { cubes[c].position.set(TIN_HOLD.x + (c - 1) * 0.02, Y(1.38) - f * f * 0.22, TIN_HOLD.z); cubes[c].rotation.set(f * 4 + c, f * 3, c); }
         if (f >= 1 && lastCube < c) { lastCube = c; clink(); }
       }
     } else if (u < 4.3) bottlePour(0, 1.9, 4.3);       // 2: sprit
     else if (u < 6.3) bottlePour(1, 4.3, 6.3);         // 3: mikser
     else if (u < 7.1) {
       // 4: lokket på
-      L.set(-0.1, 1.08, 0.5);
-      R.set(TIN_HOLD.x, 1.42, TIN_HOLD.z);
+      L.set(-0.1, Y(1.08), 0.5);
+      R.set(TIN_HOLD.x, Y(1.42), TIN_HOLD.z);
       lidOn = u > 6.7;
     } else if (u < 10.6) {
       // 5: shake over skulderen – rykk fram og tilbake langs shakeren, med hele kroppen
       shakeK = ss(7.1, 7.7, u) * (1 - ss(10.2, 10.6, u));
-      tinWant.set(0.3, 1.74, 0.32);
+      tinWant.set(0.3, Y(1.74), 0.32);
       tinQW.setFromUnitVectors(UP, SHAKE_AXIS);
       L.copy(tinWant).addScaledVector(SHAKE_AXIS, -0.14);
       R.copy(tinWant).addScaledVector(SHAKE_AXIS, 0.2);
@@ -399,7 +313,7 @@ export function buildPim(BAR_LIFT = 0.95) {
       tinWant.set(GLASS.x, COUNTER_Y + RIM + 0.2, GLASS.z).addScaledVector(tmp, -0.17);
       tinWant.y += (1 - tilt) * 0.05;
       R.copy(tinWant);
-      L.set(-0.2, 1.05, 0.5);
+      L.set(-0.2, Y(1.05), 0.5);
       lidOn = u < 10.75;
       pourGlass = u > 11.45 && u < 12.55;
       lean = 0.07 * tilt;
@@ -407,8 +321,8 @@ export function buildPim(BAR_LIFT = 0.95) {
       // 7: shakeren ned, lime på kanten, «ta-da», og glasset skyves fram til gjesten
       tinWant.copy(TIN_REST);
       const ta = ss(13.5, 13.9, u) * (1 - ss(14.3, 14.6, u));
-      R.set(0.3 + ta * 0.3, 1.25 + ta * 0.3, 0.55 - ta * 0.2);
-      L.set(-0.3 - ta * 0.3, 1.05 + ta * 0.5, 0.5 - ta * 0.15);
+      R.set(0.3 + ta * 0.3, Y(1.25) + ta * 0.3, 0.55 - ta * 0.2);
+      L.set(-0.3 - ta * 0.3, Y(1.05) + ta * 0.5, 0.5 - ta * 0.15);
       if (u < 13.3) R.copy(TIN_REST).setY(TIN_REST.y + 0.12);
       if (u > 14.5) R.set(GLASS.x + 0.05, COUNTER_Y + 0.2, GLASS.z - 0.05 + ss(14.5, 15.0, u) * 0.2);
       lookDown = 0.22 - ta * 0.3;
@@ -463,7 +377,7 @@ export function buildPim(BAR_LIFT = 0.95) {
   }
 
   // Glorien («uskyldig»)
-  const halo = add(new THREE.TorusGeometry(0.3, 0.035, 10, 40), new THREE.MeshStandardMaterial({ color: '#ffe55c', emissive: '#ffd21f', emissiveIntensity: 1.6, roughness: 0.3 }), 0, 2.86, 0);
+  const halo = add(new THREE.TorusGeometry(0.3, 0.035, 10, 40), new THREE.MeshStandardMaterial({ color: '#ffe55c', emissive: '#ffd21f', emissiveIntensity: 1.6, roughness: 0.3 }), 0, 2.7, 0);
   halo.rotation.x = Math.PI / 2 - 0.18;
   halo.castShadow = false;
   halo.scale.setScalar(0.001);
@@ -472,7 +386,7 @@ export function buildPim(BAR_LIFT = 0.95) {
 
   return {
     group: g,
-    headTop: new THREE.Vector3(0, 3.12, 0),
+    headTop: new THREE.Vector3(0, 2.95, 0),
     setHalo(on: boolean) { haloOn = on; },
     /** Vipp hodet litt bakover når kameraet står høyere enn henne. */
     lookUp(a: number) { head.rotation.x = -a; },
@@ -492,9 +406,10 @@ export function buildPim(BAR_LIFT = 0.95) {
       for (const a of [armL, armR]) { a.scale.set(1, 1, 1); (a.userData.fore as THREE.Group).quaternion.identity(); }
       if (!on) {
         armR.rotation.set(-0.25, 0, 0.62); armL.rotation.set(0, 0, -0.28);
+        cueAt();
         fig.rotation.set(0, 0, 0);
       } else {
-        hand[0].set(-0.3, 0.9, 0.2); hand[1].set(0.3, 0.9, 0.2);
+        hand[0].set(-0.3, Y(0.9), 0.2); hand[1].set(0.3, Y(0.9), 0.2);
         tinPos.copy(TIN_REST); tinQ.identity();
         BOTTLES.forEach(b => { b.g.position.copy(b.rest); b.g.quaternion.identity(); });
         cubes.forEach(c => (c.visible = false));
@@ -504,6 +419,7 @@ export function buildPim(BAR_LIFT = 0.95) {
       if (shaking) {
         bartend(t, dt);
         setEyes((t % 3.7) < 0.13 ? 1 : 0);
+        syncBones(t, fig.rotation.y * 0.25);
         return;
       }
       fig.position.y = Math.abs(Math.sin(t * 2.1)) * 0.025;
@@ -526,7 +442,8 @@ export function buildPim(BAR_LIFT = 0.95) {
       armL.rotation.z += (target - armL.rotation.z) * (1 - Math.exp(-10 * dt));
       haloT = clamp(haloT + (haloOn ? dt : -dt) * 2.2, 0, 1);
       halo.scale.setScalar(Math.max(0.001, easeOutBack(haloT)));
-      halo.position.y = 2.86 + Math.sin(t * 2.6) * 0.04;
+      halo.position.y = 2.7 + Math.sin(t * 2.6) * 0.04;
+      syncBones(t, danceK * Math.sin(t * 3.4 + 1) * 0.14);
     },
   };
 }

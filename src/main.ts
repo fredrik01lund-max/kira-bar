@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildStreet, SIGN_STEPS } from './street';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
-import { buildPim } from './pim';
+import { buildPim, BAR_LIFT } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound, setRain, dartHit, growl, jingle } from './sound';
 import { loadWeather } from './weather';
@@ -68,7 +68,7 @@ ring.rotation.x = -Math.PI / 2;
 ring.visible = false;
 table.group.add(ring);
 // Pim står i døråpningen sett fra gata (A) og ved bordet når du er inne (B)
-const pimA = P(0, 0, 0), pimB = P(0, 0, 0), PIM_BAR = P(BAR_CX, 0.95, COUNTER_Z - 1.5);
+const pimA = P(0, 0, 0), pimB = P(0, 0, 0), PIM_BAR = P(BAR_CX, BAR_LIFT, COUNTER_Z - 1.5);
 let atBar = false, pimPop = 1;
 let pimRotB = 0, inK = 0, wantIn = false;
 
@@ -743,4 +743,4 @@ fillStrip(1); // så stripa har riktig høyde når kameraet regnes ut
 layout();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__kira = { beat, room, table, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
+if (import.meta.env.DEV) (window as any).__kira = { beat, pim, clock: () => clock, room, table, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
