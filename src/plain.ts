@@ -2,56 +2,58 @@ import { INFO, SECTIONS } from './content';
 import { sectionBody, ballChip, wire } from './panels';
 import { samuiHour, isOpen } from './util';
 
-/** Linjer som passer en vanlig side bedre enn 3D-utgavens (der du ser Pim lage drinken). */
-const LINE: Record<number, string> = { 2: 'Thai flavours, made by hand at the bar' };
+/** Det Pim sier øverst i hver del (bare ting som stemmer, ingen tilbud). */
+const SAYS: Record<number, string> = {
+  1: 'Play with me? I look sweet, but I win na.',
+  2: 'I make every drink myself, one at a time ka.',
+  3: 'Hungry? Ask me what I cook today na.',
+  4: 'Tell me your match, I put it on na.',
+  5: 'Come sit at the bar, we talk ka.',
+  6: 'Birthday? Tell me the date and I sort out the rest ka.',
+  7: 'Quiz or karaoke this week? Check Facebook or ask me na.',
+  8: 'Look for the blue neon sign on Main Road ka.',
+};
 
-/** Enkel utgave uten 3D: en vanlig side med alt innholdet. Brukes når WebGL mangler eller med ?plain. */
+const MARTINI = `<svg class="pl-glass" viewBox="0 0 40 52" aria-hidden="true" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h32L20 24z" stroke="#ffd1ea"/><path d="M20 24v20M11 46h18" stroke="#ffd1ea"/><path d="M27 4l8-3" stroke="#ffe066"/><circle cx="25" cy="10" r="2.5" stroke="#b6ff7a"/></svg>`;
+
+/** Enkel utgave uten 3D: Kira som et poolbord, med papirark for hver del. Brukes når WebGL mangler eller med ?plain. */
 export function renderPlain(canTry3D: boolean) {
   document.body.classList.add('plain');
   document.documentElement.classList.add('plain');
   const root = document.getElementById('plain')!;
   root.hidden = false;
+  root.className = 'pl';
   const open = isOpen(samuiHour());
   const status = open ? 'Open now until 02:00' : 'Closed now, opens at 14:00';
-  const img = (f: string) => `${import.meta.env.BASE_URL}img/${f}`;
-  root.className = 'pl';
+  const hello = open ? 'Sawasdee ka! We are open now until 02:00 😇' : 'Sawasdee ka! We are closed now. We open 14:00 to 02:00 every day 😇';
+  const ball = (n: number) => ballChip(n);
   root.innerHTML = `
-    <div class="pl-head">
-      <div class="pl-bar">
-        <a class="pl-logo" href="#top">Kira Bar <i>&amp; Restaurant</i></a>
-        <a class="pl-call" href="${INFO.phoneHref}">Call</a>
+    <header class="pl-top" id="top">
+      <div class="pl-sign"><h1>Kira Bar <i>&amp; Restaurant</i></h1>${MARTINI}</div>
+      <img class="pl-photo" src="${import.meta.env.BASE_URL}img/front-night.jpg" alt="The front of Kira Bar &amp; Restaurant at night" width="900" height="457">
+    </header>
+    <nav class="pl-rail" aria-label="Sections">${SECTIONS.map(s => `<a href="#s${s.n}" aria-label="${s.title.replace('&', '&amp;')}">${ball(s.n)}<span>${s.short}</span></a>`).join('')}</nav>
+
+    <div class="pl-felt">
+      <p class="pl-tag">Pool, cocktails and sport.<span>And the unusual conversations you didn't know you needed.</span></p>
+      <div class="pl-hello"><p class="pl-bubble">${hello}</p><span class="pl-sig">Pim</span></div>
+      <div class="pl-cta">
+        <a href="${INFO.phoneHref}"><span class="ball cue"></span>Call Pim</a>
+        <a href="${INFO.maps}" target="_blank" rel="noopener">${ball(8)}Find us</a>
+        ${canTry3D ? `<a class="wide" href="./">${ball(1)}Walk in and play pool with Pim</a>` : ''}
       </div>
-      <nav class="pl-nav" aria-label="Sections">${SECTIONS.map(s => `<a href="#s${s.n}">${ballChip(s.n)}<span>${s.short}</span></a>`).join('')}</nav>
+
+      ${SECTIONS.map(s => `
+        <section id="s${s.n}" class="pl-sec">
+          <span class="pl-big">${ball(s.n)}</span>
+          <h2>${s.title.replace('&', '&amp;')}</h2>
+          <p class="pl-bubble">${SAYS[s.n]}</p>
+          <div class="body">${sectionBody(s.n)}</div>
+        </section>`).join('')}
     </div>
 
-    <section class="pl-hero" id="top">
-      <img src="${img('front-night.jpg')}" alt="The front of Kira Bar &amp; Restaurant at night" width="900" height="457">
-      <div class="pl-hero-in">
-        <p class="pl-eyebrow">Bophut, Koh Samui</p>
-        <h1>Kira Bar <i>&amp; Restaurant</i></h1>
-        <p class="pl-tag">Pool, cocktails and sport.<span>And the unusual conversations you didn't know you needed.</span></p>
-        <p class="pl-status ${open ? 'open' : 'closed'}">${status}</p>
-        <div class="pl-cta">
-          <a class="pl-btn" href="${INFO.phoneHref}">Call ${INFO.phone}</a>
-          <a class="pl-btn alt" href="${INFO.maps}" target="_blank" rel="noopener">Directions</a>
-        </div>
-      </div>
-    </section>
-
-    <ul class="pl-facts">
-      <li><b>Open</b>${INFO.hours}</li>
-      <li><b>Where</b>Main Road, Bophut</li>
-      <li><b>Play</b>Pool, darts and sport on the screens</li>
-    </ul>
-
-    ${SECTIONS.map(s => `
-      <section id="s${s.n}" class="pl-sec">
-        <header>${ballChip(s.n)}<div><h2>${s.title.replace('&', '&amp;')}</h2><p>${LINE[s.n] ?? s.line}</p></div></header>
-        <div class="body">${sectionBody(s.n)}</div>
-      </section>`).join('')}
-
     <footer class="pl-foot">
-      <p class="pl-logo">Kira Bar <i>&amp; Restaurant</i></p>
+      <p class="pl-name">Kira Bar <i>&amp; Restaurant</i></p>
       <p>${INFO.address.join(', ')}</p>
       <p>Open ${INFO.hours}</p>
       <p><a href="${INFO.phoneHref}">${INFO.phone}</a></p>

@@ -28,11 +28,12 @@
     <div id="brand">Kira Bar <i>&amp; Restaurant</i></div>
     <button id="menu-btn" class="round" hidden aria-label="More" aria-expanded="false" aria-controls="menu"><i></i></button>
     <div id="menu" hidden>
-      <button id="rack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19H3z"/><circle cx="12" cy="13.5" r="1.6"/></svg><span>Rack them again</span></button>
-      <button id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h9"/></svg><span>Back outside</span></button>
-      <button id="sound" role="switch" aria-checked="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sound</span><i class="sw"></i></button>
-      <button id="music" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span>Music</span><i class="sw"></i></button>
-      <a href="?plain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Everything on one page</span></a>
+      <p class="hi" aria-hidden="true">Anything else ka?</p>
+      <button id="rack"><span class="ball" style="--c:#15151a"><b>8</b></span><span>Rack them again</span></button>
+      <button id="back"><span class="ball cue"></span><span>Back outside</span></button>
+      <button id="sound" role="switch" aria-checked="true"><span>Sound</span><i class="tog" aria-hidden="true"><span class="ball"></span></i></button>
+      <button id="music" role="switch" aria-checked="false"><span>Music</span><i class="tog" aria-hidden="true"><span class="ball"></span></i></button>
+      <a href="?plain">Everything on one page</a>
     </div>
 
     <section id="street-ui">
