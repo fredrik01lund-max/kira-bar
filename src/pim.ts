@@ -296,6 +296,7 @@ export function buildPim() {
     const model = gltf.scene;
     model.scale.setScalar(SCALE);
     fig.add(model);
+    stage = model;
     const bones = new Map<string, THREE.Object3D>();
     model.traverse(o => {
       bones.set(o.name.replace(/^mixamorig:?/, ''), o);
@@ -690,6 +691,10 @@ export function buildPim() {
   const CYCLE = T.end;
   let custom: { drink: string; mix: string; garnish: string } | null = null, served: (() => void) | null = null, prevU = 0, asleep = false;
   let dancing = false, danceK = 0, waveK = 0, sleepK = 0, cheerK = 0;
+  // Når hun danser flytter hun seg litt rundt bak bordet: sidesteg i takt, et lite steg bakover, og en snurr nå og da.
+  // Bare selve figuren flyttes, så køen blir stående mot bordkanten.
+  let stage: THREE.Object3D | null = null, danceT = 0, spinAt = 9;
+  const danceOff = new THREE.Vector3(); // x, z og dreining (i y-feltet)
   let shaking = false, t0 = -1, round = -1, lastBeat = 0, lastDrip = 0, lastCube = -1;
 
   /**
@@ -919,6 +924,27 @@ export function buildPim() {
     const dance = dancing && !asleep;
     if (dance && danceK <= 0) r.act.dance.time = 4.0; // start der hun står midt på
     danceK = clamp(danceK + (dance ? dt / 0.5 : -dt / 0.5), 0, 1);
+    {
+      let tx = 0, tz = 0, ty = 0;
+      if (dance) {
+        if (danceK < 0.02) { danceT = 0; spinAt = 9; }
+        danceT += dt;
+        // stegene kommer i rykk: flytt, stå, flytt
+        const u = danceT * 1.6, st = Math.floor(u) + ss(0, 0.5, u - Math.floor(u));
+        const a = st * 0.26;
+        tx = 0.95 * Math.sin(a) + 0.22 * Math.sin(a * 2.7);
+        tz = -0.22 * (1 - Math.cos(a * 0.8));
+        ty = 0.4 * Math.sin(a + 1.2) * ss(0, 2.5, danceT);
+        // en hel snurr omtrent hvert tolvte sekund
+        if (danceT > spinAt + 1.2) spinAt += 12;
+        ty += Math.PI * 2 * ss(0, 1.2, danceT - spinAt) * (danceT < spinAt + 1.2 ? 1 : 0);
+      }
+      const k = 1 - Math.exp(-(dance ? 5 : 2.2) * dt);
+      danceOff.x += (tx - danceOff.x) * k; danceOff.z += (tz - danceOff.z) * k;
+      if (dance) danceOff.y = ty;
+      else { danceOff.y -= Math.round(danceOff.y / (Math.PI * 2)) * Math.PI * 2; danceOff.y -= danceOff.y * k; } // korteste vei tilbake
+      if (stage) { stage.position.x = danceOff.x; stage.position.z = danceOff.z; stage.rotation.y = danceOff.y; }
+    }
     sleepK = clamp(sleepK + (asleep ? dt : -dt) / 0.6, 0, 1);
 
     // køen: der hun holder den, følger hånda litt med når kroppen flytter seg
