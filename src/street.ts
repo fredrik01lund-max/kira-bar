@@ -46,17 +46,10 @@ function banner(text: string, w: number, h: number, colors: string[], bg: string
   return tex(c);
 }
 
-function flag(kind: 'no' | 'sco') {
-  const [c, g] = makeCanvas(220, 160);
-  if (kind === 'no') {
-    g.fillStyle = '#ba0c2f'; g.fillRect(0, 0, 220, 160);
-    g.fillStyle = '#fff'; g.fillRect(60, 0, 40, 160); g.fillRect(0, 60, 220, 40);
-    g.fillStyle = '#00205b'; g.fillRect(70, 0, 20, 160); g.fillRect(0, 70, 220, 20);
-  } else {
-    g.fillStyle = '#005eb8'; g.fillRect(0, 0, 220, 160);
-    g.strokeStyle = '#fff'; g.lineWidth = 26;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(220, 160); g.moveTo(220, 0); g.lineTo(0, 160); g.stroke();
-  }
+/** Thailands flagg: rød, hvit, blå, hvit, rød (1:1:2:1:1). */
+function thaiFlag() {
+  const [c, g] = makeCanvas(360, 240);
+  ['#a51931', '#f4f5f8', '#2d2a4a', '#2d2a4a', '#f4f5f8', '#a51931'].forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * 40, 360, 41); });
   return tex(c);
 }
 
@@ -169,13 +162,26 @@ export function buildStreet() {
     lamps.push(l);
   }
 
-  // Flagg (henger der på ekte)
-  const no = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1), new THREE.MeshStandardMaterial({ map: flag('no'), roughness: 0.8, side: THREE.DoubleSide }));
-  no.position.set(9.5, 3.3, 1.3);
-  no.rotation.z = -0.12;
-  const sco = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.2), new THREE.MeshStandardMaterial({ map: flag('sco'), roughness: 0.8 }));
-  sco.position.set(-8.3, 2.3, 0.06);
-  g.add(no, sco);
+  // Thailands flagg på skrå stenger på hver side av inngangen – vaier i vinden
+  const thaiTex = thaiFlag();
+  const FW = 1.75, FH = 1.17, POLE = 2.5;
+  const thaiFlags = [-1, 1].map(s => {
+    const pole = new THREE.Group();
+    pole.position.set(s * 1.95, 2.2, 0.3);
+    pole.rotation.set(0.5, 0, -s * 0.16);
+    box(0.05, POLE, 0.05, mat('#efe9d8'), 0, POLE / 2, 0, pole);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), mat('#f6c81a', { metalness: 0.6, roughness: 0.3 }));
+    knob.position.y = POLE + 0.05;
+    const geo = new THREE.PlaneGeometry(FW, FH, 14, 6);
+    geo.translate(FW / 2, 0, 0);
+    const f = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: thaiTex, emissiveMap: thaiTex, emissive: '#ffffff', emissiveIntensity: 0.45, roughness: 0.85, side: THREE.DoubleSide }));
+    f.position.y = POLE - FH / 2 - 0.04;
+    f.scale.x = s;
+    f.userData.base = Float32Array.from(geo.attributes.position.array);
+    pole.add(knob, f);
+    g.add(pole);
+    return f;
+  });
 
   // --- Neonskiltet ---
   const [sc, sg] = makeCanvas(1600, 560);
@@ -333,7 +339,16 @@ export function buildStreet() {
       bulbs.instanceColor!.needsUpdate = true;
       if (calm) return;
       lamps.forEach((l, i) => (l.rotation.z = Math.sin(t * 1.4 + i * 1.7) * 0.06));
-      no.rotation.y = Math.sin(t * 1.8) * 0.18;
+      thaiFlags.forEach((f, n) => {
+        const p = f.geometry.attributes.position, b = f.userData.base as Float32Array;
+        for (let i = 0; i < p.count; i++) {
+          const x = b[i * 3], y = b[i * 3 + 1], k = x / FW;
+          p.setZ(i, k * (0.17 * Math.sin(x * 3.4 - t * 5.2 + n * 2) + 0.07 * Math.sin(x * 6.1 + y * 2 - t * 7.3)));
+          p.setY(i, y - k * k * 0.2 + k * 0.05 * Math.sin(x * 2.2 - t * 3.1 + n));
+        }
+        p.needsUpdate = true;
+        f.geometry.computeVertexNormals();
+      });
       // scooter kjører forbi
       const cyc = (t + 5) % 12;
       scooter.position.x = -34 + cyc * 14;

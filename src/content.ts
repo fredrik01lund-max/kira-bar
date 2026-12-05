@@ -194,3 +194,12 @@ export const GAME_LINES = {
   pimWins: 'I win ka! Want revenge? Come Kira, real table na 😇',
   youWin: 'You win?! Lucky lucky… come Kira, we play for real na!',
 };
+
+/** Små hemmeligheter du finner ved å trykke rundt i lokalet. */
+export const SECRET_LINES = {
+  bull: ['Bullseye?! OK, who are you ka 😳', 'Bullseye! Now try on the real board na.'],
+  dartOk: ['Not bad na. Real darts at Kira ka.', 'Ooh, close! One more ka.', 'OK OK, you can throw na.'],
+  dartBad: ['Careful! That one nearly hit the TV na 😇', 'The board is the round thing ka 😇', 'Hmm. Maybe pool is your game na.'],
+  dragon: ['He likes you ka 🐉', 'Shh… don’t wake him na.', 'He only blinks for nice people ka.'],
+  mic: ['You sing first na 🎤', 'Mic is ready. Are you ka? 🎤', 'I sing, you dance. Deal na?'],
+};

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeCanvas, tex, mat } from './util';
 import { drawMural } from './mural';
+import { FLAGS, FLAG_COLS, FLAG_ROWS } from './flags';
 
 // Mål: ca. 1,55 enheter per meter (inngangsdøra er 3,3 høy).
 // Terrassen ligger rett innenfor fasaden, selve baren bak glassveggen innerst.
@@ -126,6 +127,25 @@ export function buildRoom(tableX: number, tableZ: number) {
   boxM(1.1, 1.1, 0.06, mat('#c9a36a', { roughness: 0.95 }), -1.75, 2.5, BACK_Z + 0.04);
   const dart = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshStandardMaterial({ map: dartboard(), roughness: 0.8 }));
   add(dart, -1.75, 2.5, BACK_Z + 0.08);
+  // Hemmeligheter: piler som kastes, og dragen som blunker
+  const DART = new THREE.Vector3(-1.75, 2.5, BACK_Z + 0.1);
+  const dartGeo = new THREE.CylinderGeometry(0.01, 0.075, 0.46, 4).rotateX(-Math.PI / 2).translate(0, 0, 0.1);
+  const darts = ['#ff3b6b', '#2fd0ff', '#ffd23a'].map(c => {
+    const d = add(new THREE.Mesh(dartGeo, mat(c, { roughness: 0.4, emissive: c, emissiveIntensity: 0.3 })));
+    d.visible = false;
+    return d;
+  });
+  let dartN = 0, dartT = -9;
+  const dartFrom = new THREE.Vector3(), dartTo = new THREE.Vector3();
+  const lidMat = mat('#f2a93b', { roughness: 0.8 });
+  const PXU = 6.6 / 1400;
+  const lids = [192, 308].map(ex => {
+    const l = add(new THREE.Mesh(new THREE.CircleGeometry(1, 20), lidMat), -5.95 + (ex - 700) * PXU, 2.05 + (280 - 216) * PXU, BACK_Z + 0.03);
+    l.scale.set(40 * PXU, 46 * PXU, 1);
+    l.visible = false;
+    return l;
+  });
+  let blinkT = -9, singT = -9, now = 0;
 
   // ---------- Glassvegg med åpen skyvedør inn til baren ----------
   const glass = new THREE.MeshStandardMaterial({ color: '#9fc4e8', transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0.3, depthWrite: false });
@@ -308,22 +328,35 @@ export function buildRoom(tableX: number, tableZ: number) {
   boxes.add(1.75, 1.02, 0.1, -1.75, 3.72, BACK_Z + 0.06, '#08080c');
   add(new THREE.Mesh(new THREE.PlaneGeometry(1.63, 0.92), tvMat), -1.75, 3.72, BACK_Z + 0.12);
 
-  // flaggvimpler
-  const tri = new THREE.BufferGeometry();
-  tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.16, 0, 0, 0.16, 0, 0, 0, -0.36, 0], 3));
-  const flagMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false });
-  const fm = new THREE.Matrix4(), fc = new THREE.Color();
+  // Verdens flagg på snorer i taket (bildet lages av tools/flags.mjs)
   const overTable: THREE.Object3D[] = [];
-  const flagC = ['#e23b2e', '#ffffff', '#1f6fd1', '#f6c81a', '#1f9d55', '#ff6a2b', '#00205b', '#ba0c2f'];
-  for (const [z, ph] of [[-6.25, 1.3], [-9.85, 2.1]]) {
-    const flags = new THREE.InstancedMesh(tri, flagMat, 30);
-    for (let i = 0; i < 30; i++) {
-      fm.makeRotationY(0.2 * Math.sin(i)).setPosition(-9.6 + i * 0.66, 4.3 - 0.05 * Math.sin(i + ph), z);
-      flags.setMatrixAt(i, fm); flags.setColorAt(i, fc.set(flagC[(i * 3 + Math.round(ph * 10)) % flagC.length]));
+  const flagTex = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'img/flags.webp');
+  flagTex.colorSpace = THREE.SRGBColorSpace; flagTex.anisotropy = 4;
+  const flagMat = new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide, toneMapped: false });
+  const cordMat = new THREE.LineBasicMaterial({ color: '#f1ead8' });
+  const ROW_Z = [-4.4, -6.25, -8.1, -9.85], PER = Math.ceil(FLAGS.length / ROW_Z.length), GAP = 19 / PER, FLW = 0.33, FLH = 0.22;
+  const flagRows = ROW_Z.map((z, r) => {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [], cord: number[] = [];
+    for (let i = 0; i < PER; i++) {
+      const n = r * PER + i;
+      const u = (i / (PER - 1)) * 2 - 1, x = u * (PER - 1) * GAP / 2, y = -0.22 * (1 - u * u);
+      cord.push(x, y, 0);
+      if (n >= FLAGS.length) continue;
+      const a = 0.3 * Math.sin(n * 1.7), dx = Math.cos(a) * FLW / 2, dz = Math.sin(a) * FLW / 2, v = pos.length / 3;
+      pos.push(x - dx, y, -dz, x + dx, y, dz, x - dx, y - FLH, -dz, x + dx, y - FLH, dz);
+      const c = n % FLAG_COLS, q = Math.floor(n / FLAG_COLS), e = 0.0008;
+      uv.push(c / FLAG_COLS + e, 1 - q / FLAG_ROWS - e, (c + 1) / FLAG_COLS - e, 1 - q / FLAG_ROWS - e, c / FLAG_COLS + e, 1 - (q + 1) / FLAG_ROWS + e, (c + 1) / FLAG_COLS - e, 1 - (q + 1) / FLAG_ROWS + e);
+      idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
     }
-    g.add(flags);
-    if (z > -7) overTable.push(flags);
-  }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const row = add(new THREE.Mesh(geo, flagMat), 0, 4.42, z);
+    row.add(new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(cord, 3)), cordMat));
+    if (z > -7) overTable.push(row);
+    return row;
+  });
 
   // ---------- Ting kameraet stopper ved ----------
   // Mat: tre tallerkener og en suppeskål på et av bordene
@@ -378,6 +411,8 @@ export function buildRoom(tableX: number, tableZ: number) {
   }
   const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), new THREE.MeshStandardMaterial({ color: '#e8ecff', metalness: 1, roughness: 0.12, flatShading: true }));
   add(disco, KARAOKE[0] + 0.2, 3.65, KARAOKE[1]);
+  const micHit = add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.6, 1.5), new THREE.MeshBasicMaterial({ visible: false })), KARAOKE[0] + 0.3, 1.3, KARAOKE[1] + 0.2);
+  const partyLight = add(new THREE.PointLight('#ff4fd8', 0, 9, 1.6), KARAOKE[0] + 0.2, 3.2, KARAOKE[1]);
   // Cocktails på bardisken (litt større enn i virkeligheten, så de synes)
   const drinks = new THREE.Group();
   add(drinks, cx, 1.725, COUNTER_Z - 0.3);
@@ -468,12 +503,39 @@ export function buildRoom(tableX: number, tableZ: number) {
     overTable,
     /** Dagens kamper som tekstlinjer til TV-en. */
     setTicker(lines: string[]) { ticker = lines; },
+    /** Ting du kan trykke på for en liten overraskelse. */
+    secrets: [['dart', dart], ['dragon', mural], ['mic', micHit], ['mic', disco]] as [string, THREE.Object3D][],
+    /** Kaster en pil. Svaret er avstanden fra midten (0 = blink, 1 = kanten). */
+    throwDart() {
+      const a = Math.random() * 6.283, r = 0.4 * Math.pow(Math.random(), 0.7);
+      dartTo.set(DART.x + Math.cos(a) * r, DART.y + Math.sin(a) * r, DART.z + 0.15);
+      dartFrom.set(DART.x + 1.2, 1.7, DART.z + 5.5);
+      dartN = (dartN + 1) % darts.length; dartT = now;
+      return r / 0.4;
+    },
+    blink() { blinkT = now; },
+    debug: () => ({ now, blinkT, singT, dartT }),
+    sing() { singT = now; },
     update(t: number) {
       parasols.forEach((p, i) => (p.rotation.y = t * 0.22 * (i % 2 ? 1 : -1) + i));
       const f = Math.floor(t * 12);
       if (f !== tvLast) { tvLast = f; drawTv(t); }
       balloons.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * 1.1 + i * 1.9) * 0.06; });
-      disco.rotation.y = t * 0.6;
+      now = t;
+      const sk = Math.max(0, 1 - (t - singT) / 5);
+      disco.rotation.y = t * 0.6 + (t - singT < 5 ? (t - singT) * 6 * sk : 0);
+      partyLight.intensity = sk * 60 * (0.6 + 0.4 * Math.sin(t * 14));
+      if (sk > 0) partyLight.color.setHSL((t * 0.9) % 1, 1, 0.6);
+      flagRows.forEach((r, i) => (r.rotation.x = Math.sin(t * 0.9 + i * 1.3) * 0.07));
+      const bk = t - blinkT;
+      lids.forEach(l => (l.visible = bk < 0.16 || (bk > 0.34 && bk < 0.5)));
+      const d = darts[dartN], dk = Math.min(1, (t - dartT) / 0.38);
+      if (t - dartT < 9) {
+        d.visible = true;
+        d.position.lerpVectors(dartFrom, dartTo, dk);
+        d.position.y += Math.sin(dk * Math.PI) * 0.5;
+        d.rotation.set((1 - dk) * -0.5 + dk * 0.3, -0.5, 0);
+      }
       for (const s of steam) {
         const k = (t * 0.35 + s.userData.i * 0.25) % 1;
         s.position.set(SOUP[0] + Math.sin(t * 1.3 + s.userData.i * 2) * 0.05 * k, SOUP[1] + k * 0.55, SOUP[2] + Math.cos(t * 1.1 + s.userData.i) * 0.04 * k);

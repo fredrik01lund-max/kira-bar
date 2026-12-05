@@ -4,10 +4,10 @@ import { buildStreet, SIGN_STEPS } from './street';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
 import { buildPim } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
-import { wake, soundOn, setSound, setRain } from './sound';
+import { wake, soundOn, setSound, setRain, dartHit, growl, jingle } from './sound';
 import { loadWeather } from './weather';
 import { greeting, addGame, verdict, record } from './memory';
-import { INFO, SECTIONS, PIM_LINES, GAME_LINES, MENU, LOOKS } from './content';
+import { INFO, SECTIONS, PIM_LINES, GAME_LINES, MENU, LOOKS, SECRET_LINES } from './content';
 import { loadMatches, tickerLines } from './matches';
 import { mixBody, pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
 import { easeInOut, samuiHour, isOpen, easeOutBack } from './util';
@@ -583,9 +583,28 @@ $('rack').addEventListener('click', () => { closeMenu(); select(0); game.stop();
 const ndc = new THREE.Vector2();
 const toNdc = (e: PointerEvent) => ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
 const canPlay = () => mode === 'table' && !fly;
+// Hemmeligheter: trykk på dartskiva, dragen eller mikrofonen
+const secretRay = new THREE.Raycaster();
+const any = (a: string[]) => a[Math.floor(Math.random() * a.length)];
+let secretAt = -9;
+function secret(e: PointerEvent) {
+  if (fly || mode === 'street' || game.active || clock - secretAt < 0.5) return false;
+  secretRay.setFromCamera(toNdc(e), camera);
+  const hit = secretRay.intersectObjects(room.secrets.map(s => s[1]), false)[0];
+  if (!hit) return false;
+  const kind = room.secrets.find(s => s[1] === hit.object)![0];
+  secretAt = clock;
+  if (kind === 'dart') {
+    const r = room.throwDart();
+    setTimeout(() => { dartHit(); if (mode === 'table') say(any(r < 0.12 ? SECRET_LINES.bull : r < 0.6 ? SECRET_LINES.dartOk : SECRET_LINES.dartBad), 3.5); }, 380);
+  } else if (kind === 'dragon') { room.blink(); growl(); if (mode === 'table') say(any(SECRET_LINES.dragon), 3.5); }
+  else { room.sing(); jingle(); if (mode === 'table') say(any(SECRET_LINES.mic), 3.5); }
+  return true;
+}
 canvas.addEventListener('pointerdown', e => {
   closeMenu();
-  if (!canPlay()) return;
+  if (mode === 'station') { secret(e); return; }
+  if (!canPlay() || secret(e)) return;
   if (table.pointerDown(toNdc(e), camera)) canvas.setPointerCapture(e.pointerId);
   else select(0); // trykk utenfor kulene fjerner valget
 });
@@ -708,4 +727,4 @@ fillStrip(1); // så stripa har riktig høyde når kameraet regnes ut
 layout();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__kira = { table, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
+if (import.meta.env.DEV) (window as any).__kira = { room, table, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };

@@ -127,3 +127,33 @@ function syncRain() {
   src.start();
   rainSrc = src;
 }
+
+/** Pil i dartskiva. */
+export function dartHit() {
+  buzz(10);
+  const c = ready();
+  if (!c) return;
+  burst(c, 'lowpass', 900, 1, 0.35, 0.08);
+  tone(c, 180, 90, 0.2, 0.09);
+}
+/** Dragen blunker: et lite knurr. */
+export function growl() {
+  const c = ready();
+  if (!c) return;
+  tone(c, 110, 60, 0.3, 0.45);
+  burst(c, 'lowpass', 260, 2, 0.18, 0.4);
+}
+/** En liten fanfare fra karaokeanlegget (egen, ikke en ekte sang). */
+export function jingle() {
+  const c = ready();
+  if (!c) return;
+  [392, 494, 587, 494, 587, 784].forEach((f, i) => {
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.16;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (i === 5 ? 0.6 : 0.2));
+    o.connect(g).connect(c.destination);
+    o.start(t); o.stop(t + 0.65);
+  });
+}
