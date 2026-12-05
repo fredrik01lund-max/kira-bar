@@ -109,7 +109,7 @@ export function buildPim() {
       idle: { win: [4.08, 5.17], yaw: 1, travel: 1, off: 0.06 },  // den rolige delen av «står og prater»
       wave: { win: [1.58, 4.0], yaw: 1, travel: 1 },              // armen oppe, vinker, og ned igjen
       cheer: { win: [0, 2.75], yaw: 0.35, travel: 1 },            // hopper med armene i været (før hun vrir seg bort)
-      dance: { win: [0, 6.83], yaw: 0.5, travel: 0.8, seam: 0.42 }, // før hun snurrer rundt
+      dance: { win: [0, 6.83], yaw: 1, travel: 1, seam: 0.42 }, // før hun snurrer rundt
     };
     for (const src of gltf.animations) {
       const cf = CLIPS[src.name];
@@ -274,6 +274,13 @@ export function buildPim() {
     pole.set((i ? 1 : -1) * (0.3 + 0.6 * hi), -1 + 0.5 * hi, -0.25).normalize(); // albuen ned langs sida; ut først når hånda er over skulderen
     axis.crossVectors(nrm, pole).normalize();
     upDir.copy(nrm).applyAxisAngle(axis, ang);
+    // albuen skal ligge utenfor ribbeina og ikke bak ryggen: er den på vei inn i kroppen, svinges den ut til sida
+    const sx = i ? 1 : -1, pen = Math.max(0, 0.25 - sx * (S.x + upDir.x * a.L1)) * 5 + Math.max(0, -0.06 - (S.z + upDir.z * a.L1)) * 5;
+    if (pen > 0) {
+      pole.x += sx * pen; pole.z += pen * 0.4;
+      axis.crossVectors(nrm, pole).normalize();
+      upDir.copy(nrm).applyAxisAngle(axis, ang);
+    }
     foDir.copy(nrm).multiplyScalar(L).addScaledVector(upDir, -a.L1).normalize();
     qUp.setFromUnitVectors(a.upD0, upDir).multiply(a.upQ0);
     qFo.copy(qUp).multiply(a.foL0);
@@ -401,10 +408,10 @@ export function buildPim() {
   const SPIRIT_COL = '#f0d9a0';
 
   const tinPos = V3(), tinWant = V3(), tinQ = new THREE.Quaternion(), tinQW = new THREE.Quaternion(), lidWant = V3();
-  const tmp = V3(), tmp2 = V3(), tmp3 = V3(), q = new THREE.Quaternion();
-  const SHAKE_AXIS = V3(0.3, 0.38, 0.87).normalize(), POUR_TIN = V3(-0.86, -0.45, 0.25).normalize(), POUR_BOT = V3(-0.97, -0.24, 0).normalize();
+  const tmp = V3(), tmp2 = V3(), tmp3 = V3(), palmL = V3(), palmR = V3(), q = new THREE.Quaternion();
+  const SHAKE_AXIS = V3(-0.85, 0.38, 0.2).normalize(), POUR_TIN = V3(-0.86, -0.45, 0.25).normalize(), POUR_BOT = V3(-0.97, -0.24, 0).normalize();
   const SHAKE_Q = new THREE.Quaternion().setFromUnitVectors(UP, SHAKE_AXIS);
-  const TIN_REST = V3(-0.22, COUNTER_Y + 0.15, 0.5), TIN_HOLD = V3(-0.08, COUNTER_Y + 0.17, 0.38), SHAKE_AT = V3(0.05, SH_Y - 0.17, 0.34);
+  const TIN_REST = V3(-0.22, COUNTER_Y + 0.15, 0.5), TIN_HOLD = V3(-0.08, COUNTER_Y + 0.17, 0.38), SHAKE_AT = V3(0.02, SH_Y - 0.13, 0.56);
   const TIN_OVER = V3(GLASS.x + 0.2, COUNTER_Y + 0.27, GLASS.z - 0.08); // løftet, ved siden av glasset
   const LID_REST = V3(-0.42, COUNTER_Y - 0.15, 0.48);
   const DOWN = V3(0, -1, 0), PALM_UP = V3(0, 1, 0.25).normalize(), GUEST = V3(0, SH_Y + 0.35, 3);
@@ -414,7 +421,7 @@ export function buildPim() {
   const tinR: Grip = { id: 3, p: tin.position, q: tin.quaternion, side: SIDE[1], along: 0.07, rad: 0.08 };
   const botG: Grip[] = BOTTLES.map((b, i) => ({ id: 4 + i, p: b.g.position, q: b.g.quaternion, side: SIDE[1], along: 0, rad: b.rad }));
   const glassG: Grip = { id: 6, p: glass.position, q: glass.quaternion, side: SIDE[1], along: 0.11 * GLASS_S, rad: 0.014 };
-  const LID_LOCK = 7;
+  const LID_LOCK = 7, CUP_LOCK = 8;
   /** Når hvert steg i runden starter (sekunder). Hvert grep får tid: strekke seg fram, ta tak, flytte, slippe. */
   const T = { ice: 1.0, spirit: 3.0, mix: 6.1, lid: 9.0, shake: 10.6, open: 13.8, serve: 17.1, end: 20.1 };
   const CYCLE = T.end;
@@ -439,7 +446,7 @@ export function buildPim() {
     const [L, R] = spec; // L = hånda på -x, R = hånda på +x
     L.ik = R.ik = 1;
     L.grip = R.grip = null; L.palm = R.palm = null; L.lock = R.lock = 0; L.curl = R.curl = 0.25;
-    let lidOn = false, lidHand = false, pour = -1, pourGlass = false, shakeK = 0, lean = 0, beat = 0, beatLate = 0, ta = 0;
+    let lidOn = false, lidHand = false, cup = -1, pour = -1, pourGlass = false, shakeK = 0, lean = 0, beat = 0, beatLate = 0, ta = 0;
     tinQW.identity();
     tinWant.copy(TIN_HOLD);
     lidWant.copy(LID_REST);
@@ -486,33 +493,35 @@ export function buildPim() {
     } else if (u < T.mix) bottlePour(0, T.spirit, T.mix - T.spirit);   // 2: sprit
     else if (u < T.lid) bottlePour(1, T.mix, T.lid - T.mix);           // 3: mikser
     else if (u < T.shake) {
-      // 4: høyre hånd tar tak øverst på shakeren; venstre henter lokket, setter det på og tar tak igjen
+      // 4: venstre hånd henter lokket, setter det på og blir liggende oppå; høyre legger seg inntil shakeren nederst
       const v = u - T.lid, k = ss(0.5, 1.0, v);
-      R.grip = tinR;
       lidWant.copy(LID_REST).lerp(TIN_HOLD, k).y += Math.sin(k * Math.PI) * 0.1;
       lidOn = v >= 1.02;
-      if (v < 1.2) { L.grip = null; lidHand = true; }
+      L.grip = null; lidHand = true;
+      if (v > 1.0) cup = 0;
       focus.copy(LID_REST).lerp(TIN_HOLD, k).y += 0.3;
     } else if (u < T.open) {
-      // 5: opp foran brystet og shake – armene pumper fram og tilbake, kroppen er med, og hun ser på gjesten
-      const v = u - T.shake, lift = ss(0, 0.5, v) * (1 - ss(2.7, 3.15, v));
-      shakeK = ss(0.45, 0.75, v) * (1 - ss(2.4, 2.7, v));
+      // 5: shake slik en bartender gjør det – en hånd på lokket og en under bunnen, shakeren på tvers foran brystet,
+      // og armene pumper langs den. Kroppen er med, og hun ser på gjesten
+      const v = u - T.shake, lift = ss(0.25, 0.75, v) * (1 - ss(2.6, 3.1, v));
+      shakeK = ss(0.7, 1.0, v) * (1 - ss(2.3, 2.6, v));
       tinWant.copy(TIN_HOLD).lerp(SHAKE_AT, lift);
       tinQW.slerp(SHAKE_Q, lift);
-      R.grip = tinR;
       lidOn = true;
+      L.grip = null; lidHand = true;
+      cup = lift;
       const amp = 0.82 + 0.18 * Math.sin(v * 5.3); // litt ujevnt, så den ikke ser mekanisk ut
-      beat = Math.sin((v - 0.45) * 19.5) * amp;
-      beatLate = Math.sin((v - 0.45) * 19.5 - 0.7) * amp;
+      beat = Math.sin((v - 0.7) * 19.5) * amp;
+      beatLate = Math.sin((v - 0.7) * 19.5 - 0.7) * amp;
       focus.lerp(GUEST, ss(0.2, 0.6, v) * (1 - ss(2.8, 3.1, v)));
     } else if (u < T.serve) {
-      // 6: shakeren ned; venstre hånd løfter av lokket og legger det fra seg; høyre skjenker i glasset
-      const v = u - T.open, k = ss(0.45, 0.95, v);
+      // 6: shakeren ned; venstre hånd løfter av lokket og legger det fra seg; høyre tar tak og skjenker i glasset
+      const v = u - T.open, k = ss(0.2, 0.7, v);
       R.grip = tinR;
-      lidOn = v < 0.45;
+      lidOn = v < 0.2;
       lidWant.copy(TIN_HOLD).lerp(LID_REST, k).y += Math.sin(k * Math.PI) * 0.1;
       L.grip = null;
-      if (v < 1.1) lidHand = true; else { L.free.copy(REST_L); L.palm = DOWN; }
+      if (v < 0.85) lidHand = true; else { L.free.copy(REST_L); L.palm = DOWN; }
       const move = ss(0.8, 1.35, v), tilt = ss(1.25, 1.7, v) * (1 - ss(2.85, 3.25, v));
       tmp2.copy(UP).lerp(POUR_TIN, tilt).normalize();
       tinQW.setFromUnitVectors(UP, tmp2);
@@ -541,16 +550,24 @@ export function buildPim() {
     const k = 1 - Math.exp(-11 * dt);
     tinPos.lerp(tinWant, k); tinQ.slerp(tinQW, k);
     // selve shakingen: tre harde tak i sekundet langs shakeren
-    const off = beat * 0.15 * shakeK;
+    const off = beat * 0.13 * shakeK;
     if (shakeK > 0.4 && beat * lastBeat < 0) rattle(shakeK);
     lastBeat = beat;
     tin.position.copy(tinPos).addScaledVector(SHAKE_AXIS, off);
     tin.quaternion.copy(tinQ);
-    if (shakeK > 0) tin.quaternion.multiply(q.setFromAxisAngle(tmp2.set(1, 0, 0), beat * 0.1 * shakeK));
+    if (shakeK > 0) tin.quaternion.multiply(q.setFromAxisAngle(tmp2.set(0, 0, 1), beat * 0.08 * shakeK));
     // lokket sitter på shakeren, eller flyttes av hånda
     if (lidOn) { lid.position.copy(tin.position); lid.quaternion.copy(tin.quaternion); }
     else { lid.position.lerp(lidWant, 1 - Math.exp(-16 * dt)); lid.quaternion.slerp(QI, k); }
-    if (lidHand) { L.free.set(0, LID_TOP, 0).applyQuaternion(lid.quaternion).add(lid.position); L.palm = DOWN; L.lock = LID_LOCK; L.curl = 0.45; }
+    tmp2.copy(UP).applyQuaternion(tin.quaternion); // retningen shakeren peker
+    if (lidHand) { L.free.set(0, LID_TOP, 0).applyQuaternion(lid.quaternion).add(lid.position); L.palm = lidOn ? palmL.copy(tmp2).negate() : DOWN; L.lock = LID_LOCK; L.curl = 0.45; }
+    // høyre hånd: inntil shakeren nederst mens den står, og under bunnen når den løftes (cup 0 → 1)
+    if (cup >= 0) {
+      tmp3.copy(SIDE[1]).applyQuaternion(tin.quaternion);
+      R.free.copy(tin.position).addScaledVector(tmp2, -0.06 * (1 - cup) - 0.155 * cup).addScaledVector(tmp3, 0.085 * (1 - cup));
+      palmR.copy(tmp3).multiplyScalar(cup - 1).addScaledVector(tmp2, cup).normalize();
+      R.palm = palmR; R.grip = null; R.lock = CUP_LOCK; R.curl = 0.45;
+    }
     // flaskene følger hånda mens hun holder dem; ellers glir de rolig på plass (om runden blir avbrutt av en bestilling)
     BOTTLES.forEach((b, i) => {
       if (R.grip === botG[i]) { b.g.position.copy(b.pos); b.g.quaternion.copy(b.q); }
@@ -665,10 +682,12 @@ export function buildPim() {
     A1.grip = holdOn ? cueGrip : null;
     A1.ik = holdOn ? 1 : 0;
     A1.palm = null; A1.lock = 0; A1.curl = 0.25;
-    // den andre armen følger klippet; når hun sover henger den rett ned
+    // den andre armen følger klippet. Etter et vink eller jubel tas den ned langs sida med albuen først
+    // (ikke strak rett ut), og når hun sover henger den rett ned
+    const lower = (waveT >= WAVE_DOWN && waveT < r.dur.wave + 0.2) || (cheerT >= r.dur.cheer - 0.5 && cheerT < r.dur.cheer + 0.3);
     A0.grip = null; A0.palm = null; A0.lock = 0; A0.curl = 0.25;
-    A0.ik = sleepK;
-    A0.free.set(-0.27, SH_Y - 0.6, 0.08);
+    A0.ik = Math.max(sleepK, lower ? 1 : 0);
+    A0.free.set(-0.29, SH_Y - 0.6, 0.09);
     // hun ser på deg, med små bevegelser i hodet; når hun danser følger hodet dansen, og når hun sover henger det
     aim = asleep ? 0 : 2;
     aimW = 1 - Math.max(danceK, cheerK); // glir tilbake til å se på deg når dansen er over
