@@ -273,3 +273,52 @@ body.plain #c, body.plain #ui { display: none; }
 .mix:active { background: #f3e6cb; }
 .mix .pr { font-weight: 700; color: #6b3f22; white-space: nowrap; }
 #strip-act.two .btn { padding-left: 8px; padding-right: 8px; }
+
+/* ---------- Knappene i samme materiale som rommet: neon ute, blanke kuler inne ---------- */
+/* «Come in» er et neonrør på mørkt glass. Slukket til døra er klar, så tennes det med et flimmer. */
+#enter { font: italic 700 25px/1 var(--serif); letter-spacing: .02em; padding: 14px 40px 16px; color: #fff4e8; background: rgba(9, 12, 34, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 2px solid #ffc29c;
+  text-shadow: 0 0 5px #ff9a5c, 0 0 14px #ff5a1f, 0 0 32px rgba(255, 90, 31, .75);
+  box-shadow: 0 0 5px #ff9a5c, 0 0 16px rgba(255, 90, 31, .8), 0 0 44px rgba(255, 90, 31, .42), inset 0 0 7px rgba(255, 154, 92, .75), inset 0 0 22px rgba(255, 90, 31, .3), 0 12px 26px rgba(0, 0, 0, .45);
+  transition: transform .12s, box-shadow .15s, text-shadow .15s, filter .15s; animation: neon-on 1.3s linear both, neon-hum 5s 1.3s ease-in-out infinite; }
+#enter[disabled] { opacity: 1; color: #8f7f78; border-color: #5c4a44; text-shadow: none; box-shadow: 0 12px 26px rgba(0, 0, 0, .45); animation: none; }
+#enter:hover { transform: translateY(-1px); filter: brightness(1.12); }
+#enter:active { transform: scale(.97); filter: brightness(1.35); box-shadow: 0 0 8px #ffd0b0, 0 0 26px #ff5a1f, 0 0 70px rgba(255, 90, 31, .6), inset 0 0 12px rgba(255, 190, 150, .9), inset 0 0 30px rgba(255, 90, 31, .45), 0 6px 14px rgba(0, 0, 0, .45); }
+@keyframes neon-on { 0%, 9%, 13%, 24%, 28% { filter: brightness(.35) saturate(.4); } 10%, 12%, 25%, 27%, 40% { filter: brightness(1.25); } 55%, 100% { filter: none; } }
+@keyframes neon-hum { 0%, 100% { filter: none; } 50% { filter: brightness(1.1); } 93% { filter: none; } 94% { filter: brightness(.72); } 95% { filter: brightness(1.08); } }
+/* Åpent-merket: en liten lysende linje, ingen boks */
+#open-chip.chip { margin-bottom: 16px; padding: 0; border: 0; font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+#open-chip.chip.open, #open-chip.chip.closed { background: none; text-shadow: 0 1px 5px #000, 0 0 12px currentColor; }
+#open-chip.chip::before { margin-right: 10px; box-shadow: 0 0 6px currentColor, 0 0 14px currentColor; vertical-align: 1px; }
+
+/* Kulene: skarpt glanspunkt, mørk underside, varmt gjenskinn fra gulvet og en skygge der de ligger */
+#balls button { position: relative; gap: 9px; font: 700 11.5px/1.1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #f1dcae; text-shadow: 0 1px 4px rgba(0, 0, 0, .9); }
+#balls button:hover, #balls button:focus-visible, #balls button.sel { color: #fff; }
+#balls button::before { content: ""; position: absolute; left: 50%; top: 40px; width: 38px; height: 9px; margin-left: -19px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .75), rgba(0, 0, 0, 0)); transition: transform .1s, opacity .1s; opacity: .85; pointer-events: none; }
+#balls .ball { box-shadow: 0 1px 1px rgba(0, 0, 0, .5); transition: transform .1s; }
+#balls .ball b { font-family: Arial, sans-serif; font-weight: 700; background: radial-gradient(circle at 40% 35%, #fff, #ece6da); }
+#balls .spin::after { background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 44%),
+    radial-gradient(ellipse 60% 34% at 58% 99%, rgba(255, 186, 120, .5), rgba(255, 186, 120, 0) 100%),
+    radial-gradient(circle at 37% 30%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, .5) 100%);
+  box-shadow: inset 0 0 2px rgba(0, 0, 0, .5); }
+#balls .spin::before, #play::before, #break::before { content: ""; position: absolute; z-index: 2; left: 22%; top: 15%; width: 26%; height: 20%; border-radius: 50%; transform: rotate(-28deg); pointer-events: none; transition: transform .12s;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .98), rgba(255, 255, 255, .7) 45%, rgba(255, 255, 255, 0)); }
+#balls button:active .ball { transform: translateY(3px) scale(.93); box-shadow: 0 1px 1px rgba(0, 0, 0, .5); }
+#balls button:active::before { transform: scale(.78); opacity: 1; }
+#balls button:active .spin::before { transform: rotate(-28deg) translate(2px, 2px) scale(.85); }
+@media (min-width: 620px) and (max-height: 480px) { #balls button::before { top: 31px; width: 30px; margin-left: -15px; } }
+
+/* Play Pim og Break! er to store kuler av samme slag: en stripet rosa og køballen */
+#break, #play { width: 70px; height: 70px; overflow: hidden; font: 800 14px/1.05 Arial, var(--sans); letter-spacing: .01em; text-shadow: none;
+  box-shadow: inset 0 0 3px rgba(0, 0, 0, .45), 0 3px 3px rgba(0, 0, 0, .45), 0 12px 16px rgba(0, 0, 0, .45); }
+#break::after, #play::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 44%),
+    radial-gradient(ellipse 60% 34% at 58% 99%, rgba(255, 186, 120, .5), rgba(255, 186, 120, 0) 100%),
+    radial-gradient(circle at 37% 30%, rgba(0, 0, 0, 0) 44%, rgba(0, 0, 0, .46) 100%); }
+#break { color: #3a2a20; background: radial-gradient(circle at 42% 36%, #fffdf7, #f1eadb 60%, #d8cfbd); }
+#play { color: #7c1048; background: linear-gradient(#e83f8f 0 23%, #fff7ec 23.5% 76.5%, #e83f8f 77%); }
+#break:hover, #play:hover { transform: translateY(-2px); }
+#break:active, #play:active { transform: translateY(3px) scale(.94); box-shadow: inset 0 0 3px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .5), 0 4px 6px rgba(0, 0, 0, .45); }
+#break:active::before, #play:active::before { transform: rotate(-28deg) translate(3px, 3px) scale(.85); }
+@media (prefers-reduced-motion: reduce) { #enter { animation: none; } }
+#play { padding: 0 15px; }
