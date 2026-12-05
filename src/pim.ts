@@ -126,7 +126,7 @@ export function buildPim(BAR_LIFT = 0.95) {
   // BAR_LIFT = hvor høyt hun står løftet bak disken; glasset skal stå på diskplata (1,725 over gulvet).
   const bar = new THREE.Group();
   bar.visible = false;
-  fig.add(bar);
+  g.add(bar); // står i ro på disken – følger ikke kroppen når hun shaker
   const steel = new THREE.MeshStandardMaterial({ color: '#dfe3ea', metalness: 0.9, roughness: 0.22 });
   const liquidM = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.2, emissive: c, emissiveIntensity: 0.4 });
   const drinkM = liquidM('#ffb21f'), streamM = liquidM('#ffb21f'), mixM = new THREE.MeshStandardMaterial({ color: '#ff7a1f', roughness: 0.15 }), garnishM = mat('#b6e04a', { roughness: 0.5 });
@@ -187,7 +187,7 @@ export function buildPim(BAR_LIFT = 0.95) {
   const tinPos = V3(0, 0, 0), tinWant = V3(0, 0, 0), tinQ = new THREE.Quaternion(), tinQW = new THREE.Quaternion();
   const tmp = V3(0, 0, 0), tmp2 = V3(0, 0, 0), axis = V3(0, 0, 0), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   const SHAKE_AXIS = V3(0.25, 0.5, 0.83).normalize(), POUR_TIN = V3(0, -0.45, 0.9).normalize(), POUR_BOT = V3(-0.82, -0.57, 0).normalize();
-  const TIN_REST = V3(-0.3, COUNTER_Y + 0.15, 0.72), TIN_HOLD = V3(-0.1, 1.12, 0.5);
+  const TIN_REST = V3(-0.3, COUNTER_Y + 0.15, 0.72), TIN_HOLD = V3(-0.1, 1.12, 0.58);
   const CYCLE = 15.2;
   let shaking = false, t0 = -1, round = -1, lastBeat = 0, lastDrip = 0, lastCube = -1;
   const ss = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -224,33 +224,35 @@ export function buildPim(BAR_LIFT = 0.95) {
     tinQW.identity();
     BOTTLES.forEach(b => b.q.identity());
     tinWant.copy(TIN_HOLD);
-    L.set(-0.1, 1.1, 0.42);
+    L.set(-0.1, 1.1, 0.5);
     /** Høyre hånd henter flaske b, heller mellom a og z, og setter den tilbake. */
     const bottlePour = (b: number, a: number, z: number) => {
       const B = BOTTLES[b], tilt = ss(a + 0.6, a + 1.0, u) * (1 - ss(z - 0.75, z - 0.4, u));
       const grab = ss(a, a + 0.35, u) * (1 - ss(z - 0.3, z, u));
-      R.copy(B.rest).lerp(tmp.set(0.4 - tilt * 0.16, 1.2 + tilt * 0.36, 0.5), ss(a + 0.3, a + 0.7, u) * (1 - ss(z - 0.45, z - 0.1, u)));
-      B.q.setFromUnitVectors(UP, tmp.copy(UP).lerp(POUR_BOT, tilt).normalize());
+      // hånda plasseres slik at flaskemunningen havner rett over åpningen på shakeren
+      tmp2.copy(UP).lerp(POUR_BOT, tilt).normalize();
+      B.q.setFromUnitVectors(UP, tmp2);
+      tmp.set(TIN_HOLD.x + (1 - tilt) * 0.34, TIN_HOLD.y + 0.3 - (1 - tilt) * 0.12, TIN_HOLD.z).addScaledVector(tmp2, -B.top);
+      R.copy(B.rest).lerp(tmp, ss(a + 0.3, a + 0.7, u) * (1 - ss(z - 0.45, z - 0.1, u)));
       if (grab > 0.5) held = b;
-      if (tilt > 0.9) pour = b;
+      if (tilt > 0.97) pour = b;
     };
     if (u < 1.9) {
       // 1: is – høyre hånd til isbøtta, så over shakeren, og tre biter faller oppi
       const k = ss(0.5, 0.95, u);
-      R.copy(BUCKET).setY(BUCKET.y + 0.2).lerp(tmp.set(-0.08, 1.42, 0.5), k);
+      R.copy(BUCKET).setY(BUCKET.y + 0.2).lerp(tmp.set(TIN_HOLD.x + 0.02, 1.44, TIN_HOLD.z), k);
       for (let c = 0; c < 3; c++) {
         const f = (u - 1.0 - c * 0.2) / 0.28;
         cubes[c].visible = f > 0 && f < 1;
-        if (cubes[c].visible) { cubes[c].position.set(-0.1 + (c - 1) * 0.02, 1.36 - f * f * 0.22, 0.5); cubes[c].rotation.set(f * 4 + c, f * 3, c); }
+        if (cubes[c].visible) { cubes[c].position.set(TIN_HOLD.x + (c - 1) * 0.02, 1.38 - f * f * 0.22, TIN_HOLD.z); cubes[c].rotation.set(f * 4 + c, f * 3, c); }
         if (f >= 1 && lastCube < c) { lastCube = c; clink(); }
       }
     } else if (u < 4.3) bottlePour(0, 1.9, 4.3);       // 2: sprit
     else if (u < 6.3) bottlePour(1, 4.3, 6.3);         // 3: mikser
     else if (u < 7.1) {
       // 4: lokket på
-      tinWant.set(-0.05, 1.15, 0.5);
-      L.set(-0.1, 1.08, 0.44);
-      R.set(0.0, 1.42, 0.5);
+      L.set(-0.1, 1.08, 0.5);
+      R.set(TIN_HOLD.x, 1.42, TIN_HOLD.z);
       lidOn = u > 6.7;
     } else if (u < 10.6) {
       // 5: shake over skulderen – rykk fram og tilbake langs shakeren, med hele kroppen
@@ -271,7 +273,7 @@ export function buildPim(BAR_LIFT = 0.95) {
       L.set(-0.2, 1.05, 0.5);
       lidOn = u < 10.75;
       pourGlass = u > 11.45 && u < 12.55;
-      lean = 0.16 * tilt;
+      lean = 0.07 * tilt;
     } else {
       // 7: shakeren ned, lime på kanten, «ta-da», og glasset skyves fram til gjesten
       tinWant.copy(TIN_REST);
@@ -290,8 +292,13 @@ export function buildPim(BAR_LIFT = 0.95) {
     const off = beat * 0.15 * shakeK;
     if (shakeK > 0.4 && beat * lastBeat < 0) rattle(shakeK);
     lastBeat = beat;
-    tin.position.copy(tinPos).addScaledVector(SHAKE_AXIS, off);
-    tin.quaternion.copy(tinQ);
+    // kroppen er med: vrir seg og gynger i takt når hun shaker, lener seg fram når hun skjenker
+    fig.rotation.y = shakeK * (0.3 + beat * 0.05);
+    fig.rotation.x = lean;
+    fig.position.y = Math.abs(beat) * 0.03 * shakeK;
+    fig.updateMatrix();
+    tin.position.copy(tinPos).addScaledVector(SHAKE_AXIS, off).applyMatrix4(fig.matrix);
+    tin.quaternion.copy(fig.quaternion).multiply(tinQ);
     if (shakeK > 0) tin.quaternion.multiply(q.setFromAxisAngle(tmp2.set(1, 0, 0), beat * 0.12 * shakeK));
     lid.visible = lidOn;
     [armL, armR].forEach((a, i) => reach(a, i, tmp2.copy(hand[i]).addScaledVector(SHAKE_AXIS, off)));
@@ -307,7 +314,8 @@ export function buildPim(BAR_LIFT = 0.95) {
       streamM.color.set(pour ? ROUNDS[n].mix : SPIRIT_COL); streamM.emissive.copy(streamM.color);
       tmp.set(0, B.top, 0).applyQuaternion(B.g.quaternion).add(B.g.position);
       const bottom = tin.position.y - 0.1;
-      stream.position.set(tmp.x, (tmp.y + bottom) / 2, tmp.z); stream.scale.y = Math.max(0.02, tmp.y - bottom);
+      stream.position.set(tin.position.x, (tmp.y + bottom) / 2, tin.position.z); stream.scale.y = Math.max(0.02, tmp.y - bottom);
+      stream.visible = Math.hypot(tmp.x - tin.position.x, tmp.z - tin.position.z) < 0.07; // bare når munningen faktisk er over shakeren
     } else if (pourGlass) {
       streamM.color.set(ROUNDS[n].drink); streamM.emissive.copy(streamM.color);
       tmp.set(0, 0.15, 0).applyQuaternion(tin.quaternion).add(tin.position);
@@ -321,10 +329,6 @@ export function buildPim(BAR_LIFT = 0.95) {
     const swap = u > CYCLE - 0.2 ? 1 - (CYCLE - u) / 0.2 : u < 0.3 ? 1 - u / 0.3 : 0;
     glass.scale.setScalar(Math.max(0.001, 1 - swap));
     glass.position.copy(GLASS).setZ(GLASS.z + ss(14.5, 15.0, u) * 0.3);
-    // kroppen er med: vrir seg og gynger i takt når hun shaker, lener seg fram når hun skjenker
-    fig.rotation.y = shakeK * (0.3 + beat * 0.05);
-    fig.rotation.x = lean;
-    fig.position.y = Math.abs(beat) * 0.03 * shakeK;
     head.rotation.x = lookDown;
     head.rotation.z = shakeK * 0.12 + Math.sin(t * 1.3) * 0.04;
   }
