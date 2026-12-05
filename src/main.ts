@@ -221,7 +221,7 @@ function goInside() {
     menuBtn.hidden = false;
     showTable();
     const hi = greeting(); // Pim husker deg fra sist
-    if (!isOpen(samuiHour())) { asleep = true; pim.setSleep(true); say('Zzz', 900); return; } // stengt: hun sover til du trykker
+    if (!isOpen(samuiHour())) { asleep = true; pim.setSleep(true); say('Zzz', 900); setTimeout(wakePim, 2800); return; } // stengt: hun sover litt, så vekker musikken henne
     setTimeout(() => { if (extraLine && mode === 'table' && !game.active && !sel && clock > bubbleUntil) { say(extraLine, 5.5); extraLine = ''; } }, 9000);
     if (table.broken) say(PIM_LINES.back, 3);
     else if (hi) say(hi, 5);
@@ -229,14 +229,15 @@ function goInside() {
     pim.wave(clock, 2.6);
   });
 }
-// Stengt: Pim sover ved bordet og våkner av første trykk
+// Stengt: Pim sover ved bordet og våkner av første trykk, eller av musikken litt etter
 let asleep = false, extraLine = '';
-addEventListener('pointerdown', () => {
+function wakePim() {
   if (!asleep || mode !== 'table') return;
   asleep = false;
   pim.setSleep(false);
   setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na. OK, you look around ka', 5); pim.wave(clock, 2); } }, 50);
-}, { capture: true });
+}
+addEventListener('pointerdown', wakePim, { capture: true });
 function goOutside() {
   setInside(false);
   if (!wantIn) return;
@@ -757,7 +758,8 @@ function frame(now: number) {
   const bt = calm ? 0 : beat();
   partyK += ((musicPlaying() && !calm ? 1 : 0) - partyK) * (1 - Math.exp(-2 * dt));
   room.setParty(partyK, bt);
-  pim.setDance(musicPlaying() && !calm && mode === 'table' && !game.active, bt);
+  // Pim danser hele tiden du er inne: ikke mens hun går inn, står bak baren eller spiller mot deg.
+  pim.setDance(mode !== 'street' && inK > 0.95 && !atBar && !game.active, bt);
   if (mode === 'table' && table.pool.moving) { // hun følger den hvite kula med blikket
     const c = table.pool.balls[0];
     pim.watch(table.group.localToWorld(watchV.set(c.x, FELT_Y, c.z)), clock, 0.7);
@@ -807,4 +809,4 @@ fillStrip(1); // så stripa har riktig høyde når kameraet regnes ut
 layout();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__kira = { soundDemo, soundBank, beat, pim, clock: () => clock, room, table, glow: (on?: boolean) => { if (on !== undefined) glowOn = on; return glowOn; }, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
+if (import.meta.env.DEV) (window as any).__kira = { soundDemo, soundBank, beat, musicPlaying, pim, clock: () => clock, room, table, glow: (on?: boolean) => { if (on !== undefined) glowOn = on; return glowOn; }, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
