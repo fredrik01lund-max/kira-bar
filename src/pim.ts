@@ -159,16 +159,17 @@ export function buildPim() {
     if (reactAt >= 0) {
       const v = t - reactAt;
       if (v > reactSecs) reactAt = -1;
-      else if (v >= 0) {
+      else if (v >= 0 && want.close < 0.5) { // sover hun, reagerer hun ikke
         const k = ss(0, 0.12, v) * (1 - ss(reactSecs - 0.3, reactSecs, v));
         if (reactKind === 'surprise') { want.open = Math.max(want.open, 0.85 * k); want.smile *= 1 - k; want.happy *= 1 - k; }
         else { want.smile = Math.max(want.smile, k); want.wink = Math.max(want.wink, ss(0.2, 0.3, v) * (1 - ss(0.65, 0.8, v))); }
       }
     }
     if (faceForce) Object.assign(want, faceForce);
-    // blunker av seg selv, men ikke mens øynene er lukket eller smiler
+    // blunker av seg selv, men ikke mens øynene er lukket, smiler eller hun er overrasket
     let bl = 0;
-    if (want.close < 0.5 && want.happy < 0.5) {
+    const gaping = reactAt >= 0 && reactKind === 'surprise'; // store øyne når hun er overrasket
+    if (want.close < 0.5 && want.happy < 0.5 && !gaping) {
       if (t > blinkAt) { blinkT = t; blinkAt = t + (Math.random() < 0.2 ? 0.35 : 2.2 + Math.random() * 3.5); }
       const v = t - blinkT;
       if (v >= 0 && v < 0.24) bl = v < 0.08 ? v / 0.08 : 1 - (v - 0.08) / 0.16;
