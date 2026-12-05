@@ -364,12 +364,17 @@ function say(s: string, secs = 2.5) {
 let sel = 0; // kula som er valgt på bordet (1–8), 0 = ingen
 const rackBtns = SECTIONS.map(s => {
   const b = document.createElement('button');
-  b.innerHTML = `${ballChip(s.n)}<span>${s.short}</span>`;
+  // kula snurrer rundt seg selv (to tallfelt på hver sin side, som en ekte kule); teksten står stille
+  b.innerHTML = `<span class="ball spin" style="--c:${s.color}"><i><b>${s.n}</b><b>${s.n}</b></i></span><span>${s.short}</span>`;
   b.setAttribute('aria-label', s.title);
-  b.addEventListener('click', () => openSection(s.n));
+  b.style.setProperty('--i', String(s.n - 1));
+  b.addEventListener('click', () => { triedBalls(); openSection(s.n); });
   rackEl.appendChild(b);
   return b;
 });
+/** Kulene hopper i en bølge av og til, helt til du har trykket på én (huskes på telefonen). */
+function triedBalls() { rackEl.classList.remove('hint'); try { localStorage.setItem('kira-balls', '1'); } catch { /* ok */ } }
+try { if (!localStorage.getItem('kira-balls')) rackEl.classList.add('hint'); } catch { rackEl.classList.add('hint'); }
 /** Trykk på en kule på bordet: den lyser opp, og Pim spør om du vil dit. Trykk en gang til (eller på boblen) for å gå. */
 function select(n: number) {
   sel = n;
