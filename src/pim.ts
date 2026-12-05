@@ -13,7 +13,7 @@ const ss = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b -
 const UP = V3(0, 1, 0);
 
 /** Et grep: tingen (sted + retning), hvilken side av den håndflata ligger mot, hvor langt opp på den, og hvor tykk den er. */
-type Grip = { id: number; p: THREE.Vector3; q: THREE.Quaternion; side: THREE.Vector3; along: number; rad: number };
+type Grip = { id: number; p: THREE.Vector3; q: THREE.Quaternion; side: THREE.Vector3; along: number; rad: number; free?: number };
 /** Hva en arm skal gjøre denne ramma. */
 type Spec = { ik: number; free: THREE.Vector3; palm: THREE.Vector3 | null; grip: Grip | null; lock: number; curl: number };
 type Arm = {
@@ -23,6 +23,8 @@ type Arm = {
   handOff: THREE.Quaternion;
   fingers: { b: THREE.Object3D; q0: THREE.Quaternion; ax: THREE.Vector3; k: number }[];
   w: number; gk: number; gt: number; gid: number; curl: number; W: THREE.Vector3; V: THREE.Vector3; Tp: THREE.Vector3; Q: THREE.Quaternion; ex: number; gap: number;
+  gS: THREE.Vector3; hasS: boolean; // sida av tingen hånda tok tak på (i tingens eget rom)
+  E: THREE.Vector3; hasE: boolean; // albuen (glattet), så hånda kan legges i forlengelsen av underarmen
 };
 
 /**
@@ -76,7 +78,7 @@ export function buildPim() {
   /** Retningen som har fingrene langs F, tommelsida langs K og håndflata mot N. */
   const frame = (f: THREE.Vector3, k: THREE.Vector3, n: THREE.Vector3, h: number, out: THREE.Quaternion) =>
     out.setFromRotationMatrix(bm.makeBasis(f, k, tA.copy(n).multiplyScalar(h)));
-  const qUp = new THREE.Quaternion(), qFo = new THREE.Quaternion(), qT = new THREE.Quaternion(), hl = new THREE.Quaternion(), tw = new THREE.Quaternion();
+  const qUp = new THREE.Quaternion(), qFo = new THREE.Quaternion(), qT = new THREE.Quaternion(), hl = new THREE.Quaternion(), tw = new THREE.Quaternion(), qS = new THREE.Quaternion();
   const QI = new THREE.Quaternion();
 
   new GLTFLoader().load(`${import.meta.env.BASE_URL}models/pim.glb`, gltf => {
@@ -197,7 +199,7 @@ export function buildPim() {
       return {
         sh, up, fo, ha, L1: pFo.distanceTo(pUp), L2: pHa.distanceTo(pFo), palm: pMid.distanceTo(pHa) * 0.88, seg: figPos(B(side + 'HandMiddle2'), V3()).distanceTo(pMid), h, cs,
         upQ0, upD0: pFo.clone().sub(pUp).normalize(), foL0: fo.quaternion.clone(), foAx: ha.position.clone().normalize(), haL0: ha.quaternion.clone(),
-        handOff, fingers, w: 0, gk: 0, gt: 0, gid: 0, curl: 0.3, W: pHa.clone(), V: V3(), Tp: pHa.clone(), Q: haQ0.clone(), ex: 0, gap: 0,
+        handOff, fingers, w: 0, gk: 0, gt: 0, gid: 0, curl: 0.3, W: pHa.clone(), V: V3(), Tp: pHa.clone(), Q: haQ0.clone(), ex: 0, gap: 0, E: V3(), hasE: false, gS: V3(), hasS: false,
       } as Arm;
     });
     const spine = [B('Spine'), B('Spine1'), B('Spine2')], neck = B('Neck'), head = B('Head');
@@ -218,12 +220,12 @@ export function buildPim() {
   function solveArm(i: number, dt: number) {
     const a = rig!.arms[i], sp = spec[i];
     const id = sp.grip ? sp.grip.id : sp.lock;
-    if (id !== a.gid) { a.gid = id; a.gk = 0; a.gt = 0; }
+    if (id !== a.gid) { a.gid = id; a.gk = 0; a.gt = 0; a.hasS = false; }
     // fingrene styres alltid herfra: åpen hånd på vei mot tingen, lukket rundt den når hun har tak
     const curlWant = sp.grip ? (a.gk > 0 ? clamp(a.seg / (sp.grip.rad + 0.02), 0.2, 0.9) : 0.1) : sp.curl;
     a.curl += (curlWant - a.curl) * (1 - Math.exp(-14 * dt));
     for (const f of a.fingers) f.b.quaternion.copy(f.q0).multiply(tq.setFromAxisAngle(f.ax, a.curl * f.k));
-    if (a.w < 0.002 && sp.ik <= 0) { a.w = 0; a.ex = 0; a.gk = 0; return; }
+    if (a.w < 0.002 && sp.ik <= 0) { a.w = 0; a.ex = 0; a.gk = 0; a.hasE = false; return; }
     if (a.w < 0.002) { figPos(a.ha, a.W); figQuat(a.ha, a.Q); a.V.set(0, 0, 0); a.Tp.copy(a.W); } // armen tas over fra klippet der den er
     a.w += (sp.ik - a.w) * (1 - Math.exp(-7 * dt));
     figPos(a.up, S);
@@ -232,6 +234,16 @@ export function buildPim() {
       const gr = sp.grip;
       K.copy(UP).applyQuaternion(gr.q);
       tB.copy(gr.side).applyQuaternion(gr.q);
+      // tingen er rund: hånda tar tak på den sida som gir rett håndledd (fingrene i forlengelsen av underarmen), og blir der
+      if (gr.free && a.gk <= 0 && a.hasE) {
+        tA.copy(gr.p).sub(a.E); tA.addScaledVector(K, -tA.dot(K));
+        if (tA.lengthSq() > 1e-4) {
+          tC.crossVectors(K, tA).normalize();
+          if (F.crossVectors(tC, K).dot(tA) * a.h < 0) tC.negate();
+          a.gS.copy(tB).lerp(tC, gr.free).normalize().applyQuaternion(qS.copy(gr.q).invert()); a.hasS = true; // free: hvor fritt sida velges (flasker og kø har fast side)
+        }
+      }
+      if (a.hasS) tB.copy(a.gS).applyQuaternion(gr.q);
       N.copy(tB).negate();
       F.crossVectors(K, N).multiplyScalar(a.h);
       Wt.copy(gr.p).addScaledVector(K, gr.along).addScaledVector(tB, gr.rad + PALM_T).addScaledVector(F, -a.palm);
@@ -239,7 +251,7 @@ export function buildPim() {
       hasQ = true;
     } else if (sp.palm) {
       N.copy(sp.palm).normalize();
-      F.copy(sp.free).sub(S);
+      F.copy(sp.free).sub(a.hasE ? a.E : S); // fingrene peker dit underarmen peker, så håndleddet ikke knekker
       F.addScaledVector(N, -F.dot(N)).normalize();
       K.crossVectors(N, F).multiplyScalar(a.h);
       Wt.copy(sp.free).addScaledVector(F, -a.palm);
@@ -282,6 +294,8 @@ export function buildPim() {
       upDir.copy(nrm).applyAxisAngle(axis, ang);
     }
     foDir.copy(nrm).multiplyScalar(L).addScaledVector(upDir, -a.L1).normalize();
+    tC.copy(S).addScaledVector(upDir, a.L1);
+    if (a.hasE) a.E.lerp(tC, 1 - Math.exp(-12 * dt)); else { a.E.copy(tC); a.hasE = true; }
     qUp.setFromUnitVectors(a.upD0, upDir).multiply(a.upQ0);
     qFo.copy(qUp).multiply(a.foL0);
     tA.copy(a.foAx).applyQuaternion(qFo);
@@ -299,6 +313,17 @@ export function buildPim() {
       tw.slerp(QI, 0.5);
       qFo.multiply(tw);
       hl.premultiply(tw.invert());
+    }
+    // håndleddet bøyer seg ikke lenger enn på et menneske
+    // (vridningen om underarmen er fri; det er selve knekken som holdes under 75 grader)
+    tq.copy(a.haL0).invert().premultiply(hl); // rotasjonen fra hvilestillingen, i underarmens rom
+    const pb = tq.x * a.foAx.x + tq.y * a.foAx.y + tq.z * a.foAx.z;
+    tw.set(a.foAx.x * pb, a.foAx.y * pb, a.foAx.z * pb, tq.w);
+    if (tw.lengthSq() > 1e-6) {
+      tw.normalize();
+      tq.multiply(qS.copy(tw).invert()); // bare knekken står igjen
+      const bend = 2 * Math.acos(Math.min(1, Math.abs(tq.w)));
+      if (bend > 1.3) hl.copy(qS.copy(QI).slerp(tq, 1.3 / bend)).multiply(tw).multiply(a.haL0);
     }
     figQuat(a.sh, tq);
     a.up.quaternion.slerp(tq.invert().multiply(qUp), a.w);
@@ -408,7 +433,8 @@ export function buildPim() {
   const SPIRIT_COL = '#f0d9a0';
 
   const tinPos = V3(), tinWant = V3(), tinQ = new THREE.Quaternion(), tinQW = new THREE.Quaternion(), lidWant = V3();
-  const tmp = V3(), tmp2 = V3(), tmp3 = V3(), palmL = V3(), palmR = V3(), q = new THREE.Quaternion();
+  const tmp = V3(), tmp2 = V3(), tmp3 = V3(), palmL = V3(), palmR = V3(), cupR = V3(), q = new THREE.Quaternion();
+  let cupOn = false;
   const SHAKE_AXIS = V3(-0.85, 0.38, 0.2).normalize(), POUR_TIN = V3(-0.86, -0.45, 0.25).normalize(), POUR_BOT = V3(-0.97, -0.24, 0).normalize();
   const SHAKE_Q = new THREE.Quaternion().setFromUnitVectors(UP, SHAKE_AXIS);
   const TIN_REST = V3(-0.22, COUNTER_Y + 0.15, 0.5), TIN_HOLD = V3(-0.08, COUNTER_Y + 0.17, 0.38), SHAKE_AT = V3(0.02, SH_Y - 0.13, 0.56);
@@ -417,10 +443,10 @@ export function buildPim() {
   const DOWN = V3(0, -1, 0), PALM_UP = V3(0, 1, 0.25).normalize(), GUEST = V3(0, SH_Y + 0.35, 3);
   const REST_L = V3(-0.06, COUNTER_Y + 0.035, 0.37), REST_R = V3(0.2, COUNTER_Y + 0.035, 0.38);
   // grepene: begge hender rundt shakeren, høyre rundt flaskene og stetten på glasset
-  const tinL: Grip = { id: 2, p: tin.position, q: tin.quaternion, side: SIDE[0], along: -0.08, rad: 0.07 };
-  const tinR: Grip = { id: 3, p: tin.position, q: tin.quaternion, side: SIDE[1], along: 0.07, rad: 0.08 };
+  const tinL: Grip = { id: 2, p: tin.position, q: tin.quaternion, side: SIDE[0], along: -0.08, rad: 0.07, free: 1 };
+  const tinR: Grip = { id: 3, p: tin.position, q: tin.quaternion, side: SIDE[1], along: 0.07, rad: 0.08, free: 0.5 };
   const botG: Grip[] = BOTTLES.map((b, i) => ({ id: 4 + i, p: b.g.position, q: b.g.quaternion, side: SIDE[1], along: 0, rad: b.rad }));
-  const glassG: Grip = { id: 6, p: glass.position, q: glass.quaternion, side: SIDE[1], along: 0.11 * GLASS_S, rad: 0.014 };
+  const glassG: Grip = { id: 6, p: glass.position, q: glass.quaternion, side: SIDE[1], along: 0.11 * GLASS_S, rad: 0.014, free: 1 };
   const LID_LOCK = 7, CUP_LOCK = 8;
   /** Når hvert steg i runden starter (sekunder). Hvert grep får tid: strekke seg fram, ta tak, flytte, slippe. */
   const T = { ice: 1.0, spirit: 3.0, mix: 6.1, lid: 9.0, shake: 10.6, open: 13.8, serve: 17.1, end: 20.1 };
@@ -446,7 +472,7 @@ export function buildPim() {
     const [L, R] = spec; // L = hånda på -x, R = hånda på +x
     L.ik = R.ik = 1;
     L.grip = R.grip = null; L.palm = R.palm = null; L.lock = R.lock = 0; L.curl = R.curl = 0.25;
-    let lidOn = false, lidHand = false, cup = -1, pour = -1, pourGlass = false, shakeK = 0, lean = 0, beat = 0, beatLate = 0, ta = 0;
+    let lidOn = false, lidHand = false, cup = -1, pour = -1, pourGlass = false, shakeK = 0, lean = 0, beat = 0, beatLate = 0, ta = 0, lidTilt = 1;
     tinQW.identity();
     tinWant.copy(TIN_HOLD);
     lidWant.copy(LID_REST);
@@ -509,7 +535,7 @@ export function buildPim() {
       tinQW.slerp(SHAKE_Q, lift);
       lidOn = true;
       L.grip = null; lidHand = true;
-      cup = lift;
+      cup = lift; lidTilt = 1 - lift;
       const amp = 0.82 + 0.18 * Math.sin(v * 5.3); // litt ujevnt, så den ikke ser mekanisk ut
       beat = Math.sin((v - 0.7) * 19.5) * amp;
       beatLate = Math.sin((v - 0.7) * 19.5 - 0.7) * amp;
@@ -560,14 +586,32 @@ export function buildPim() {
     if (lidOn) { lid.position.copy(tin.position); lid.quaternion.copy(tin.quaternion); }
     else { lid.position.lerp(lidWant, 1 - Math.exp(-16 * dt)); lid.quaternion.slerp(QI, k); }
     tmp2.copy(UP).applyQuaternion(tin.quaternion); // retningen shakeren peker
-    if (lidHand) { L.free.set(0, LID_TOP, 0).applyQuaternion(lid.quaternion).add(lid.position); L.palm = lidOn ? palmL.copy(tmp2).negate() : DOWN; L.lock = LID_LOCK; L.curl = 0.45; }
+    if (lidHand) {
+      L.free.set(0, LID_TOP, 0).applyQuaternion(lid.quaternion).add(lid.position); L.palm = DOWN; L.lock = LID_LOCK; L.curl = 0.45;
+      if (lidOn) {
+        // mens shakeren står, ligger hånda på skrå over lokket fra hennes side (ikke flatt ovenfra med knekt håndledd)
+        palmL.copy(tmp2).negate();
+        const a0 = rig!.arms[0];
+        if (a0.hasE && lidTilt > 0) {
+          tmp3.copy(a0.E).sub(L.free); tmp3.addScaledVector(tmp2, -tmp3.dot(tmp2)).normalize(); // fra lokket ut mot albuen
+          palmL.addScaledVector(tmp3, -0.65 * lidTilt).normalize();
+          L.free.addScaledVector(tmp3, 0.04 * lidTilt).addScaledVector(tmp2, -0.02 * lidTilt);
+        }
+        L.palm = palmL;
+      }
+    }
     // høyre hånd: inntil shakeren nederst mens den står, og under bunnen når den løftes (cup 0 → 1)
     if (cup >= 0) {
-      tmp3.copy(SIDE[1]).applyQuaternion(tin.quaternion);
+      // hånda legger seg på den sida av shakeren som gir rett håndledd: på tvers av retningen fra albuen
+      const a1 = rig!.arms[1];
+      tmp3.copy(tin.position).sub(a1.hasE ? a1.E : tmp.set(0.45, COUNTER_Y, 0));
+      tmp3.addScaledVector(tmp2, -tmp3.dot(tmp2)); tmp3.crossVectors(tmp2, tmp3).normalize();
+      if (cupOn ? tmp3.dot(cupR) < 0 : tmp3.x < 0) tmp3.negate();
+      cupR.copy(tmp3); cupOn = true;
       R.free.copy(tin.position).addScaledVector(tmp2, -0.06 * (1 - cup) - 0.155 * cup).addScaledVector(tmp3, 0.085 * (1 - cup));
       palmR.copy(tmp3).multiplyScalar(cup - 1).addScaledVector(tmp2, cup).normalize();
       R.palm = palmR; R.grip = null; R.lock = CUP_LOCK; R.curl = 0.45;
-    }
+    } else cupOn = false;
     // flaskene følger hånda mens hun holder dem; ellers glir de rolig på plass (om runden blir avbrutt av en bestilling)
     BOTTLES.forEach((b, i) => {
       if (R.grip === botG[i]) { b.g.position.copy(b.pos); b.g.quaternion.copy(b.q); }
