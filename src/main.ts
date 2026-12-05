@@ -281,7 +281,7 @@ playBtn.addEventListener('click', () => { closeMenu(); startGame(); });
 // ---------- Resultatkortet: et bilde du kan dele eller vise fram i baren ----------
 const card = $('card'), cardImg = $<HTMLImageElement>('card-img'), cardNote = $('card-note');
 let cardBlob: Blob | null = null, cardText = '';
-const SITE = 'https://fredrik01lund-max.github.io/kira-bar/';
+const SITE = 'https://kirabarrestaurant.com/';
 function wrapText(g: CanvasRenderingContext2D, s: string, x: number, y: number, w: number, lh: number) {
   let line = '';
   for (const word of s.split(' ')) {
