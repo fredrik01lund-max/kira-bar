@@ -5,7 +5,7 @@ import { buildGlow } from './glow';
 import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
 import { buildPim, BAR_LIFT, BAR_BACK } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
-import { wake, soundOn, setSound, setRain, dartHit, growl, jingle } from './sound';
+import { wake, soundOn, setSound, setRain, dartHit, growl, jingle, soundDemo } from './sound';
 import { loadWeather } from './weather';
 import { musicOn, setMusic, setInside, musicPlaying, beat } from './music';
 import { greeting, addGame, verdict, record } from './memory';
@@ -781,4 +781,4 @@ fillStrip(1); // så stripa har riktig høyde når kameraet regnes ut
 layout();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__kira = { beat, pim, clock: () => clock, room, table, glow: (on?: boolean) => { if (on !== undefined) glowOn = on; return glowOn; }, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
+if (import.meta.env.DEV) (window as any).__kira = { soundDemo, beat, pim, clock: () => clock, room, table, glow: (on?: boolean) => { if (on !== undefined) glowOn = on; return glowOn; }, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
