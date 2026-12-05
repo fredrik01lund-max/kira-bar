@@ -212,29 +212,6 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 }
 
 /* ---------- Enkel utgave uten 3D ---------- */
-body.plain { overflow: auto; height: auto; background: linear-gradient(#0b1030, #1a1440 420px, #241a3c); }
-body.plain #c, body.plain #ui { display: none; }
-#plain { max-width: 720px; margin: 0 auto; padding: 0 16px 60px; }
-.p-top { text-align: center; padding: 48px 0 26px; }
-.p-top h1 { font: 700 clamp(38px, 9vw, 60px)/1 var(--serif); margin: 0 0 14px; text-shadow: 0 0 18px #2b8cff, 0 0 44px #2b8cff; }
-.p-top h1 i { display: block; font-size: .45em; color: var(--neon); margin-top: 6px; }
-.p-top .chip { background: rgba(11, 16, 48, .7); }
-.p-top .chip.open { color: var(--lime); }
-.p-top .chip.closed { color: #ffb48a; }
-.p-top nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 22px; }
-.p-top nav a { background: var(--krem); color: var(--blekk); border-radius: 99px; padding: 5px 14px 5px 5px; text-decoration: none; font-weight: 600; font-size: 15px; display: inline-flex; gap: 6px; align-items: center; }
-.p-top nav .ball { width: 24px; height: 24px; }
-.p-top nav .ball b { width: 14px; height: 14px; font-size: 10px; line-height: 14px; }
-.p-sec { background: var(--krem); color: var(--blekk); border-radius: 26px; padding: 20px 20px 10px; margin: 0 0 18px; box-shadow: 0 8px 0 #e3d0ac; scroll-margin-top: 14px; }
-.p-sec > header { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 2px dashed #ead9b8; }
-.p-sec .ball { width: 46px; height: 46px; }
-.p-sec .ball b { width: 24px; height: 24px; font-size: 15px; line-height: 24px; }
-.p-sec h2 { font: 700 28px/1.1 var(--serif); margin: 0; color: #6b3f22; }
-.p-sec .line { margin: 2px 0 0; font: italic 16px var(--serif); color: var(--pasjon); }
-.p-sec figure img { max-height: 420px; }
-.p-foot { text-align: center; color: #cfd8ff; font-size: 15px; padding: 10px 0 0; }
-.p-top .tag { margin: 0 auto 12px; max-width: 620px; font: 700 clamp(22px, 4.2vw, 36px)/1.15 var(--serif); }
-.p-top .tag span { display: block; margin-top: 6px; font: italic 400 clamp(15px, 2.4vw, 20px)/1.3 var(--serif); color: #dfe8ff; }
 
 /* Kamplisten under Sport */
 .matches { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
@@ -341,3 +318,124 @@ body.plain #c, body.plain #ui { display: none; }
 @keyframes how-trail { 0%, 18% { transform: scaleY(0); opacity: 1; } 56%, 64% { transform: scaleY(1); opacity: 1; } 70% { transform: scaleY(0); opacity: 1; } 71%, 100% { transform: scaleY(0); opacity: 0; } }
 @keyframes how-ring { 0%, 16% { opacity: 0; transform: scale(.5); } 19% { opacity: 1; transform: scale(.7); } 34% { opacity: 0; transform: scale(1.5); } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #how .hand, #how .trail, #how .ring { animation: none; } #how .ring { display: none; } }
+
+/* ---------- Menyen: mørkt glass med messingkant, ikoner og brytere ---------- */
+#menu { width: 252px; padding: 8px; gap: 0; border-radius: 18px; color: #fff4e8;
+  background: linear-gradient(rgba(24, 28, 66, .94), rgba(11, 14, 40, .96)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(242, 182, 50, .42); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(0, 0, 0, .3), 0 22px 50px rgba(0, 0, 0, .6); animation: menu-in .16s ease-out; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+#menu button, #menu a { gap: 13px; min-height: 50px; padding: 8px 12px; border-radius: 11px; font: 600 16px var(--sans); color: #fff4e8; transition: background .12s; }
+#menu button:hover, #menu button:focus-visible, #menu a:hover, #menu a:focus-visible { background: rgba(255, 255, 255, .07); outline: none; }
+#menu button:active, #menu a:active { background: rgba(255, 255, 255, .12); }
+#menu svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--gull); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#menu span { flex: 1; }
+#menu a { margin-top: 6px; border-top: 1px solid rgba(242, 182, 50, .22); border-radius: 0 0 11px 11px; font-weight: 500; font-size: 15px; color: #d8cdb6; }
+#menu a svg { stroke: #b9ae98; }
+/* bryterne: oransje og lysende når de er på */
+#menu .sw { flex: none; position: relative; width: 42px; height: 24px; border-radius: 99px; background: rgba(255, 255, 255, .14); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); transition: background .18s, box-shadow .18s; }
+#menu .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #d8d2c6; box-shadow: 0 1px 3px rgba(0, 0, 0, .5); transition: transform .18s, background .18s; }
+#menu [aria-checked="true"] .sw { background: var(--lampe); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3), 0 0 12px rgba(255, 106, 43, .55); }
+#menu [aria-checked="true"] .sw::after { transform: translateX(18px); background: #fff8ec; }
+#menu [aria-checked="false"] svg { stroke: #8f8aa6; }
+@media (prefers-reduced-motion: reduce) { #menu { animation: none; } }
+
+/* ---------- Vanlig side (?plain): mørk som baren om kvelden, rolig og lett å lese ---------- */
+html.plain { overflow: auto; height: auto; scroll-behavior: smooth; scroll-padding-top: 118px; }
+body.plain { overflow: visible; height: auto; background: #0b1030; color: #dfe2f5; }
+body.plain #c, body.plain #ui { display: none; }
+@media (prefers-reduced-motion: reduce) { html.plain { scroll-behavior: auto; } }
+.pl { --ink: #fff4e8; --mute: #a4a9cc; --line: rgba(255, 255, 255, .09); --card: #141a46; max-width: none; margin: 0; padding: 0 0 40px;
+  background: radial-gradient(120% 60% at 50% 0%, #1b2160 0%, rgba(11, 16, 48, 0) 60%), #0b1030; }
+.pl a { color: inherit; }
+.pl .ball { flex: none; }
+
+/* toppen: logo, ring-knapp og snarveier som blir stående når du blar */
+.pl-head { position: sticky; top: 0; z-index: 10; background: rgba(9, 13, 40, .9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.pl-bar { max-width: 1040px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(10px, env(safe-area-inset-top)) 18px 6px; }
+.pl-logo { font: 700 21px/1 var(--serif); color: #fff; text-decoration: none; text-shadow: 0 0 14px rgba(43, 140, 255, .9); white-space: nowrap; }
+.pl-logo i { font-weight: 400; font-size: .72em; color: var(--neon); }
+.pl-call { flex: none; padding: 8px 18px; border-radius: 99px; background: var(--lampe); color: #fff !important; font: 700 15px var(--sans); text-decoration: none; }
+.pl-call:hover { background: #ff7d45; }
+.pl-nav { max-width: 1040px; margin: 0 auto; display: flex; gap: 4px; overflow-x: auto; padding: 4px 14px 9px; scrollbar-width: none; }
+.pl-nav::-webkit-scrollbar { display: none; }
+.pl-nav a { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 5px; border-radius: 99px; text-decoration: none; font: 600 14px var(--sans); color: #e9e3d4; transition: background .12s; }
+.pl-nav a:hover, .pl-nav a:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
+.pl-nav .ball { width: 24px; height: 24px; }
+.pl-nav .ball b { font-size: 10px; }
+
+/* forsiden: bildet av Kira om kvelden med navnet over */
+.pl-hero { position: relative; max-width: 1040px; margin: 0 auto; min-height: 520px; display: grid; align-items: end; overflow: hidden; }
+.pl-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.pl-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(11, 16, 48, .15) 0%, rgba(11, 16, 48, .35) 40%, rgba(11, 16, 48, .94) 82%, #0b1030 100%); }
+.pl-hero-in { position: relative; z-index: 1; padding: 0 20px 26px; text-align: center; }
+.pl-eyebrow { margin: 0 0 10px; font: 700 13px var(--sans); letter-spacing: .28em; text-transform: uppercase; color: var(--gull); }
+.pl-hero h1 { margin: 0 0 14px; font: 700 clamp(44px, 11vw, 74px)/.95 var(--serif); color: #fff; text-shadow: 0 0 16px rgba(43, 140, 255, .95), 0 0 46px rgba(43, 140, 255, .6); }
+.pl-hero h1 i { display: block; margin-top: 8px; font-weight: 400; font-size: .42em; color: var(--neon); }
+.pl-tag { max-width: 560px; margin: 0 auto 16px; font: 700 clamp(21px, 4.4vw, 30px)/1.2 var(--serif); color: var(--ink); }
+.pl-tag span { display: block; margin-top: 6px; font: italic 400 clamp(15px, 2.6vw, 19px)/1.35 var(--serif); color: #cdd3f2; }
+.pl-status { margin: 0 0 18px; font: 700 13px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.pl-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; vertical-align: 1px; }
+.pl-status.open { color: var(--lime); }
+.pl-status.closed { color: #ffb48a; }
+.pl-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.pl-btn { display: inline-block; padding: 13px 24px; border-radius: 99px; background: var(--lampe); color: #fff !important; font: 700 16px var(--sans); text-decoration: none; transition: background .12s; }
+.pl-btn:hover { background: #ff7d45; }
+.pl-btn.alt { background: rgba(255, 255, 255, .06); border: 1.5px solid rgba(255, 244, 232, .55); padding: 11.5px 22px; }
+.pl-btn.alt:hover { background: rgba(255, 255, 255, .13); }
+
+/* tre korte fakta under bildet */
+.pl-facts { list-style: none; max-width: 1000px; margin: 6px auto 30px; padding: 0 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pl-facts li { padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 14px; line-height: 1.35; color: #dfe2f5; }
+.pl-facts b { display: block; margin-bottom: 3px; font: 700 11px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--gull); }
+@media (max-width: 560px) { .pl-facts { grid-template-columns: 1fr; gap: 6px; } .pl-facts li { display: flex; gap: 12px; align-items: baseline; } .pl-facts b { flex: 0 0 52px; margin: 0; } }
+
+/* seksjonene */
+.pl-sec { max-width: 760px; margin: 0 auto 18px; padding: 22px 20px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; }
+@media (max-width: 800px) { .pl-sec { margin: 0 12px 14px; padding: 20px 16px 10px; } }
+.pl-sec > header { display: flex; gap: 14px; align-items: center; margin: 0 0 16px; }
+.pl-sec > header .ball { width: 42px; height: 42px; }
+.pl-sec > header .ball b { font-size: 14px; }
+.pl-sec h2 { margin: 0; font: 700 27px/1.1 var(--serif); color: var(--ink); }
+.pl-sec > header p { margin: 3px 0 0; font: italic 16px/1.3 var(--serif); color: var(--gull); }
+.pl .body { font-size: 16.5px; line-height: 1.6; color: #dfe2f5; }
+.pl .body p { margin: 0 0 12px; }
+.pl .lead { font: 400 20px/1.45 var(--serif); color: var(--ink); }
+.pl .fine { font-size: 14px; color: var(--mute); }
+.pl .fine a { color: var(--neon); }
+.pl .facts li { color: #e9e3d4; }
+.pl address { color: var(--ink); }
+.pl figure img { border-radius: 14px; }
+.pl figcaption { color: var(--mute); }
+.pl .photos img { height: 220px; }
+.pl .actions { gap: 10px; margin: 6px 0 16px; }
+.pl .actions.big { display: flex; }
+.pl .body .btn { font-size: 15px; padding: 11px 20px; box-shadow: none; transform: none; }
+.pl .body .btn:hover { background: #ff7d45; transform: none; }
+.pl .body .btn.ghost { background: rgba(255, 255, 255, .06); color: var(--ink); border: 1.5px solid rgba(255, 244, 232, .5); }
+.pl .body .btn.ghost:hover { background: rgba(255, 255, 255, .13); }
+.pl .body .btn:active { transform: none; box-shadow: none; }
+/* drikkemenyen som et mørkt menykort */
+.pl .grp { background: rgba(255, 255, 255, .035); border: 1px solid var(--line); box-shadow: none; border-radius: 14px; }
+.pl .grp summary { padding: 12px 16px; font: 700 18px var(--serif); color: var(--ink); }
+.pl .grp summary small, .pl .menu .nm small { color: var(--mute); }
+.pl .grp .menu { padding: 0 16px 10px; }
+.pl .menu li { border-top: 1px dotted rgba(255, 255, 255, .14); }
+.pl .menu .nm { color: var(--ink); }
+.pl .menu .pr { color: var(--gull); }
+@media (min-width: 720px) { .pl #s2 .grp[open] .menu { columns: 2; column-gap: 34px; } .pl #s2 .grp[open] .menu li { break-inside: avoid; } }
+.pl .starter { background: rgba(255, 255, 255, .04); border: 1px solid var(--line); box-shadow: none; }
+.pl .starter small { color: var(--mute); }
+.pl .starter p { color: #ff9cc9; }
+.pl .matches li { background: rgba(255, 255, 255, .04); border-color: var(--line); }
+.pl .matches .when { color: var(--gull); }
+.pl .matches .live { border-color: #ff5a4f; }
+.pl .m-none { background: rgba(255, 255, 255, .04); }
+.pl .pl-status { margin-bottom: 12px; }
+
+/* bunnen */
+.pl-foot { max-width: 760px; margin: 34px auto 0; padding: 26px 20px 10px; border-top: 1px solid var(--line); text-align: center; font-size: 14.5px; color: var(--mute); }
+.pl-foot p { margin: 0 0 6px; }
+.pl-foot .pl-logo { display: inline-block; margin-bottom: 12px; }
+.pl-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin-top: 14px !important; }
+.pl-links a { color: var(--neon); font-weight: 600; text-decoration: none; }
+.pl-links a:hover { text-decoration: underline; }
