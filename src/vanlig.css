@@ -1,20 +1,20 @@
 /*
  * Den vanlige nettsiden (/all/, ?plain). Eget stilark: ingenting her gjelder den interaktive utgaven.
- * Veggmaleriet fra Kira er bakgrunnen. Bildene henger i en lysslynge, slik papirlyktene henger i baren.
+ * Bakgrunnen er et ekte bilde fra Kira: en cocktail på kanten av det blå biljardbordet. Bildene henger i en lysslynge, slik papirlyktene henger i baren.
  * Forsiden er kort; hver del har sin egen skjerm som kommer opp som et ark. Stor skrift og store trykkflater.
  */
-html.plain { overflow: auto; height: auto; background: #0c2a20; }
-body.plain { overflow: visible; height: auto; background: #0c2a20; }
+html.plain { overflow: auto; height: auto; background: #0a1e33; }
+body.plain { overflow: visible; height: auto; background: #0a1e33; }
 body.plain #c, body.plain #ui { display: none; }
 
 #plain {
-  --v-bg: #0c2a20;
-  --v-sheet: #0e2f24;
+  --v-bg: #0a1e33;
+  --v-sheet: #0d2741;
   --v-ink: #fff;
   --v-mute: rgba(255, 255, 255, .74);
   --v-rule: rgba(255, 255, 255, .17);
   --v-gold: #ffd98a;
-  --v-dark: #103526;
+  --v-dark: #0e2a45;
   --v-font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   --v-lan: clamp(92px, 27vw, 118px);
   max-width: none; margin: 0; padding: 0 0 86px; overflow-x: clip;
@@ -36,14 +36,15 @@ body.plain #c, body.plain #ui { display: none; }
 #plain[data-view="s2"] #s2, #plain[data-view="s3"] #s3, #plain[data-view="s1"] #s1,
 #plain[data-view="s4"] #s4, #plain[data-view="s6"] #s6, #plain[data-view="s8"] #s8 { display: block; }
 
-/* Maleriet */
-#plain .v-wall { position: absolute; inset: 0 0 auto 0; height: 500px; overflow: hidden; }
-#plain .v-wall img { object-position: 22% 40%; }
-#plain .v-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 26, 20, .82) 0, rgba(6, 26, 20, .12) 36%, rgba(12, 42, 32, .25) 70%, var(--v-bg) 100%); }
+/* Bakgrunnsbildet. På mobil ligger det under navnet, og lysslynga henger fra stetten på glasset og nedover. */
+#plain .v-wall { position: absolute; inset: 64px 0 auto 0; height: min(150vw, 820px); overflow: hidden; }
+#plain .v-wall picture { display: block; height: 100%; }
+#plain .v-wall img { object-position: 50% 0; }
+#plain .v-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, var(--v-bg) 0, rgba(10, 30, 51, .35) 14%, rgba(10, 30, 51, 0) 26%, rgba(10, 30, 51, 0) 50%, rgba(10, 30, 51, .55) 66%, var(--v-bg) 92%); }
 
 /* Forsiden */
 #plain .v-home { position: relative; }
-#plain .v-head { position: relative; padding: 22px 22px 0; }
+#plain .v-head { position: absolute; left: 0; right: 0; top: 0; z-index: 2; padding: 22px 22px 0; }
 #plain h1 { font: 800 clamp(36px, 10.6vw, 46px)/1 var(--v-font); letter-spacing: -.02em; text-shadow: 0 2px 16px rgba(0, 0, 0, .8); }
 #plain h1 span { display: block; }
 #plain .v-place { font-weight: 600; margin-top: 8px; text-shadow: 0 1px 8px #000; }
@@ -56,7 +57,7 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-live small { display: none; }
 #plain .v-head .v-do { display: none; }
 
-#plain .v-lanterns { position: relative; margin-top: 20px; }
+#plain .v-lanterns { position: relative; padding-top: min(calc(64px + 87vw), 560px); }
 #plain .v-row { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 6px 22px; color: #f3ead2; }
 #plain .v-line { position: absolute; left: 0; top: 0; width: 100%; height: 50px; overflow: visible; }
 #plain .v-bulb { position: absolute; width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ffe7a0; box-shadow: 0 0 8px 2px rgba(255, 211, 106, .8); }
@@ -84,9 +85,10 @@ body.plain #c, body.plain #ui { display: none; }
 /* En skjerm: maleriet øverst, arket under */
 #plain .v-screen { position: relative; }
 #plain .v-cap { position: relative; height: 184px; }
-#plain .v-cap .v-wall { height: 260px; }
-#plain .v-cap .v-wall img { object-position: 60% 30%; }
-#plain .v-back { position: absolute; left: 12px; top: 12px; z-index: 6; min-height: 48px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; border-radius: 99px; background: rgba(6, 26, 20, .72); font: 700 18px/1 var(--v-font); text-decoration: none; backdrop-filter: blur(6px); }
+#plain .v-cap .v-wall { top: 0; height: 250px; }
+#plain .v-cap .v-wall img { object-position: 50% 36%; }
+#plain .v-cap .v-wall::after { background: linear-gradient(180deg, rgba(10, 30, 51, .45) 0, rgba(10, 30, 51, .1) 60%, rgba(10, 30, 51, .5) 100%); }
+#plain .v-back { position: absolute; left: 12px; top: 12px; z-index: 6; min-height: 48px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; border-radius: 99px; background: rgba(7, 22, 38, .72); font: 700 18px/1 var(--v-font); text-decoration: none; backdrop-filter: blur(6px); }
 #plain .v-back::before { content: ""; width: 10px; height: 10px; border-left: 3px solid #fff; border-bottom: 3px solid #fff; transform: rotate(45deg); margin-left: 4px; }
 #plain .v-hang { position: absolute; left: 0; right: 0; top: 30px; z-index: 5; grid-template-columns: 1fr; padding-bottom: 0; pointer-events: none; }
 #plain .v-hang .v-lan { justify-self: end; margin-right: 22px; margin-top: 8px; --s: 26px !important; }
@@ -159,33 +161,34 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-foot { padding: 26px 22px 10px; display: grid; gap: 8px; font-size: 16px; color: var(--v-mute); border-top: 1px solid var(--v-rule); }
 #plain .v-foot button { min-height: 48px; padding: 0 20px; border-radius: 99px; border: 2px solid rgba(255, 255, 255, .45); background: none; color: #fff; font: 700 17px var(--v-font); }
 #plain .v-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px; padding: 22px 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--v-bg) 42%); }
-#plain .v-bar a { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: #1d4636; color: #fff; font: 700 18px/1 var(--v-font); text-decoration: none; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
+#plain .v-bar a { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: #1c4467; color: #fff; font: 700 18px/1 var(--v-font); text-decoration: none; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 #plain .v-bar a:first-child { background: var(--v-gold); color: var(--v-dark); }
 
 /* Stort bilde av en drink */
 #plain .v-box { border: 0; padding: 0; background: var(--v-sheet); color: #fff; border-radius: 30px; overflow: hidden; width: min(420px, 92vw); box-shadow: 0 30px 80px rgba(0, 0, 0, .7); }
-#plain .v-box::backdrop { background: rgba(3, 14, 10, .78); }
+#plain .v-box::backdrop { background: rgba(4, 12, 22, .8); }
 #plain .v-box img { height: auto; max-height: 68vh; }
 #plain .v-box p { font: 800 24px var(--v-font); padding: 16px 22px 0; }
 #plain .v-box button { margin: 14px 22px 20px; min-height: 48px; padding: 0 24px; border-radius: 99px; border: 0; background: var(--v-gold); color: var(--v-dark); font: 700 17px var(--v-font); }
 
 /* ---------- Stor skjerm ---------- */
 @media (min-width: 900px) {
-  #plain { padding-bottom: 0; --v-lan: clamp(120px, 11vw, 168px); }
+  #plain { padding-bottom: 0; --v-lan: clamp(104px, 8.6vw, 146px); }
   #plain .v-bar { display: none; }
 
   #plain .v-home { min-height: 100vh; display: flex; flex-direction: column; padding: 0 clamp(28px, 4vw, 72px); }
   #plain .v-home > .v-wall { inset: 0; height: auto; }
-  #plain .v-home > .v-wall img { object-position: 50% 35%; }
-  #plain .v-home > .v-wall::after { background: linear-gradient(180deg, rgba(6, 26, 20, .78) 0, rgba(6, 26, 20, .12) 30%, rgba(6, 26, 20, .2) 55%, rgba(6, 26, 20, .9) 88%, var(--v-bg) 100%); }
-  #plain .v-head { padding: 38px 0 0; display: grid; grid-template-columns: 1fr auto; column-gap: 30px; align-items: start; }
+  #plain .v-home > .v-wall img { object-position: 50% 60%; }
+  #plain .v-home > .v-wall::after { background: linear-gradient(180deg, rgba(10, 30, 51, .6) 0, rgba(10, 30, 51, .05) 28%, rgba(10, 30, 51, 0) 60%, rgba(10, 30, 51, .75) 90%, var(--v-bg) 100%); }
+  #plain .v-head { position: relative; padding: 38px 0 0; display: grid; grid-template-columns: 1fr auto; column-gap: 30px; align-items: start; }
   #plain .v-head > * { grid-column: 1; }
   #plain h1 { font-size: clamp(54px, 5.4vw, 84px); }
   #plain h1 span { display: inline; }
   #plain .v-place, #plain .v-now, #plain .v-live { font-size: 20px; }
   #plain .v-head .v-do { display: flex; grid-column: 2; grid-row: 1 / span 4; margin-top: 6px; }
-  #plain .v-head .v-btn.ghost { background: rgba(6, 26, 20, .55); backdrop-filter: blur(6px); }
-  #plain .v-lanterns { display: grid; grid-template-columns: 1fr 1fr; margin: 26px calc(clamp(28px, 4vw, 72px) * -1) 0; }
+  #plain .v-head .v-btn.ghost { background: rgba(7, 22, 38, .55); backdrop-filter: blur(6px); }
+  #plain .v-lanterns { display: grid; grid-template-columns: 36% 1fr 36%; padding-top: 0; margin: 30px calc(clamp(28px, 4vw, 72px) * -1) 0; }
+  #plain .v-lanterns .v-row:nth-child(2) { grid-column: 3; }
   #plain .v-row { padding-bottom: 30px; }
   #plain .v-line { height: 70px; }
   #plain .v-bulb:nth-of-type(2), #plain .v-bulb:nth-of-type(3) { top: 30px !important; }
@@ -199,17 +202,18 @@ body.plain #c, body.plain #ui { display: none; }
   #plain[data-view="s4"] #s4, #plain[data-view="s6"] #s6, #plain[data-view="s8"] #s8 { display: grid; }
   #plain .v-screen { grid-template-columns: minmax(340px, 36%) 1fr; min-height: 100vh; align-items: start; }
   #plain .v-cap { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-  #plain .v-cap .v-wall { inset: 0; height: auto; }
-  #plain .v-cap .v-wall img { object-position: 20% 40%; }
-  #plain .v-cap .v-wall::after { background: linear-gradient(180deg, rgba(6, 26, 20, .7) 0, rgba(6, 26, 20, .15) 30%, rgba(6, 26, 20, .35) 100%); }
+  #plain .v-cap { background: var(--v-bg); }
+  #plain .v-cap .v-wall { inset: 15vh 0 0 0; height: auto; }
+  #plain .v-cap .v-wall img { object-position: 50% 30%; }
+  #plain .v-cap .v-wall::after { background: linear-gradient(180deg, var(--v-bg) 0, rgba(10, 30, 51, .25) 18%, rgba(10, 30, 51, 0) 40%, rgba(10, 30, 51, .3) 100%); }
   #plain .v-back { left: 26px; top: 26px; }
-  #plain .v-hang { top: 108px; grid-template-columns: repeat(3, 1fr); padding: 0 6px; }
+  #plain .v-hang { top: 92px; grid-template-columns: repeat(3, 1fr); padding: 0 6px; }
   #plain .v-hang .v-lan { justify-self: center; margin-right: 0; margin-top: 20px; }
-  #plain .v-hang .v-lan.v-l1 { margin-top: 35px; --s: 150px !important; }
-  #plain .v-hang .v-lan.v-l0 { --s: 40px !important; }
-  #plain .v-hang .v-lan.v-l2 { --s: 300px !important; }
+  #plain .v-hang .v-lan.v-l1 { margin-top: 35px; --s: 16px !important; }
+  #plain .v-hang .v-lan.v-l0 { --s: 44px !important; }
+  #plain .v-hang .v-lan.v-l2 { --s: 70px !important; }
   #plain .v-hang .v-lan:not(:first-of-type) { display: flex; }
-  #plain .v-hang .v-lan > span { width: clamp(120px, 10.5vw, 170px); height: clamp(120px, 10.5vw, 170px); }
+  #plain .v-hang .v-lan > span { width: clamp(104px, 8.4vw, 140px); height: clamp(104px, 8.4vw, 140px); }
   #plain .v-sheet { border-radius: 0; min-height: 100vh; padding: 28px clamp(30px, 4vw, 70px) 60px; }
   #plain .v-sheet > *:not(.v-tabs) { max-width: 1000px; }
   #plain .v-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 40px; }

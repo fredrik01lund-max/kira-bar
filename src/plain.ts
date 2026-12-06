@@ -6,7 +6,7 @@ import { DIMS } from './photos';
 import { DIMS2 } from './photos-meny';
 
 /**
- * Den vanlige nettsiden: forside med veggmaleriet fra Kira og bilder som henger i en lysslynge,
+ * Den vanlige nettsiden: forside med cocktailen på biljardbordet hos Kira og bilder som henger i en lysslynge,
  * og én kort skjerm per del (meny, mat, pool, sport, arrangementer, finn oss).
  * Brukes på /all/, med ?plain og når WebGL mangler. Har egen HTML og eget stilark (vanlig.css),
  * så den interaktive utgaven ikke påvirkes. Alt innhold ligger i HTML-en hele tiden; skjermene byttes med #-adressen.
@@ -97,7 +97,7 @@ const base = () => import.meta.env.BASE_URL;
 
 /** Et ekte bilde fra Kira. Alt-teksten sier bare det bildet viser. */
 const ALT: Record<string, string> = {
-  'mural': 'The jungle mural with waterfalls on the wall at Kira',
+  'bg-pool': 'A cocktail with passion fruit on the edge of the blue pool table at Kira, with the pool balls behind',
   'front-night': 'The front of Kira Bar & Restaurant at night, with the blue neon sign',
   'food-5': 'Several dishes on a set table at Kira',
   'food-1': 'A plate from the kitchen at Kira, with tomatoes, nuts and herbs',
@@ -123,6 +123,8 @@ const ALT: Record<string, string> = {
   'd-apple-martini': 'A green Apple Martini on the bar at Kira',
   'd-margarita': 'A Margarita with a salt rim, lime and chilli at Kira',
   'd-blue-hawaii': 'A turquoise cocktail in a pineapple glass at Kira',
+  'd-kira-fire-garden': 'A Kira Fire Garden in a tall glass with lemongrass, on the bar at Kira',
+  'd-sex-on-the-beach': 'A red Sex on the Beach with orange, on the edge of the pool table at Kira',
 };
 const OLD: Record<string, [string, number, number]> = { 'front-night': ['front-night.jpg', 900, 457], 'food-table': ['food-table.jpg', 675, 900], 'food-skewers': ['food-skewers.jpg', 675, 900] };
 const pic = (name: string, eager = false) => {
@@ -134,11 +136,11 @@ const pic = (name: string, eager = false) => {
 const out = (href: string, label: string, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${href}" target="_blank" rel="noopener">${label}</a>`;
 const tel = (label = `Call ${INFO.phone}`, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${INFO.phoneHref}">${label}</a>`;
 
-/** Bildet som hører til hver drink. Bildene i Kiras egen meny er nummerert, så koblingen er hentet derfra. */
+/** Bildet som hører til hver drink. Bildene i Kiras egen meny er nummerert, så koblingen er hentet derfra; resten har eieren sagt selv. */
 const DRINK_PIC: Record<string, string> = {
   'Gin & Tonic': 'd-gin-tonic', 'Mojito': 'd-mojito', 'Pornstar Martini': 'd-pornstar-martini', 'Amaretto Sour': 'd-amaretto-sour',
   'Whiskey Sour': 'd-whiskey-sour', 'Old Fashioned': 'd-old-fashioned', 'Apple Martini': 'd-apple-martini', 'Margarita': 'd-margarita',
-  'Blue Hawaii': 'd-blue-hawaii',
+  'Blue Hawaii': 'd-blue-hawaii', 'Kira Fire Garden': 'd-kira-fire-garden', 'Sex on the Beach': 'd-sex-on-the-beach',
 };
 
 const item = (i: Item, tag = true) => {
@@ -158,10 +160,10 @@ const lantern = ([id, label, p]: [string, string, string], n: number) =>
   `<a class="v-lan v-l${n % 3}" href="#${id}" style="--s:${[40, 78, 26, 54, 22, 62][n]}px;--r:${[2, -2, 1.5, -1.5, 1, -2][n]}deg;--d:${n * -0.7}s"><span>${pic(p, n < 3)}</span><b>${label}</b></a>`;
 const row = (from: number) => `<div class="v-row">${garland}${NAV.slice(from, from + 3).map((x, i) => lantern(x, from + i)).join('')}</div>`;
 
-/** Toppen på hver skjerm: maleriet, tilbake-lenken og ett til tre bilder som henger i slynga. */
+/** Toppen på hver skjerm: bakgrunnsbildet, tilbake-lenken og ett til tre bilder som henger i slynga. */
 const cap = (pics: string[]) => `
       <div class="v-cap">
-        <div class="v-wall">${pic('mural')}</div>
+        <div class="v-wall">${pic('bg-pool')}</div>
         <a class="v-back" href="#top">Back</a>
         <div class="v-row v-hang">${garland}${pics.map((p, n) => `<span class="v-lan v-l${n % 3}" style="--s:${[30, 70, 44][n]}px;--r:${[-2, 1.5, -1][n]}deg;--d:${n * -0.9}s"><span>${pic(p)}</span></span>`).join('')}</div>
       </div>`;
@@ -174,7 +176,7 @@ export function plainHTML(canTry3D: boolean) {
   return `
     <a class="p-skip" href="#nav">Skip to content</a>
     <div class="v-home" id="top">
-      <div class="v-wall">${pic('mural', true)}</div>
+      <div class="v-wall"><picture><source media="(min-width: 900px)" srcset="${base()}img/real/bg-pool-wide.webp" width="${DIMS2['bg-pool-wide'][0]}" height="${DIMS2['bg-pool-wide'][1]}">${pic('bg-pool', true)}</picture></div>
       <header class="v-head">
         <h1 tabindex="-1">Kira Bar <span>&amp; Restaurant</span></h1>
         <p class="v-place">Bophut, Koh Samui</p>
@@ -190,7 +192,7 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </div>
 
-    <section id="s2" class="v-screen">${cap(['d-mojito', 'd-pornstar-martini', 'd-apple-martini'])}
+    <section id="s2" class="v-screen">${cap(['d-mojito', 'd-kira-fire-garden', 'd-apple-martini'])}
       <div class="v-sheet">${tabs('s2')}
         <h2 tabindex="-1">Cocktails</h2>
         <p class="v-lead">Made by hand with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>

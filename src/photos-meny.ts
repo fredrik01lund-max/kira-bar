@@ -1,2 +1,2 @@
-// Laget av scripts/meny-bilder.mjs: bredde og høyde på drinkbildene og veggmaleriet
-export const DIMS2: Record<string, [number, number]> = {"d-gin-tonic":[640,892],"d-mojito":[640,964],"d-pornstar-martini":[640,1009],"d-amaretto-sour":[640,960],"d-whiskey-sour":[640,1136],"d-old-fashioned":[640,960],"d-apple-martini":[640,960],"d-margarita":[640,960],"d-blue-hawaii":[640,1138],"mural":[1290,676]};
+// Laget av scripts/meny-bilder.mjs: bredde og høyde på drinkbildene og bakgrunnsbildet
+export const DIMS2: Record<string, [number, number]> = {"d-gin-tonic":[640,892],"d-mojito":[640,964],"d-pornstar-martini":[640,1009],"d-amaretto-sour":[640,960],"d-whiskey-sour":[640,1136],"d-old-fashioned":[640,960],"d-apple-martini":[640,960],"d-blue-hawaii":[640,1138],"d-kira-fire-garden":[640,853],"d-sex-on-the-beach":[640,853],"d-margarita":[640,960],"bg-pool":[1200,1800],"bg-pool-wide":[1672,941]};
