@@ -27,7 +27,7 @@ let html = fs.readFileSync('dist/index.html', 'utf8')
   .replace(/(<link rel="canonical" href=")[^"]*/, `$1${url}`)
   .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
   .replaceAll('="./', '="/')
-  .replace('<main id="plain" hidden></main>', `<main id="plain">${body}</main>`);
+  .replace('<main id="plain" hidden></main>', `<noscript><style>#plain[data-view] .v-home,#plain[data-view] .v-screen{display:block!important}</style></noscript><main id="plain" data-view="home">${body}</main>`);
 if (!html.includes('class="p-skip"')) throw new Error('fant ikke #plain');
 fs.mkdirSync('dist/all', { recursive: true });
 fs.writeFileSync('dist/all/index.html', html);
