@@ -10,7 +10,7 @@ const LIST = [
   ['pool-game', 0.55, 0.62, 0.9],       // bordet med kulene, og spillerne bak
   ['room-evening', 0.6, 0.47, 0.72],    // TV-en på veggen og gjestene
   ['room-full', 0.5, 0.55, 0.95],       // det fulle lokalet
-  ['front-night', 0.72, 0.5, 1],        // fasaden med neonskiltet
+  ['front-night', 0.8, 0.5, 1],         // fasaden med hele neonskiltet
 ];
 const OUT = 300, SRC = 600, BULGE = 0.42;
 fs.mkdirSync('public/img/thumb', { recursive: true });
