@@ -12,7 +12,7 @@ import {
   getFirestore, doc, collection, getDoc, getDocs, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot,
   query, orderBy, limit, runTransaction, increment, serverTimestamp,
 } from 'firebase/firestore';
-import { type Entrant, type Format, type Tournament, draw, makeTeams, shuffle, setWinner, sides, finished, standings, elo, START_RATING, monthKey } from './model';
+import { type Entrant, type Format, type Tournament, draw, makeTeams, shuffle, setWinner, sides, finished, elo, START_RATING, monthKey } from './model';
 
 const app = initializeApp({
   apiKey: 'AIzaSyByhQyJSfAZFJks4YSe48qtkdDKwkb43cA',
@@ -174,16 +174,17 @@ export async function decide(tid: string, matchId: string, winner: string) {
   });
 }
 
-/** King of the table / avslutt kvelden nå: flest seire vinner. */
-export async function finishNight(tid: string) {
+/** Avslutt kvelden og kår vinneren (verten velger ved delt førsteplass). Gjør ingenting hvis den alt er avsluttet. */
+export async function finishNight(tid: string, champion: string) {
   await runTransaction(db, async tx => {
     const snap = await tx.get(tRef(tid));
-    const t = { ...(snap.data() as Tournament) };
-    const top = standings(t)[0];
-    const ent = t.entrants.find(e => e.id === top?.id);
+    const t = snap.data() as Tournament;
+    if (!t || t.status !== 'live') return;
+    const ent = t.entrants.find(e => e.id === champion);
+    if (!ent) return;
     const refs = (ent?.members ?? []).map(id => doc(db, 'players', id));
     const ps = await Promise.all(refs.map(r => tx.get(r)));
     ps.forEach((p, i) => p.exists() && tx.update(refs[i], { titles: increment(1) }));
-    tx.update(tRef(tid), { status: 'done', champion: top?.id ?? null });
+    tx.update(tRef(tid), { status: 'done', champion: ent.id });
   });
 }

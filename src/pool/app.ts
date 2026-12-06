@@ -10,7 +10,7 @@
 import './pool.css';
 import QRCode from 'qrcode';
 import * as D from './db';
-import { FORMATS, type Format, type Match, playable, sides, standings, roundName, winnerOf, START_RATING } from './model';
+import { FORMATS, type Format, type Match, playable, sides, standings, leaders, roundName, winnerOf, START_RATING } from './model';
 
 const root = document.getElementById('app')!;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -44,7 +44,10 @@ const fail = (e: unknown) => { ui.err = e instanceof Error ? e.message.replace(/
 const errBox = () => (ui.err ? `<p class="err" role="alert">${esc(ui.err)}</p>` : '');
 
 // ---------- ruter ----------
+/** Teller som øker for hver sidebytte, så en side som venter på nettet ikke starter etter at du har gått videre. */
+let routeGen = 0;
 async function route() {
+  const gen = ++routeGen;
   stopAll(); ui = {}; paint = () => {}; root.onclick = null; root.onsubmit = null;
   // Vert som åpner innloggingslenken fra e-posten: fullfør, og gå til vertsiden.
   if (D.isHostLink()) {
@@ -54,6 +57,7 @@ async function route() {
   const [, page, id] = (location.hash.replace(/^#\/?/, '/') || '/').split('/');
   document.body.className = page === 'tv' ? 'tv' : '';
   await D.me();
+  if (gen !== routeGen) return;
   if (page === 't' && id) return player(id);
   if (page === 'host' && id) return hostTournament(id);
   if (page === 'host') return hostHome();
@@ -125,6 +129,7 @@ function player(tid: string) {
     e.preventDefault();
     const name = (document.getElementById('nick') as HTMLInputElement).value.trim();
     if (!name) return;
+    ui.name = name;
     try { localStorage.setItem(NAME_KEY, name); } catch { /* ok */ }
     ui.err = ''; await D.join(tid, name).catch(fail);
   };
@@ -163,6 +168,7 @@ function myStatus(t: D.T, reports: D.Report[], myId: string): string {
     const pos = (t.queue ?? []).indexOf(me.id);
     return `<div class="card"><span class="small caps">King of the table</span><strong class="big-name">${pos >= 0 ? `${pos + 1} in the queue` : 'Waiting'}</strong></div>`;
   }
+  if (!queue.length) return `<div class="card"><strong>All games are played</strong><p class="muted">Pim is settling the tie at the top.</p></div>`;
   const waiting = t.matches.some(m => !winnerOf(t, m) && sides(t, m).includes(me.id));
   return waiting ? `<div class="card"><strong>You play the winner of another game</strong><p class="muted">Keep this page open, it updates by itself.</p></div>`
     : `<div class="card"><strong>Out this time</strong><p class="muted">Stay for the final. Every win still counts on the Kira Ladder.</p></div>`;
@@ -226,12 +232,26 @@ function autoApply(tid: string, t: D.T | null, reports: D.Report[]) {
   }
 }
 
+/** Avslutning: knapp for å avslutte, og valg av vinner når flere deler førsteplassen. */
+function crownBox(t: D.T): string {
+  const top = leaders(t), allPlayed = !playable(t).length;
+  const label = t.format === 'king' ? 'Finish the night' : 'End early';
+  if (!top.length) return `<p class="muted on-dark small">Finish the night shows up after the first result.</p>`;
+  if (top.length > 1 && (ui.crown || allPlayed)) return `<div class="card"><strong>Tie at the top</strong>
+    <p class="muted">${top.map(s => esc(s.name)).join(', ')} have the same record. Let them play a decider, then tap the winner.</p>
+    <div class="chips">${top.map(s => `<button class="btn small" data-act="crown" data-id="${s.id}">${esc(s.name)}</button>`).join('')}</div>
+    ${ui.crown && !allPlayed ? '<button class="btn quiet" data-act="nocrown">Keep playing</button>' : ''}</div>`;
+  return `<button class="btn ghost" data-act="finish">${label}</button>`;
+}
+
 // ---------- vert ----------
 async function hostHome() {
+  const gen = routeGen;
   const isHost = await D.isHost();
+  if (gen !== routeGen) return;
   if (!isHost) {
     paint = () => render(`${top('Host')}<main class="wrap">
-      ${D.hostEmail() ? `<div class="card"><strong>Signed in, but not a host yet</strong><p class="muted">Ask Fredrik to make this account a host. Account: ${esc(D.hostEmail())}</p><button class="btn quiet" data-act="out">Sign out</button></div>` : ui.sent ? `
+      ${D.hostEmail() ? `<div class="card"><strong>Signed in, but not a host yet</strong><p class="muted">Ask the owner to make this account a host. Account: ${esc(D.hostEmail())}</p><button class="btn quiet" data-act="out">Sign out</button></div>` : ui.sent ? `
         <div class="card"><strong>Check your email</strong><p class="muted">We sent a sign-in link to ${esc(ui.sent)}. Open it on this phone.</p></div>` : `
         <form class="card" data-act="link"><h1 class="card-title">Host sign-in</h1>
           <label class="label" for="email">Email</label>
@@ -273,7 +293,10 @@ async function hostHome() {
 }
 
 async function hostTournament(tid: string) {
-  if (!(await D.isHost())) { location.hash = '#/host'; return; }
+  const gen = routeGen;
+  const ok = await D.isHost();
+  if (gen !== routeGen) return;
+  if (!ok) { location.hash = '#/host'; return; }
   let t: D.T | null = null, entries: D.Entry[] = [], reports: D.Report[] = [];
   paint = () => {
     if (!t) return render(`${top('Host', '#/host')}<main class="wrap"><p class="muted on-dark">Loading</p></main>`);
@@ -291,7 +314,7 @@ async function hostTournament(tid: string) {
     } else if (t.status === 'live') {
       body = `<p class="muted on-dark">Tap the winner when a game ends. When both players report the same result on their phones, it is saved by itself while this page or the TV board is open on a device where you are signed in.</p>
         ${errBox()}${board(t, true, ui.pending, reports)}
-        <button class="btn ghost" data-act="finish">${t.format === 'king' ? 'Finish the night' : 'End early (most wins takes it)'}</button>
+        ${crownBox(t)}
         <a class="btn quiet" href="#/tv/${t.id}" target="_blank" rel="noopener">Open the TV board</a>`;
     } else {
       body = `<div class="card gold center"><span class="small caps">Champion of the night</span><strong class="big-name">${esc(nameOf(t, t.champion ?? ''))}</strong><p>Saved to the Kira Ladder.</p></div>${board(t, false)}`;
@@ -315,7 +338,9 @@ async function hostTournament(tid: string) {
     if (act === 'pick') { ui.pending = { m: b.dataset.m, w: b.dataset.w }; paint(); }
     if (act === 'cancel') { ui.pending = null; paint(); }
     if (act === 'confirm' && ui.pending) { const p = ui.pending; ui.pending = null; ui.saving = p.m; applying.add(tid + '/' + p.m); paint(); await D.decide(tid, p.m, p.w).catch(fail); ui.saving = null; paint(); }
-    if (act === 'finish' && confirm('Finish now? The player with the most wins tonight takes the title.')) await D.finishNight(tid).catch(fail);
+    if (act === 'finish') { const top = leaders(t!); if (top.length === 1) { if (confirm(`Finish now? ${top[0].name} takes the title.`)) await D.finishNight(tid, top[0].id).catch(fail); } else { ui.crown = true; paint(); } }
+    if (act === 'crown' && confirm(`Crown ${nameOf(t!, b.dataset.id!)} champion of the night?`)) { ui.crown = false; await D.finishNight(tid, b.dataset.id!).catch(fail); }
+    if (act === 'nocrown') { ui.crown = false; paint(); }
     if (act === 'del' && confirm('Delete this tournament?')) { await D.deleteTournament(tid).catch(fail); location.hash = '#/host'; }
   };
 }
@@ -331,7 +356,7 @@ function tv(tid: string) {
     const right = t.status === 'signup' ? `
       <div class="tvcard qr"><img data-qr="${joinUrl(t.id)}" alt="" width="260" height="260"><strong>Scan to sign up</strong></div>`
       : t.status === 'done' ? `<div class="tvcard gold"><span class="caps">Champion of the night</span><strong class="tvbig">${esc(nameOf(t, t.champion ?? ''))}</strong></div>`
-      : `<div class="tvcard now"><span class="caps">Playing now</span><strong class="tvbig">${vs(now) || 'Waiting'}</strong></div>
+      : `<div class="tvcard now"><span class="caps">Playing now</span><strong class="tvbig">${vs(now) || (t.format === 'roundrobin' ? 'Deciding the champion' : 'Waiting')}</strong></div>
          ${next ? `<div class="tvcard"><span class="caps">Next up</span><strong class="tvmid">${vs(next)}</strong></div>` : ''}
          <div class="tvcard follow"><img data-qr="${joinUrl(t.id)}" alt="" width="120" height="120"><span>Scan to follow the games and see when you play</span></div>`;
     const left = t.status === 'signup'

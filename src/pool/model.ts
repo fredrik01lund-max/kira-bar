@@ -137,13 +137,24 @@ export function standings(t: Tournament): Standing[] {
   return [...s.values()].sort((x, y) => y.w - x.w || x.l - y.l || x.name.localeCompare(y.name));
 }
 
-/** Er turneringen ferdig spilt, og hvem vant? (King of the table avsluttes av verten.) */
+/** De som deler førsteplassen (like mange seire og tap). Tom hvis ingen har vunnet noe ennå. */
+export function leaders(t: Tournament): Standing[] {
+  const st = standings(t), top = st[0];
+  if (!top || top.w === 0) return [];
+  return st.filter(s => s.w === top.w && s.l === top.l);
+}
+
+/** Er turneringen ferdig spilt, og hvem vant? Ved delt førsteplass avgjør verten (tom streng). King of the table avsluttes av verten. */
 export function finished(t: Tournament): string {
   if (t.format === 'knockout') {
     const last = t.matches[t.matches.length - 1];
     return last ? winnerOf(t, last) : '';
   }
-  if (t.format === 'roundrobin') return t.matches.length && t.matches.every(m => m.winner) ? standings(t)[0]?.id ?? '' : '';
+  if (t.format === 'roundrobin') {
+    if (!t.matches.length || !t.matches.every(m => m.winner)) return '';
+    const top = leaders(t);
+    return top.length === 1 ? top[0].id : '';
+  }
   return '';
 }
 
