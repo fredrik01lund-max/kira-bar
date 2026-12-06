@@ -40,12 +40,22 @@ const ALT: Record<string, string> = {
   'd-sex-on-the-beach': 'A red Sex on the Beach with orange, on the edge of the pool table at Kira',
   'sport-shot': 'A guest lining up a shot at the pool table at Kira, with the dragon mural behind',
   'sport-group': 'Guests and Pim gathered around the pool table at Kira, holding trays of shots',
+  'ev-birthday': 'A guest in a white party dress at Kira, with pink balloons and a Happy Birthday banner',
+  'ev-halloween': 'Guests in Halloween costumes by the pool table at Kira',
+  'ev-match': 'Guests in football shirts watching a match on the big screen at Kira',
+  'ev-songkran': 'Songkran outside Kira on Main Road, with buckets, water pistols and powder',
+  'ev-halloween-dance': 'Guests in costumes dancing in front of the dragon mural at Kira',
+  'ev-games': 'Guests playing chess at the tables in front of the bar at Kira',
   'sport-dart': 'The dartboard at Kira under a lamp, with paper fans on the wall',
   'sport-backgammon': 'A wooden backgammon board with dice on a table at Kira',
   'sport-chess': 'A chess board and a four in a row game on a table, the pool table and a TV with sport behind',
 };
 /** Bilder som ikke kommer fra bildeskriptene: bredde og høyde. */
-const EXTRA: Record<string, [number, number]> = { 'sport-shot': [1600, 1200], 'sport-group': [1600, 1200], 'sport-dart': [900, 1200], 'sport-backgammon': [1200, 900], 'sport-chess': [1200, 900] };
+const EXTRA: Record<string, [number, number]> = { 'sport-shot': [1600, 1200], 'sport-group': [1600, 1200], 'sport-dart': [900, 1200], 'ev-birthday': [647, 1400], 'ev-halloween': [1050, 1400], 'ev-match': [1400, 1050], 'ev-songkran': [1400, 1050], 'ev-halloween-dance': [1050, 1400], 'ev-games': [1400, 1050], 'sport-backgammon': [1200, 900], 'sport-chess': [1200, 900] };
+/** Festsnora på Events: bilder fra kvelder hos Kira som henger på en lysslynge og kan sveipes sidelengs. */
+const PARTY: [string, string][] = [['ev-birthday', 'Birthday'], ['ev-halloween', 'Halloween'], ['ev-match', 'Match night'], ['ev-songkran', 'Songkran on Main Road'], ['ev-halloween-dance', 'Dancing on Halloween'], ['ev-games', 'Chess at the bar']];
+const party = () => `<ul class="v-party" aria-label="Photos from nights at Kira">${PARTY.map(([n, t], i) =>
+  `<li style="--r:${[-3, 2.5, -1.5, 3, -2.5, 2][i]}deg;--d:${i * -0.9}s"><button class="v-snap" type="button" data-pic="${t}" data-full="${full(n)}" aria-label="See the photo: ${t}">${pic(n)}<span>${t}</span></button></li>`).join('')}</ul>`;
 /** Et bilde festet på oppslagstavla, med nål og en kort tekst skrevet på papiret. */
 const pin = (name: string, text: string, cls: string) =>
   `<button class="v-pin ${cls}" type="button" data-pic="${text}" data-full="${full(name)}" aria-label="See the photo: ${text}">${pic(name)}<span>${text}</span></button>`;
@@ -188,6 +198,7 @@ export function plainHTML(canTry3D: boolean) {
     <section id="s6" class="v-screen">${cap('room-full', '50% 50%')}
       <div class="v-sheet">${tabs('s6')}
         <h2 tabindex="-1">Events</h2>
+        ${party()}
         <div class="v-cards">
           <section>
             <h3>Birthdays</h3>

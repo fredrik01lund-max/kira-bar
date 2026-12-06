@@ -347,6 +347,19 @@ body.plain #c, body.plain #ui { display: none; }
   #plain .v-pin span { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { #plain .v-pin { transition: none; } }
+/* Festsnora på Events: en lysslynge tvers over, bildene henger i klyper og gynger litt i utakt, sveipes sidelengs */
+#plain .v-party { position: relative; display: flex; gap: 18px; margin: 18px -22px 22px; padding: 30px 22px 34px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 22px; scrollbar-width: none;
+  background: radial-gradient(circle, #ffe39a 0 3px, rgba(255, 210, 120, .35) 4px, transparent 9px) 0 6px / 64px 18px repeat-x, linear-gradient(#e8dcc0, #e8dcc0) 0 14px / 100% 1.5px no-repeat; background-attachment: local; }
+#plain .v-party::-webkit-scrollbar { display: none; }
+#plain .v-party li { flex: none; scroll-snap-align: start; }
+#plain .v-snap { position: relative; display: block; margin: 0; padding: 7px 7px 6px; border: 0; background: #f7f3ea; border-radius: 3px; cursor: zoom-in; text-align: center;
+  box-shadow: 0 14px 24px rgba(0, 0, 0, .5), 0 2px 4px rgba(0, 0, 0, .3); transform-origin: 50% -12px; rotate: var(--r); animation: v-sway 5s ease-in-out var(--d) infinite alternate; -webkit-tap-highlight-color: transparent; }
+#plain .v-snap img { display: block; width: auto; max-width: none; height: 210px; border-radius: 2px; background: #1c4467; }
+#plain .v-snap span { display: block; max-width: 220px; margin: 0 auto; padding: 6px 2px 1px; font: italic 600 13px/1.2 Georgia, "Times New Roman", serif; color: #33302a; }
+#plain .v-snap::before { content: ""; position: absolute; left: 50%; top: -15px; width: 12px; height: 26px; margin-left: -6px; border-radius: 3px; background: linear-gradient(90deg, #b88a55, #d9b07a 50%, #b88a55); box-shadow: 0 2px 4px rgba(0, 0, 0, .45); z-index: 2; }
+#plain .v-snap:active { scale: .98; }
+@media (prefers-reduced-motion: reduce) { #plain .v-snap { animation: none; } }
+@media (min-width: 900px) { #plain .v-party { margin: 22px 0 26px; padding: 32px 4px 36px; gap: 24px; scroll-padding: 0 4px; } #plain .v-snap img { height: 250px; } }
 
 /* Overskriften får fokus når en skjerm åpnes (for skjermlesere), men skal ikke få ramme rundt seg. */
 #plain [tabindex="-1"]:focus { outline: none; }
