@@ -93,6 +93,7 @@ export function plainHTML(canTry3D: boolean) {
   const favourites = MENU.slice(0, 2).flatMap(g => g.items.filter(i => i.pick));
   return `
     <a class="p-skip" href="#nav">Skip to content</a>
+    ${canTry3D ? '<a class="v-to3d" href="/">Experience Kira</a>' : ''}
     <div class="v-home" id="top">
       <div class="v-wall"><picture><source media="(min-width: 900px)" srcset="${base()}img/real/bg-pool-wide.webp" width="${DIMS2['bg-pool-wide'][0]}" height="${DIMS2['bg-pool-wide'][1]}">${pic('bg-pool', 'first')}</picture></div>
       <header class="v-head">

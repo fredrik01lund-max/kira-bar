@@ -252,7 +252,7 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 #strip-act.two .btn { padding-left: 8px; padding-right: 8px; }
 
 /* ---------- Knappene i samme materiale som rommet: neon ute, blanke kuler inne ---------- */
-/* «Enter playful website» er et neonrør på mørkt glass. Slukket til døra er klar, så tennes det med et flimmer. */
+/* «Experience Kira» er et neonrør på mørkt glass. Slukket til døra er klar, så tennes det med et flimmer. */
 #enter { font: italic 700 25px/1 var(--serif); letter-spacing: .02em; padding: 14px 40px 16px; color: #fff4e8; background: rgba(9, 12, 34, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 2px solid #ffc29c;
   text-shadow: 0 0 5px #ff9a5c, 0 0 14px #ff5a1f, 0 0 32px rgba(255, 90, 31, .75);
   box-shadow: 0 0 5px #ff9a5c, 0 0 16px rgba(255, 90, 31, .8), 0 0 44px rgba(255, 90, 31, .42), inset 0 0 7px rgba(255, 154, 92, .75), inset 0 0 22px rgba(255, 90, 31, .3), 0 12px 26px rgba(0, 0, 0, .45);
@@ -362,7 +362,7 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 420px; margin: 0 auto; align-items: start; }
 #choices > div { display: grid; gap: 8px; justify-items: stretch; }
 #choices small { font-size: 11.5px; line-height: 1.35; letter-spacing: .1em; text-transform: uppercase; color: #e6e9f5; text-shadow: 0 1px 6px #000; }
-#enter, #normal { display: flex; align-items: center; justify-content: center; min-height: 64px; margin: 0; padding: 9px 10px 11px; font: italic 700 19px/1.12 var(--serif); white-space: normal; text-wrap: balance; }
+#enter, #normal { display: flex; align-items: center; justify-content: center; min-height: 68px; margin: 0; padding: 9px 10px 11px; font: italic 700 19px/1.12 var(--serif); white-space: normal; text-wrap: balance; }
 #normal { text-decoration: none; color: #f2f6ff; background: rgba(9, 12, 34, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 2px solid #c9dcff;
   text-shadow: 0 0 5px #8fb6ff, 0 0 14px #3f7dff, 0 0 32px rgba(63, 125, 255, .75);
   box-shadow: 0 0 5px #8fb6ff, 0 0 16px rgba(63, 125, 255, .8), 0 0 44px rgba(63, 125, 255, .42), inset 0 0 7px rgba(143, 182, 255, .75), inset 0 0 22px rgba(63, 125, 255, .3), 0 12px 26px rgba(0, 0, 0, .45);
@@ -389,3 +389,13 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 .btn.small:hover, .btn.ghost.dark:hover { transform: translateY(-1px); }
 .btn.small:hover { background: #c44a8e; }
 .btn.small:active, .btn.ghost.dark:active { transform: scale(.97); box-shadow: 0 1px 2px rgba(120, 30, 80, .2); }
+
+/* Bytte til den vanlige nettsiden, alltid synlig inne i baren, ved siden av menyknappen. Plommefarget, i Extreme-utgavens eget språk. */
+#to-normal { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 68px; height: 46px; display: none; align-items: center; padding: 0 16px; border-radius: 99px; font: 600 15px/1 var(--sans); color: #fff; text-decoration: none; white-space: nowrap;
+  background: rgba(11, 16, 48, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .22); box-shadow: 0 6px 16px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .18); transition: background .15s, transform .12s; }
+body.inside #to-normal { display: inline-flex; }
+#to-normal:hover { background: rgba(11, 16, 48, .7); }
+#to-normal:active { transform: scale(.95); }
+#to-normal:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
+/* På smale telefoner tar lenken plassen til navnet øverst; Kira-skiltet står jo i rommet. */
+@media (max-width: 479px) { body.inside #brand { opacity: 0; } }

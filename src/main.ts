@@ -664,13 +664,13 @@ addEventListener('kira-pim-feil', () => {
   if (document.getElementById('pim-late')) return;
   const box = document.createElement('p');
   box.id = 'pim-late';
-  box.innerHTML = 'Pim is not loading on this connection. <button type="button">Try again</button> <a href="/all/">Normal website</a>';
+  box.innerHTML = 'Pim is not loading on this connection. <button type="button">Try again</button> <a href="/all/">Website</a>';
   box.querySelector('button')!.addEventListener('click', () => location.reload());
   $('ui').append(box);
 });
 addEventListener('kira-pim-ok', () => document.getElementById('pim-late')?.remove());
 const enterBtn = $<HTMLButtonElement>('enter');
-enterBtn.textContent = 'Enter playful website';
+enterBtn.textContent = 'Experience Kira';
 enterBtn.disabled = false;
 enterBtn.addEventListener('click', goInside);
 addEventListener('pointerdown', wake, { capture: true });

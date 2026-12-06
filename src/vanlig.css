@@ -294,3 +294,13 @@ body.plain #c, body.plain #ui { display: none; }
   #plain .v-front { max-width: 720px !important; }
   #plain .v-foot { padding: 30px clamp(28px, 4vw, 72px); }
 }
+
+/* Bytte til den lekne 3D-utgaven: på forsiden til høyre under åpningstiden, på de andre skjermene øverst til høyre (Back står til venstre). */
+#plain { position: relative; }
+#plain .v-to3d { position: absolute; right: 12px; top: 168px; z-index: 7; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 99px; background: rgba(7, 22, 38, .72); border: 1.5px solid var(--v-gold); color: #fff; font: 700 15px/1 var(--v-font); text-decoration: none; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
+#plain .v-to3d:active { transform: scale(.96); }
+#plain:not([data-view="home"]) .v-to3d { top: 14px; }
+@media (min-width: 900px) {
+  #plain .v-to3d { top: 112px; right: clamp(28px, 4vw, 72px); min-height: 48px; font-size: 17px; padding: 0 20px; }
+  #plain:not([data-view="home"]) .v-to3d { top: 26px; right: 26px; }
+}

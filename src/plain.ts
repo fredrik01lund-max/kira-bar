@@ -20,7 +20,7 @@ export async function renderPlain(canTry3D: boolean) {
   const root = document.getElementById('plain')!;
   root.hidden = false;
   if (!root.querySelector('.v-home')) root.innerHTML = (await import('./plain-html')).plainHTML(canTry3D);
-  else if (!canTry3D) root.querySelector('.v-3d')?.parentElement?.remove();
+  else if (!canTry3D) { root.querySelector('.v-3d')?.parentElement?.remove(); root.querySelector('.v-to3d')?.remove(); }
   // Hvert steg for seg: stopper ett i en gammel nettleser, skal de andre fortsatt virke.
   const steps: (() => void)[] = [
     () => views(root), () => openNow(root), () => menu(root), () => photos(root), () => retry(root), () => starter(root),
