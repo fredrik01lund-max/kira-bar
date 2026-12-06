@@ -67,28 +67,28 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </section>
 
-    <section class="k-intro">
-      <p class="k-big">A local sports bar for family and friends, where visitors and people who live here sit at the same bar.</p>
-      <ul class="k-facts">
-        <li>Pool table and darts</li>
-        <li>Cocktails made by hand</li>
-        <li>Food from Pim's kitchen</li>
-        <li>Sport on the screens</li>
-      </ul>
-      <div class="k-pair">
-        ${real('room-mural', 'Tables with green chairs in front of the jungle mural at Kira')}
-        ${real('room-evening', 'Guests standing by the tables at Kira, under paper umbrellas in the ceiling')}
+    <section class="k-sec k-intro">
+      <figure class="k-main">${real('room-mural', 'Tables with green chairs in front of the jungle mural at Kira')}</figure>
+      <div class="k-panel">
+        <p class="k-big">A local sports bar for family and friends, where visitors and people who live here sit at the same bar.</p>
+        <ul class="k-facts">
+          <li>Pool table and darts</li>
+          <li>Cocktails made by hand</li>
+          <li>Food from Pim's kitchen</li>
+          <li>Sport on the screens</li>
+        </ul>
       </div>
+      <div class="k-extra">${real('room-evening', 'Guests standing by the tables at Kira, under paper umbrellas in the ceiling')}</div>
     </section>
 
-    <section id="s2" class="k-sec k-drinks">
-      <div class="k-lede">
-        <h2>Cocktails</h2>
+    <section id="s2" class="k-sec k-tall k-drinks">
+      <h2>Cocktails</h2>
+      <figure class="k-main">${real('drink-passion', 'A yellow cocktail with passion fruit and mint on the bar at Kira')}</figure>
+      <div class="k-panel">
         <p class="k-sub">Thai ingredients, mixed when you order</p>
-        <p>Cocktails made by hand with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>
+        <p class="k-big">Cocktails made by hand with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>
       </div>
-      <div class="k-shots">
-        ${real('drink-passion', 'A yellow cocktail with passion fruit and mint on the bar at Kira')}
+      <div class="k-extra">
         ${real('drink-green', 'A green cocktail in a martini glass on the bar at Kira')}
         ${real('drink-sour', 'A cocktail with white foam in a stemmed glass at Kira')}
         ${real('drink-gin', 'A drink over ice in front of gin bottles at Kira')}
@@ -100,19 +100,19 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </section>
 
-    <section id="s3" class="k-sec k-food">
+    <section id="s3" class="k-sec k-flip k-food">
       <h2>Food</h2>
-      <div class="k-plates">
-        ${real('food-5', 'Several dishes on a set table at Kira')}
-        ${real('food-2', 'A bowl of soup with prawns from the kitchen at Kira')}
-        ${real('food-1', 'A plate from the kitchen at Kira, with tomatoes, nuts and herbs')}
-        ${real('food-3', 'A seafood salad from the kitchen at Kira')}
-      </div>
-      <div class="k-text">
+      <figure class="k-main">${real('food-5', 'Several dishes on a set table at Kira')}</figure>
+      <div class="k-panel">
         <p class="k-big">Pim does the cooking herself.</p>
         <p>She has worked in and run restaurants in Oslo, with food from many different countries. At Kira, food is mostly served in the daytime.</p>
         <p>There is no food menu online yet. <b>Ask Pim what she is cooking today.</b></p>
         <p class="k-links">${tel()}</p>
+      </div>
+      <div class="k-extra">
+        ${real('food-2', 'A bowl of soup with prawns from the kitchen at Kira')}
+        ${real('food-1', 'A plate from the kitchen at Kira, with tomatoes, nuts and herbs')}
+        ${real('food-3', 'A seafood salad from the kitchen at Kira')}
       </div>
       <div class="k-caps">
         ${old('food-table.jpg', 'A table set with several dishes at Kira', "From Pim's kitchen.", 675, 900)}
@@ -121,8 +121,9 @@ export function plainHTML(canTry3D: boolean) {
     </section>
 
     <section id="s1" class="k-sec k-pool">
-      <div class="k-text">
-        <h2>Pim &amp; pool</h2>
+      <h2>Pim &amp; pool</h2>
+      <figure class="k-main">${real('pool-game', 'A game of pool at Kira in the evening, seen across the second table')}</figure>
+      <div class="k-panel">
         <p class="k-big">Pim runs Kira. She mixes the cocktails and cooks the food, and when the bar is quiet she will ask if you want a game of pool.</p>
         <p>Say yes. She looks sweet and innocent, but she will most likely beat you.</p>
         <ul class="k-list">
@@ -132,17 +133,16 @@ export function plainHTML(canTry3D: boolean) {
         </ul>
         <p class="k-note">Before Samui, Pim worked in and ran restaurants in Oslo, Norway.</p>
       </div>
-      ${real('pool-game', 'A game of pool at Kira in the evening, seen across the second table', 'k-a')}
-      ${real('pool-drink', 'A cocktail standing on the edge of the pool table at Kira', 'k-b')}
-      ${real('darts', 'The dartboard on the wall at Kira', 'k-c')}
+      <div class="k-extra">
+        ${real('pool-drink', 'A cocktail standing on the edge of the pool table at Kira')}
+        ${real('darts', 'The dartboard on the wall at Kira')}
+      </div>
     </section>
 
     <section id="s4" class="k-sec k-sport">
-      <div class="k-lede">
-        <h2>Sport</h2>
+      <h2>Sport</h2>
+      <div class="k-board">
         <p class="k-sub">Today's big matches. Ask Pim to put yours on</p>
-      </div>
-      <div class="k-text">
         <div data-matches></div>
         <p>Want one of these on the screen, or a match that is not on the list? Tell Pim.</p>
         <p class="k-links">${out(INFO.messenger, 'Message Pim')} ${tel('Call Pim')}</p>
@@ -150,10 +150,10 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </section>
 
-    <section id="s6" class="k-sec k-events">
+    <section id="s6" class="k-sec k-flip k-events">
       <h2>Events</h2>
-      ${real('room-full', 'A full room at Kira in the evening, with guests at the tables and the bar behind')}
-      <dl>
+      <figure class="k-main">${real('room-full', 'A full room at Kira in the evening, with guests at the tables and the bar behind')}</figure>
+      <dl class="k-panel">
         <dt>Birthdays</dt>
         <dd>
           <p>You can celebrate your birthday at Kira.</p>
@@ -177,9 +177,9 @@ export function plainHTML(canTry3D: boolean) {
     </section>
 
     <section id="s8" class="k-sec k-find">
-      <img src="${base()}img/front-night.jpg" alt="The front of Kira Bar &amp; Restaurant at night" loading="lazy" decoding="async" width="900" height="457">
-      <div class="k-text">
-        <h2>Find us</h2>
+      <h2>Find us</h2>
+      <figure class="k-main"><img src="${base()}img/front-night.jpg" alt="The front of Kira Bar &amp; Restaurant at night" loading="lazy" decoding="async" width="900" height="457"></figure>
+      <div class="k-panel">
         <p class="k-sub">Main Road in Bophut, look for the blue neon sign</p>
         <address>${INFO.address.map(esc).join('<br>')}</address>
         <p><b>Open ${INFO.hours}</b><br><a href="${INFO.phoneHref}">${INFO.phone}</a></p>
