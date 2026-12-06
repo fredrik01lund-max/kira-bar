@@ -310,3 +310,6 @@ body.plain #c, body.plain #ui { display: none; }
   #plain .v-to3d { top: 112px; right: clamp(28px, 4vw, 72px); min-height: 48px; font-size: 17px; padding: 0 20px; }
   #plain:not([data-view="home"]) .v-to3d { top: 26px; right: 26px; }
 }
+
+/* Overskriften får fokus når en skjerm åpnes (for skjermlesere), men skal ikke få ramme rundt seg. */
+#plain [tabindex="-1"]:focus { outline: none; }

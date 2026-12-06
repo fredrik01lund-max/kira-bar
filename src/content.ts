@@ -58,22 +58,22 @@ export const MENU: Group[] = [
   {
     title: 'Premium cocktails',
     items: [
-      { name: 'Gin & Tonic', p: 180, note: 'Base price. Or pick your own gin and tonic: 80 + your gin (6 cl).' },
+      { name: 'Gin & Tonic', p: 200, note: 'Base price. Or pick your own gin and tonic: 80 + your gin (6 cl).' },
       { name: 'Mojito', p: 200, note: 'Classic, mango, strawberry or passion fruit' },
       { name: 'Kira Fire Garden', p: 200, note: 'Chilli rum, lemongrass syrup, citrus juice, pink Smirnoff', pick: true },
       { name: 'Pornstar Martini', p: 250, note: 'Vodka, vanilla, fresh passion fruit, citrus', pick: true },
       { name: 'Amaretto Sour', p: 250, note: 'Disaronno, fresh lime, syrup, egg white', pick: true },
       { name: 'Whiskey Sour', p: 250, note: 'Whiskey, fresh lime, syrup, egg white' },
-      { name: 'Old Fashioned', p: 250, note: 'Premium whiskey, brown sugar, bitters, orange peel' },
+      { name: 'Old Fashioned', p: 300, note: 'Premium whiskey, brown sugar, bitters, orange peel' },
     ],
   },
   {
     title: 'Kira cocktails',
     items: [
       { name: 'Cuba Libre', p: 180 },
-      { name: 'Sex on the Beach', p: 190, pick: true },
-      { name: 'Mai Tai', p: 190, pick: true },
-      { name: 'Vodka Red Bull', p: 160 },
+      { name: 'Sex on the Beach', p: 200, pick: true },
+      { name: 'Mai Tai', p: 200, pick: true },
+      { name: 'Vodka Red Bull', p: 250 },
       { name: 'Piña Colada', p: 200 },
       { name: 'Blue Hawaii', p: 200 },
       { name: 'Margarita', p: 200, note: 'Spicy or normal', pick: true },
@@ -91,14 +91,14 @@ export const MENU: Group[] = [
     title: 'Gin',
     items: [
       { name: "Gilbey's", p: 150 }, { name: "Gordon's", p: 180 }, { name: 'Bombay Sapphire', p: 200 },
-      { name: 'Tanqueray', p: 250 }, { name: 'The Botanist Islay', p: 280, pick: true }, { name: "Hendrick's", p: 280 },
+      { name: 'Tanqueray', p: 250 }, { name: 'The Botanist Islay', p: 280, pick: true }, { name: "Hendrick's", p: 300 },
       { name: 'Roku Gin (Japan)', p: 300 }, { name: "Hendrick's Grand Cabaret", p: 300, pick: true },
     ],
   },
   {
     title: 'Whiskey',
     items: [
-      { name: 'Hong Thong', p: 130, pick: true }, { name: 'Johnnie Walker Black Label', p: 180 }, { name: 'Jameson', p: 200 },
+      { name: 'Hong Thong', p: 130, pick: true }, { name: 'Johnnie Walker Black Label', p: 260 }, { name: 'Jameson', p: 200 },
       { name: "Jack Daniel's", p: 200 }, { name: 'Chivas Regal', p: 250 }, { name: 'Monkey Shoulder', p: 270, pick: true },
     ],
   },
