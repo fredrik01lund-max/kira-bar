@@ -4,7 +4,7 @@ import { showMatches } from './matches';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const ext = (href: string, label: string, cls = 'btn ghost dark') => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${label}</a>`;
-const call = (label = `Call ${INFO.phone}`) => `<a class="btn small" href="${INFO.phoneHref}">${label}</a>`;
+const call = (label = 'Call') => `<a class="btn small" href="${INFO.phoneHref}">${label}</a>`;
 const msg = (label = 'Message Pim') => ext(INFO.messenger, label, 'btn small');
 const photo = (file: string, alt: string, cap: string) =>
   `<figure><img src="${import.meta.env.BASE_URL}img/${file}" alt="${esc(alt)}" loading="lazy" width="675" height="900"><figcaption>${esc(cap)}</figcaption></figure>`;
@@ -68,12 +68,12 @@ const BODY: Record<number, () => string> = {
       <li>Quiz night</li>
       <li>Karaoke</li>
     </ul>
-    <div class="actions">${ext(INFO.facebook, 'This week on Facebook', 'btn small')}${call()}</div>`,
+    <div class="actions">${ext(INFO.facebook, 'Facebook', 'btn small')}${call()}</div>`,
   8: () => `
     <p class="${openClass()}" data-open>${openText()}</p>
     <address>${INFO.address.map(esc).join('<br>')}</address>
     <p><b>Open ${INFO.hours}</b><br><a href="${INFO.phoneHref}">${INFO.phone}</a></p>
-    <div class="actions">${ext(INFO.maps, 'Open in Google Maps', 'btn small')}${call('Call')}${ext(INFO.facebook, 'Facebook')}</div>
+    <div class="actions">${ext(INFO.maps, 'Google Maps', 'btn small')}${call('Call')}${ext(INFO.facebook, 'Facebook')}</div>
     <figure class="wide"><img src="${import.meta.env.BASE_URL}img/front-night.jpg" alt="The front of Kira Bar &amp; Restaurant at night" loading="lazy" width="900" height="457"><figcaption>Look for the blue neon sign on Main Road.</figcaption></figure>
     <p class="fine">Outdoor seating. Kids are welcome.</p>
     <p class="fine">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <a href="${import.meta.env.BASE_URL}licenses.txt">Credits</a></p>
@@ -93,14 +93,14 @@ const menuCard = () => `
  */
 export type Stop = { alt?: string; label: string; kind: 'page' | 'link' | 'table' | 'starter' | 'contact'; href?: string };
 export const STOPS: Record<number, Stop> = {
-  1: { label: 'Challenge Pim', kind: 'table' },
+  1: { label: 'Play Pim', kind: 'table' },
   2: { label: 'Menu', kind: 'page', alt: 'Mix me one' },
-  3: { label: 'See the food', kind: 'page' },
-  4: { label: 'Matches today', kind: 'page' },
-  5: { label: 'Give me a starter', kind: 'starter' },
+  3: { label: 'Food', kind: 'page' },
+  4: { label: 'Matches', kind: 'page' },
+  5: { label: 'Starter', kind: 'starter' },
   6: { label: 'Message Pim', kind: 'contact', href: INFO.messenger },
-  7: { label: 'This week on Facebook', kind: 'link', href: INFO.facebook },
-  8: { label: 'Map, hours and phone', kind: 'page' },
+  7: { label: 'Facebook', kind: 'link', href: INFO.facebook },
+  8: { label: 'Map', kind: 'page' },
 };
 /** Velg en cocktail som Pim lager mens du ser på (de to cocktailgruppene i menyen). */
 export const mixBody = () => `

@@ -372,9 +372,14 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 #pim-late { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 40; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 10px 14px; background: rgba(10, 12, 24, .88); color: #fff; font: 400 15px/1.4 var(--sans); text-align: center; border-radius: 12px; pointer-events: auto; }
 #pim-late button, #pim-late a { font: inherit; font-weight: 700; color: #fff; background: none; border: 0; padding: 8px 6px; text-decoration: underline; cursor: pointer; }
 
-/* Knappene på de lyse feltene: flate, i samme høyde, form og farger som pilknappene og overskriften */
-.btn.small, .btn.ghost.dark { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0 22px; font: italic 700 18px/1 var(--serif); letter-spacing: .01em; box-shadow: none; border: 0; text-decoration: none; }
-.btn.small { background: var(--blekk); color: var(--krem); }
-.btn.ghost.dark { background: #f0dfbd; color: var(--blekk); }
-.btn.small:hover, .btn.ghost.dark:hover { transform: none; background: var(--lampe); color: #fff; }
-.btn.small:active, .btn.ghost.dark:active { transform: scale(.97); box-shadow: none; }
+/*
+ * Knappene på de lyse feltene: tydelige trykknapper. Samme høyde som pilknappene, fet skrift,
+ * en mørkere kant under (som gir etter når du trykker) og en pil som viser at de fører et sted.
+ */
+.btn.small, .btn.ghost.dark { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; font: 800 17px/1 var(--sans); letter-spacing: .01em; text-decoration: none; border-radius: 14px; transition: transform .08s, box-shadow .08s; }
+.btn.small { background: var(--lampe); color: #fff; border: 0; box-shadow: 0 4px 0 #b23f0f; }
+.btn.ghost.dark { background: #fff; color: var(--blekk); border: 2px solid var(--blekk); box-shadow: 0 4px 0 var(--blekk); }
+.btn.small::after { content: "›"; font-size: 22px; line-height: .8; margin-top: -2px; }
+.btn.small:hover, .btn.ghost.dark:hover { transform: translateY(-1px); }
+.btn.small:active { transform: translateY(4px); box-shadow: 0 0 0 #b23f0f; }
+.btn.ghost.dark:active { transform: translateY(4px); box-shadow: 0 0 0 var(--blekk); }
