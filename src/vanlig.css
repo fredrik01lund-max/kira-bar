@@ -62,6 +62,8 @@ body.plain #c, body.plain #ui { display: none; }
   #plain .k-top nav a { padding: 0 9px; }
 }
 
+@media (max-width: 400px) { #plain .k-mark { font-size: 18px; } #plain .k-tel { font-size: 13.5px; letter-spacing: .03em; } .k-top { gap: 0 10px; } }
+
 /*
  * Overskrifter som ligger halvveis inn på bildet. mix-blend-mode: difference gjør bokstavene lyse på mørkt
  * og mørke på lyst, så de kan leses uansett hva bildet viser bak.
