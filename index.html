@@ -40,14 +40,23 @@
       <button id="sound" role="switch" aria-checked="true"><span>Sound</span><i class="tog" aria-hidden="true"><span class="ball"></span></i></button>
       <button id="music" role="switch" aria-checked="false"><span>Music</span><i class="tog" aria-hidden="true"><span class="ball"></span></i></button>
       <button id="install" data-install hidden><span class="ball app" aria-hidden="true"></span><span>Get the app</span></button>
-      <a href="/all/">Everything on one page</a>
+      <a href="/all/">Normal website</a>
     </div>
 
     <section id="street-ui">
       <h1 class="sr">Kira Bar &amp; Restaurant</h1>
       <p class="eyebrow">Bophut, Koh Samui</p>
       <p id="open-chip" class="chip"></p>
-      <button id="enter" class="btn" disabled>Opening the door</button>
+      <div id="choices">
+        <div>
+          <button id="enter" class="btn" disabled>Opening the door</button>
+          <small>Extreme website</small>
+        </div>
+        <div>
+          <a id="normal" class="btn" href="/all/">Normal website</a>
+          <small>Menu, photos and map</small>
+        </div>
+      </div>
     </section>
 
     <section id="table-ui" class="off">

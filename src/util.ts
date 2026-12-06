@@ -21,17 +21,4 @@ export const easeOutBack = (t: number) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * M
 export const mat = (color: string, o: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
 
-/** Klokka på Koh Samui som desimaltall (15.5 = 15:30). ?time=23 overstyrer, for testing. */
-export function samuiHour(): number {
-  const o = new URLSearchParams(location.search).get('time');
-  if (o !== null && o !== '' && !isNaN(+o)) return +o;
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false,
-  }).formatToParts(new Date());
-  const h = +parts.find(p => p.type === 'hour')!.value % 24;
-  const m = +parts.find(p => p.type === 'minute')!.value;
-  return h + m / 60;
-}
-
-/** Åpent 14:00–02:00 hver dag (går over midnatt). */
-export const isOpen = (h: number) => h >= 14 || h < 2;
+export { samuiHour, isOpen } from './tid';

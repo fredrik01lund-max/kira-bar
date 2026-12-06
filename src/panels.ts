@@ -1,5 +1,5 @@
 import { INFO, MENU, SECTIONS, STARTERS, type Group } from './content';
-import { samuiHour, isOpen } from './util';
+import { samuiHour, isOpen } from './tid';
 import { showMatches } from './matches';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

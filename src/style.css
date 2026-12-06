@@ -411,3 +411,85 @@ body.plain { overflow: visible; }
 #menu .ball.app { border-radius: 8px; background: url(/icons/icon-192.png) center / cover; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
 #install-tip { margin: 6px 12px 2px; font: 400 14px/1.4 var(--sans); color: #5f4c3b; }
 .p-foot #install-tip { color: #cfd8ff; }
+
+/* To valg på gata: 3D-utgaven («Extreme website») og den vanlige nettsiden */
+#choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 420px; margin: 0 auto; align-items: start; }
+#choices > div { display: grid; gap: 8px; justify-items: stretch; }
+#choices small { font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; color: #dfe6ff; text-shadow: 0 1px 6px #000; }
+#choices > div:first-child small { color: var(--gull); }
+#enter, #normal { display: block; margin: 0; padding: 14px 6px 16px; font: italic 700 19px/1 var(--serif); white-space: nowrap; }
+#normal { text-decoration: none; color: #eef2ff; background: rgba(9, 12, 34, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 2px solid rgba(223, 230, 255, .75); box-shadow: 0 12px 26px rgba(0, 0, 0, .45); }
+#normal:hover { filter: brightness(1.15); }
+@media (max-width: 350px) { #enter, #normal { font-size: 18px; } }
+
+/* ---------- Den vanlige nettsiden (/all/): tradisjonell, bygget rundt ekte bilder ---------- */
+body.plain { background: #f7f1e6; color: var(--blekk); }
+#plain { max-width: none; padding: 0; }
+#plain a { color: #8a3f12; }
+.w-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; padding: 8px 16px; background: rgba(13, 16, 38, .96); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 2px 14px rgba(0, 0, 0, .3); }
+#plain .w-logo { flex: none; font: 700 21px/1 var(--serif); color: #fff; text-decoration: none; min-height: 44px; display: inline-flex; align-items: baseline; gap: 6px; padding-top: 12px; }
+.w-logo i { font-size: 13px; color: var(--neon); }
+.w-nav nav { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; justify-content: flex-end; }
+.w-nav nav::-webkit-scrollbar { display: none; }
+#plain .w-nav nav a { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 11px; color: #e9ecff; text-decoration: none; font-weight: 600; font-size: 15px; border-radius: 8px; }
+#plain .w-nav nav a:hover { background: rgba(255, 255, 255, .12); }
+#plain .w-call { flex: none; color: #fff; font-size: 15px; padding: 9px 18px; box-shadow: none; min-height: 40px; display: inline-flex; align-items: center; }
+@media (max-width: 759px) {
+  .w-nav { flex-wrap: wrap; gap: 0 10px; padding: 4px 12px 0; }
+  .w-logo { flex: 1 !important; }
+  .w-nav nav { order: 3; flex: 0 0 100%; justify-content: flex-start; margin: 0 -12px; padding: 0 6px; border-top: 1px solid rgba(255, 255, 255, .12); }
+}
+
+.w-hero { position: relative; min-height: min(88vh, 760px); display: grid; align-items: end; color: #fff; background: #0d1026; overflow: hidden; }
+.w-hero picture, .w-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.w-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8, 10, 26, .92), rgba(8, 10, 26, .35) 55%, rgba(8, 10, 26, .15)); }
+.w-hero-in { position: relative; z-index: 1; text-align: center; padding: 40px 18px 34px; max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+.w-hero h1 { font: 700 clamp(42px, 10vw, 76px)/1 var(--serif); margin: 0 0 10px; text-shadow: 0 2px 18px rgba(0, 0, 0, .6); }
+.w-hero h1 i { display: block; font-size: .42em; color: var(--neon); margin-top: 6px; }
+.w-hero .tag { font: italic 400 clamp(19px, 3.4vw, 26px)/1.3 var(--serif); margin: 0 0 16px; color: #f4ecdf; }
+.w-hero .chip { background: rgba(11, 16, 48, .75); margin-bottom: 8px; }
+.w-hero .chip.open { color: var(--lime); }
+.w-hero .chip.closed { color: #ffb48a; }
+.w-hero .hours { margin: 0 0 18px; font-weight: 600; }
+#plain .w-hero .btn { color: #fff; }
+
+.w-sec { padding: 54px 18px; scroll-margin-top: 96px; }
+.w-sec > * { max-width: 1080px; margin-left: auto; margin-right: auto; }
+.w-alt { background: #fffaf1; border-top: 1px solid #eadfc9; border-bottom: 1px solid #eadfc9; }
+.w-head { text-align: center; margin-bottom: 26px; }
+.w-head h2, .w-intro h2 { font: 700 clamp(30px, 5vw, 44px)/1.1 var(--serif); margin: 0 0 6px; color: #3b2415; }
+.w-head p { margin: 0; font: italic 18px/1.3 var(--serif); color: var(--pasjon); }
+.w-head::after { content: ""; display: block; width: 64px; height: 3px; border-radius: 2px; background: var(--lampe); margin: 16px auto 0; }
+.w-narrow { max-width: 720px; }
+.w-split { display: grid; gap: 26px; align-items: center; }
+.w-split figure, .w-cards figure { margin: 0; }
+.w-split figure img { width: 100%; height: auto; max-height: 520px; object-fit: cover; border-radius: 6px; box-shadow: 0 18px 40px rgba(60, 36, 20, .25); }
+.w-split .w-head { text-align: left; margin-bottom: 16px; }
+.w-split .w-head::after { margin-left: 0; }
+.w-intro h2 { margin-bottom: 14px; }
+@media (min-width: 760px) {
+  .w-split { grid-template-columns: 1fr 1fr; gap: 48px; }
+  .w-split.flip figure { order: -1; }
+  .w-sec { padding: 76px 28px; scroll-margin-top: 60px; }
+}
+/* Bildestripe (cocktails) og bilderutenett (mat) */
+.w-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 62%; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; margin-bottom: 26px; scrollbar-width: thin; }
+.w-strip img { width: 100%; height: 340px; object-fit: cover; border-radius: 6px; scroll-snap-align: center; }
+.w-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 26px; }
+.w-grid img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 6px; }
+@media (min-width: 760px) {
+  .w-strip { grid-auto-columns: 1fr; overflow: visible; }
+  .w-strip img { height: 380px; }
+  .w-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+}
+.w-cards { display: grid; gap: 16px; }
+.w-cards article { background: #fff; border: 1px solid #eadfc9; border-radius: 8px; padding: 22px 22px 10px; scroll-margin-top: 96px; }
+.w-cards h3 { font: 700 24px/1.1 var(--serif); margin: 0 0 10px; color: #3b2415; }
+@media (min-width: 900px) { .w-cards { grid-template-columns: repeat(3, 1fr); align-items: start; } }
+#plain .w-sec figure img { border-radius: 6px; }
+#plain .p-foot { background: #0d1026; color: #cfd8ff; padding: 30px 18px 40px; margin: 0; }
+#plain .p-foot a { color: #fff; }
+
+#s2 .body > figure { display: none; } /* samme motiv som bildestripa over */
+#plain .p-foot .btn { padding: 12px 24px; white-space: normal; text-align: center; color: #fff; }
+@media (max-width: 759px) { #plain .w-nav nav a { padding: 0 8px; font-size: 14px; } }

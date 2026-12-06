@@ -1,0 +1,2 @@
+// Laget av scripts/ekte-bilder.mjs: bredde og høyde på de ekte bildene
+export const DIMS: Record<string, [number, number]> = {"hero-tall":[1000,1333],"hero-wide":[1600,1200],"room-mural":[1100,825],"pool-drink":[800,1067],"darts":[700,933],"drink-green":[700,1050],"drink-passion":[700,1054],"drink-sour":[700,1050],"drink-orange":[700,1243],"drink-gin":[700,975],"food-1":[700,933],"food-2":[700,933],"food-3":[700,933],"food-4":[700,933],"food-5":[700,933]};
