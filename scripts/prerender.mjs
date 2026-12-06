@@ -10,13 +10,17 @@ globalThis.document ??= { hidden: true, addEventListener() {}, documentElement: 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
-const { plainHTML } = await vite.ssrLoadModule('/src/plain.ts');
+const { plainHTML } = await vite.ssrLoadModule('/src/plain-html.ts');
 const { openText } = await vite.ssrLoadModule('/src/panels.ts');
 await vite.close();
 
 let body = plainHTML(true)
   .replaceAll(openText(), 'Open 14:00 to 02:00 every day')   // statusen settes riktig når siden lastes
   .replaceAll('src="./img/', 'src="/img/').replaceAll('href="./licenses', 'href="/licenses');
+
+// Bytter skjerm ut fra #-adressen og setter åpent/stengt etter klokka på Samui (UTC+7). Ligger i selve HTML-en og er skrevet
+// for gamle nettlesere, så menyen åpner seg selv om resten av skriptene ikke kommer fram. src/plain.ts tar over rulling og fokus når den er lastet.
+const ROUTER = `(function(){var r=document.getElementById('plain'),A={s7:'s6',s5:'s6'};function f(e){var h=location.hash.slice(1);r.setAttribute('data-view',/^s[123468]$/.test(h)?h:A[h]||'home');if(e&&!window.__kiraViews){var t=A[h]&&document.getElementById(h);if(t)t.scrollIntoView();else window.scrollTo(0,0)}}window.addEventListener('hashchange',f);f();var k=(new Date().getUTCHours()+7)%24,o=k>=14||k<2,b=r.querySelector('[data-open]');if(b){b.className=o?'open':'closed';b.textContent=o?'Open now until 02:00':'Opens at 14:00, Pim is asleep'}})();`;
 
 const url = 'https://kirabarrestaurant.com/all/';
 const title = 'Kira Bar &amp; Restaurant, Bophut Koh Samui: cocktail menu, prices, pool and sport';
@@ -27,8 +31,14 @@ let html = fs.readFileSync('dist/index.html', 'utf8')
   .replace(/(<link rel="canonical" href=")[^"]*/, `$1${url}`)
   .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
   .replaceAll('="./', '="/')
-  .replace('<main id="plain" hidden></main>', `<noscript><style>#plain[data-view] .v-home,#plain[data-view] .v-screen{display:block!important}</style></noscript><main id="plain" data-view="home">${body}</main>`);
-if (!html.includes('class="p-skip"')) throw new Error('fant ikke #plain');
+  // Siden skal virke før (og uten) det store skriptet: riktig utseende med en gang, og 3D-skallet er ikke med i denne fila.
+  .replace('<html lang="en">', '<html lang="en" class="plain">').replace('<body>', '<body class="plain">')
+  .replace(/<canvas id="c"[\s\S]*?(?=<main id="plain")/, '')
+  .replace(/<noscript><p[\s\S]*?<\/noscript>/, '')
+  .replace('<main id="plain" hidden></main>', `<noscript><style>#plain[data-view] .v-home,#plain[data-view] .v-screen{display:block!important}</style></noscript><main id="plain" data-view="home">${body}</main>
+  <script>${ROUTER}</script>`);
+for (const must of ['class="p-skip"', '<html lang="en" class="plain">', '<body class="plain">', ROUTER]) if (!html.includes(must)) throw new Error('mangler i /all/: ' + must.slice(0, 40));
+if (html.includes('id="ui"') || html.includes('<canvas')) throw new Error('3D-skallet ble med i /all/');
 fs.mkdirSync('dist/all', { recursive: true });
 fs.writeFileSync('dist/all/index.html', html);
 console.log('dist/all/index.html', Math.round(html.length / 1024) + ' kB');

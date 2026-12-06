@@ -54,14 +54,20 @@ export function pickMatches(feeds: (any | null)[], now: number): Match[] {
   return out.sort((a, b) => +b.live - +a.live || a.t - b.t || a.rank - b.rank).slice(0, TOTAL);
 }
 
+/** Én liga. Gir opp etter 8 sekunder, så et nett som henger ikke lar lista stå og vente for alltid. */
+function feed(url: string): Promise<any | null> {
+  const stop = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => stop?.abort(), 8000);
+  return fetch(url, stop ? { signal: stop.signal } : undefined).then(r => (r.ok ? r.json() : null)).catch(() => null).finally(() => clearTimeout(timer));
+}
+
 let cache: { at: number; list: Match[] } | null = null;
 export async function loadMatches(): Promise<Match[]> {
   const now = Date.now();
   if (cache && now - cache.at < 50e3) return cache.list;
   const test = (window as any).__matchFeed as undefined | (() => (any | null)[]); // bare til prøving
   const { ymd } = barNight(now);
-  const feeds = test ? test() : await Promise.all(LEAGUES.map(([id]) =>
-    fetch(`${FEED}${id}/scoreboard?dates=${ymd}`).then(r => (r.ok ? r.json() : null)).catch(() => null)));
+  const feeds = test ? test() : await Promise.all(LEAGUES.map(([id]) => feed(`${FEED}${id}/scoreboard?dates=${ymd}`)));
   if (feeds.every(f => !f)) throw new Error('no feed');
   cache = { at: now, list: pickMatches(feeds, now) };
   return cache.list;

@@ -17,12 +17,18 @@ const wantsPlain = new URLSearchParams(location.search).has('plain') || location
 let webgl = false;
 try { webgl = !!document.createElement('canvas').getContext('webgl2'); } catch { /* ingen WebGL */ }
 
-if (wantsPlain || !webgl) {
-  renderPlain(webgl);
-  refreshInstall();
-} else {
-  import('./main').then(refreshInstall, err => {
-    console.error(err);
-    renderPlain(false);
-  });
+/** Den vanlige siden. Kommer ikke innholdet fram (dårlig nett), sendes besøket til /all/, som har alt ferdig i HTML-en. */
+const plain = (can3D: boolean) => renderPlain(can3D).then(refreshInstall).catch(err => {
+  console.error(err);
+  if (!location.pathname.startsWith('/all')) location.replace('/all/');
+});
+
+if (wantsPlain || !webgl) plain(webgl);
+else import('./main').then(refreshInstall, err => { console.error(err); plain(false); });
+
+// Lagrer siden på telefonen (public/sw.js), så den åpner også når nettet er tregt eller borte. Ingenting sendes noe sted.
+// På egen maskin bare med ?sw, så andre prosjekter på samme port ikke får et gammelt lager i veien.
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' ? !local : local && new URLSearchParams(location.search).has('sw'))) {
+  addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* uten lager virker siden som før */ }); });
 }

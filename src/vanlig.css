@@ -3,7 +3,8 @@
  * Bakgrunnen er et ekte bilde fra Kira: en cocktail på kanten av det blå biljardbordet. Bildene henger i en lysslynge, slik papirlyktene henger i baren.
  * Forsiden er kort; hver del har sin egen skjerm som kommer opp som et ark. Stor skrift og store trykkflater.
  */
-html.plain { overflow: auto; height: auto; background: #0a1e33; }
+/* Sideveis rulling stoppes på html (virker i alle nettlesere); «clip» på #plain er for de nyere. */
+html.plain { overflow-x: hidden; overflow-y: auto; height: auto; background: #0a1e33; }
 body.plain { overflow: visible; height: auto; background: #0a1e33; }
 body.plain #c, body.plain #ui { display: none; }
 
@@ -80,7 +81,7 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-lan { justify-self: center; display: flex; flex-direction: column; align-items: center; margin-top: 14px; text-decoration: none; transform-origin: 50% 0; rotate: var(--r); animation: v-sway 4.2s ease-in-out var(--d) infinite alternate; -webkit-tap-highlight-color: transparent; }
 #plain .v-lan.v-l1 { margin-top: 25px; }
 #plain .v-lan::before { content: ""; width: 2px; height: var(--s); background: rgba(255, 255, 255, .8); }
-#plain .v-lan > span { display: block; width: var(--v-lan); height: var(--v-lan); border-radius: 50%; overflow: hidden; border: 4px solid #fff; box-shadow: 0 14px 30px rgba(0, 0, 0, .6); transition: transform .15s; }
+#plain .v-lan > span { background: #1c4467; display: block; width: var(--v-lan); height: var(--v-lan); border-radius: 50%; overflow: hidden; border: 4px solid #fff; box-shadow: 0 14px 30px rgba(0, 0, 0, .6); transition: transform .15s; }
 #plain .v-lan > b { margin-top: 9px; background: #fff; color: var(--v-dark); font: 700 17px/1 var(--v-font); padding: 9px 15px; border-radius: 99px; white-space: nowrap; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
 #plain a.v-lan:hover > span, #plain a.v-lan:focus-visible > span { transform: scale(1.06); }
 #plain a.v-lan:active > span { transform: scale(.95); }
@@ -123,7 +124,7 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-list li { padding-left: 22px; position: relative; }
 #plain .v-list li::before { content: ""; position: absolute; left: 0; top: .55em; width: 9px; height: 9px; border-radius: 50%; background: var(--v-gold); }
 #plain .v-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
-#plain .v-pics img { aspect-ratio: 1; border-radius: 26px; }
+#plain .v-pics img { aspect-ratio: 1; border-radius: 26px; background: #1c4467; }
 #plain .v-pics img:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
 #plain .v-front { margin-top: 18px; border-radius: 26px; overflow: hidden; aspect-ratio: 900 / 457; }
 #plain .v-sheet address { margin-top: 18px; font: 600 21px/1.4 var(--v-font); }
@@ -139,6 +140,7 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-items small { display: block; font: 400 16px/1.35 var(--v-font); color: var(--v-mute); margin-top: 2px; }
 #plain .v-items em { font: 700 13px/1 var(--v-font); font-style: normal; color: var(--v-dark); background: var(--v-gold); padding: 4px 8px; border-radius: 99px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
 #plain .v-items li > b { color: var(--v-gold); font-weight: 700; white-space: nowrap; }
+#plain .v-pic img { background: #1c4467; }
 #plain .v-pic { flex: none; width: 58px; height: 58px; padding: 0; border-radius: 50%; overflow: hidden; border: 2px solid #fff; background: none; cursor: zoom-in; }
 #plain .v-fav .v-items { margin-top: 6px; }
 #plain .v-grps { margin-top: 12px; display: grid; gap: 10px; }
@@ -181,9 +183,11 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-bar a:first-child { background: var(--v-gold); color: var(--v-dark); }
 
 /* Stort bilde av en drink */
+/* Nettlesere uten <dialog> viser den ellers som vanlig innhold nederst på siden. */
+#plain dialog.v-box:not([open]) { display: none; }
 #plain .v-box { border: 0; padding: 0; background: var(--v-sheet); color: #fff; border-radius: 30px; overflow: hidden; width: min(420px, 92vw); box-shadow: 0 30px 80px rgba(0, 0, 0, .7); }
 #plain .v-box::backdrop { background: rgba(4, 12, 22, .8); }
-#plain .v-box img { height: auto; max-height: 68vh; }
+#plain .v-box img { height: auto; max-height: 68vh; background: #1c4467; }
 #plain .v-box p { font: 800 24px var(--v-font); padding: 16px 22px 0; }
 #plain .v-box button { margin: 14px 22px 20px; min-height: 48px; padding: 0 24px; border-radius: 99px; border: 0; background: var(--v-gold); color: var(--v-dark); font: 700 17px var(--v-font); }
 
