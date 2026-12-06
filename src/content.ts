@@ -10,7 +10,7 @@ export const INFO = {
   hours: '14:00 to 02:00 every day',
   facebook: 'https://www.facebook.com/p/kira-bar-restaurant-61572102791082/',
   messenger: 'https://m.me/61572102791082',
-  maps: 'https://www.google.com/maps/search/?api=1&query=Kira+bar+%26+restaurant+Bophut+Koh+Samui',
+  maps: 'https://maps.google.com/?cid=4403024120088442939',
 };
 
 export const SECTIONS = [
