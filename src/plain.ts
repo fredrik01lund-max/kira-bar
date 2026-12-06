@@ -4,6 +4,7 @@ import { samuiHour, isOpen } from './tid';
 import { showMatches } from './matches';
 import { DIMS } from './photos';
 import { DIMS2 } from './photos-meny';
+import { LOGO } from './logo';
 
 /**
  * Den vanlige nettsiden: forside med cocktailen på biljardbordet hos Kira og bilder som henger i en lysslynge,
@@ -178,7 +179,7 @@ export function plainHTML(canTry3D: boolean) {
     <div class="v-home" id="top">
       <div class="v-wall"><picture><source media="(min-width: 900px)" srcset="${base()}img/real/bg-pool-wide.webp" width="${DIMS2['bg-pool-wide'][0]}" height="${DIMS2['bg-pool-wide'][1]}">${pic('bg-pool', true)}</picture></div>
       <header class="v-head">
-        <h1 tabindex="-1">Kira Bar <span>&amp; Restaurant</span></h1>
+        <h1 tabindex="-1"><span class="v-sr">Kira Bar &amp; Restaurant</span>${LOGO.replace('role="img" aria-label="Kira Bar &amp; Restaurant"', 'aria-hidden="true"')}</h1>
         <p class="v-place">Bophut, Koh Samui</p>
         <p class="v-now"><b class="${open ? 'open' : 'closed'}" data-open>${open ? 'Open now until 02:00' : 'Opens at 14:00, Pim is asleep'}</b></p>
         <p class="v-live" data-live hidden></p>

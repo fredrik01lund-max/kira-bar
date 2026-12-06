@@ -46,8 +46,9 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-home { position: relative; }
 #plain .v-head { position: absolute; left: 0; right: 0; top: 0; z-index: 2; padding: 22px 22px 0; }
 #plain h1 { font: 800 clamp(36px, 10.6vw, 46px)/1 var(--v-font); letter-spacing: -.02em; text-shadow: 0 2px 16px rgba(0, 0, 0, .8); }
-#plain h1 span { display: block; }
-#plain .v-place { font-weight: 600; margin-top: 8px; text-shadow: 0 1px 8px #000; }
+#plain .v-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#plain .v-logo { display: block; width: min(88vw, 400px); height: auto; margin: -6px 0 0 -12px; overflow: visible; filter: drop-shadow(0 0 3px #7fe4ff) drop-shadow(0 0 12px #2a8dff) drop-shadow(0 0 30px #1d5fff); }
+#plain .v-place { font-weight: 600; margin-top: 2px; text-shadow: 0 1px 8px #000; }
 #plain .v-now { font-weight: 700; text-shadow: 0 1px 8px #000; }
 #plain .v-now b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: #7dffb0; box-shadow: 0 0 10px #7dffb0; }
 #plain .v-now b.closed::before { background: #ffb38a; box-shadow: none; }
@@ -183,7 +184,7 @@ body.plain #c, body.plain #ui { display: none; }
   #plain .v-head { position: relative; padding: 38px 0 0; display: grid; grid-template-columns: 1fr auto; column-gap: 30px; align-items: start; }
   #plain .v-head > * { grid-column: 1; }
   #plain h1 { font-size: clamp(54px, 5.4vw, 84px); }
-  #plain h1 span { display: inline; }
+  #plain .v-logo { width: clamp(420px, 36vw, 640px); margin: -10px 0 4px -18px; }
   #plain .v-place, #plain .v-now, #plain .v-live { font-size: 20px; }
   #plain .v-head .v-do { display: flex; grid-column: 2; grid-row: 1 / span 4; margin-top: 6px; }
   #plain .v-head .v-btn.ghost { background: rgba(7, 22, 38, .55); backdrop-filter: blur(6px); }
