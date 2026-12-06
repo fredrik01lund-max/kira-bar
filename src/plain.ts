@@ -17,6 +17,44 @@ export function renderPlain(canTry3D: boolean) {
   root.innerHTML = plainHTML(canTry3D);
   root.querySelectorAll<HTMLElement>('[data-matches]').forEach(showMatches);
   root.querySelectorAll<HTMLElement>('[data-starter]').forEach(el => (el.textContent = STARTERS[Math.floor(Math.random() * STARTERS.length)]));
+  liveLine(root);
+  motion(root);
+}
+
+/**
+ * Kampen som går akkurat nå, rett under åpningstiden. Leses fra kamplista lenger ned (som holder seg fersk selv),
+ * så kampene bare hentes én gang. Skjult når ingen kamp er i gang.
+ */
+function liveLine(root: HTMLElement) {
+  const el = root.querySelector<HTMLElement>('[data-live]'), src = root.querySelector<HTMLElement>('[data-matches]');
+  if (!el || !src) return;
+  const read = () => {
+    const who = src.querySelector('.matches .live .who');
+    el.hidden = !who;
+    if (who) el.innerHTML = '<b>Live now</b> ' + who.innerHTML;
+  };
+  new MutationObserver(read).observe(src, { childList: true, subtree: true });
+  read();
+}
+
+/** Rolig bevegelse: bilder og tekstfelt glir inn når de kommer til syne, og overskriftene flytter seg litt over bildet. */
+function motion(root: HTMLElement) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  root.classList.add('k-js');
+  const io = new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) { e.target.classList.add('k-on'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  root.querySelectorAll('.k-main, .k-panel, .k-extra img, .k-caps figure, .k-strip').forEach(el => io.observe(el));
+  const heads = [...root.querySelectorAll<HTMLElement>('.k-sec > h2')];
+  let wait = false;
+  const shift = () => {
+    wait = false;
+    for (const h of heads) {
+      const r = h.getBoundingClientRect();
+      if (r.bottom < -200 || r.top > innerHeight + 200) continue;
+      h.style.setProperty('--k-shift', ((r.top - innerHeight * 0.45) * 0.09).toFixed(1) + 'px');
+    }
+  };
+  addEventListener('scroll', () => { if (!wait) { wait = true; requestAnimationFrame(shift); } }, { passive: true });
+  shift();
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -63,6 +101,7 @@ export function plainHTML(canTry3D: boolean) {
         <h1>Kira Bar <span>&amp; Restaurant</span></h1>
         <p class="k-tag">Pool, cocktails and sport. Pim will most likely beat you at the first one.</p>
         <p class="k-now"><b class="${open ? 'open' : 'closed'}" data-open>${open ? 'Open now until 02:00' : 'Opens at 14:00, Pim is asleep'}</b> Open ${INFO.hours}</p>
+        <p class="k-live" data-live hidden></p>
         <p class="k-do">${out(INFO.maps, 'Find us on Google Maps', 'k-btn')} ${tel()}</p>
       </div>
     </section>
@@ -139,6 +178,17 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </section>
 
+    <div class="k-strip" tabindex="0" aria-label="Photos from Kira">
+      ${real('hero-wide', 'The terrace at Kira in the evening')}
+      ${real('drink-green', 'A green cocktail in a martini glass on the bar at Kira')}
+      ${real('room-tables', 'Guests at the tables at Kira in the evening')}
+      ${real('pool-drink', 'A cocktail standing on the edge of the pool table at Kira')}
+      ${real('food-2', 'A bowl of soup with prawns from the kitchen at Kira')}
+      ${real('room-mural', 'Tables with green chairs in front of the jungle mural at Kira')}
+      ${real('drink-sour', 'A cocktail with white foam in a stemmed glass at Kira')}
+      ${real('room-evening', 'Guests standing by the tables at Kira, under paper umbrellas in the ceiling')}
+    </div>
+
     <section id="s4" class="k-sec k-sport">
       <h2>Sport</h2>
       <div class="k-board">
@@ -194,5 +244,6 @@ export function plainHTML(canTry3D: boolean) {
       <p><button data-install hidden>Get the Kira app</button></p>
       <p class="k-note">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <a href="${base()}licenses.txt">Credits</a></p>
       <p class="k-note">No cookies, no tracking. Your games against Pim are only saved on your own phone.</p>
-    </footer>`;
+    </footer>
+    <nav class="k-bar" aria-label="Contact">${tel('Call')}${out(INFO.maps, 'Map')}${out(INFO.messenger, 'Messenger')}</nav>`;
 }
