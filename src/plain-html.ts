@@ -75,7 +75,7 @@ const NAV: [string, string, string][] = [['s2', 'Cocktails', 'd-mojito'], ['s3',
 /** Lysslynga bildene henger i: en bue med små lyspærer. */
 const garland = `<svg class="v-line" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 Q50 50 100 0" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><i class="v-bulb" style="left:3%;top:2px"></i><i class="v-bulb" style="left:33.3%;top:21px"></i><i class="v-bulb" style="left:66.7%;top:21px"></i><i class="v-bulb" style="left:97%;top:2px"></i>`;
 const lantern = ([id, label, p]: [string, string, string], n: number) =>
-  `<a class="v-lan v-l${n % 3}" href="#${id}" style="--s:${[40, 78, 26, 54, 22, 62][n]}px;--r:${[2, -2, 1.5, -1.5, 1, -2][n]}deg;--d:${n * -0.7}s"><span>${pic(p, n < 3 ? 'now' : 'lazy', 300)}</span><b>${label}</b></a>`;
+  `<a class="v-lan v-l${n % 3}" href="#${id}" style="--s:${[40, 78, 26, 54, 22, 62][n]}px;--r:${[2, -2, 1.5, -1.5, 1, -2][n]}deg;--d:${n * -0.7}s"><span>${pic(p, n < 3 ? 'now' : 'lazy', 300).replace('-300.webp', '-kule-300.webp')}</span><b>${label}</b></a>` // kulebildet, se scripts/kulebilder.mjs;
 const row = (from: number) => `<div class="v-row">${garland}${NAV.slice(from, from + 3).map((x, i) => lantern(x, from + i)).join('')}</div>`;
 
 /** Toppen på hver skjerm: bakgrunnsbildet, tilbake-lenken og ett til tre bilder som henger i slynga. */

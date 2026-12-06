@@ -90,26 +90,37 @@ body.plain #c, body.plain #ui { display: none; }
 #plain a.v-lan:active > span { transform: scale(.95); }
 /*
  * Kuler: bildene på forsiden som en mellomting mellom en biljardkule og en hvelvet fotomedaljong.
- * Ingen ramme og ingen tekstknapp: bildet er selve kula, med gjenskinn fra lyspærene over, mørkere kant og myk skygge.
- * Alt gjelder bare under klassen v-kuler (settes på <nav class="v-lanterns"> i plain-html.ts). Fjernes den, er de hvite rammene og navneknappene tilbake.
+ * Ingen ramme og ingen tekstknapp. Bildet er bøyd som på en kule (scripts/kulebilder.mjs), og her legges lyset på:
+ * gjenskinn fra pærene i slynga over (sterkest fra den nærmeste pæra), lysest midt på, mørkere mot kanten, og en skygge som faller ned og bort fra lyset.
+ * Alt gjelder bare under klassen v-kuler (på <nav class="v-lanterns"> i plain-html.ts). Fjernes den, er de hvite rammene og navneknappene tilbake.
  */
-#plain .v-kuler a.v-lan > span { position: relative; border: 0; background: #0c2238; isolation: isolate; box-shadow: 0 16px 22px -8px rgba(0, 0, 0, .8), 0 34px 46px -16px rgba(0, 0, 0, .6); transition: transform .35s cubic-bezier(.3, 1.5, .5, 1); }
-#plain .v-kuler a.v-lan > span img { transform: scale(1.1); }
+/* Hvor lyset kommer fra for hver kule: venstre kule har nærmeste pære oppe til venstre, høyre kule oppe til høyre, midtre kule rett over. */
+#plain .v-kuler a.v-lan { --g1: 32% 17%; --g2: 67% 13%; --sx: 7px; align-self: stretch; }
+#plain .v-kuler a.v-lan.v-l1 { --g1: 41% 15%; --g2: 63% 14%; --sx: 0px; }
+#plain .v-kuler a.v-lan.v-l2 { --g1: 68% 17%; --g2: 33% 13%; --sx: -7px; }
+#plain .v-kuler a.v-lan > span { position: relative; border: 0; background: #0c2238; isolation: isolate; margin-bottom: 12px;
+  box-shadow: var(--sx) 20px 26px -10px rgba(0, 0, 0, .75), calc(var(--sx) * 2) 38px 46px -18px rgba(0, 0, 0, .5); }
 #plain .v-kuler a.v-lan > span::before, #plain .v-kuler a.v-lan > span::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 50%; pointer-events: none; }
-/* Hvelvingen: to gjenskinn fra pærene oppe til venstre og høyre, lysest midt på og mørkere ut mot kanten, slik en kule er. */
 #plain .v-kuler a.v-lan > span::before { background:
-  radial-gradient(ellipse 15% 9% at 33% 15%, rgba(255, 246, 222, .95) 0, rgba(255, 246, 222, .35) 55%, rgba(255, 246, 222, 0) 100%),
-  radial-gradient(ellipse 7% 4.5% at 66% 12%, rgba(255, 246, 222, .7) 0, rgba(255, 246, 222, 0) 100%),
-  radial-gradient(circle at 40% 24%, rgba(255, 244, 214, .2) 0, rgba(255, 244, 214, 0) 42%),
-  radial-gradient(circle at 50% 44%, rgba(3, 10, 20, 0) 46%, rgba(3, 10, 20, .34) 76%, rgba(3, 10, 20, .86) 100%); }
-/* Kantlys: en tynn lys kant øverst og litt blått gjenskinn fra bordet nederst. */
-#plain .v-kuler a.v-lan > span::after { box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, .5), inset 0 -12px 16px -9px rgba(120, 180, 255, .5), inset 0 0 14px rgba(0, 0, 0, .4); }
-#plain .v-kuler a.v-lan > b { margin-top: 12px; padding: 0 4px; background: none; box-shadow: none; color: #fff; font: 600 17px/1.2 var(--v-font); letter-spacing: .05em; text-shadow: 0 1px 10px rgba(0, 0, 0, .95), 0 0 2px rgba(0, 0, 0, .6); }
-/* Pek eller ta på en kule: den ruller litt fram og tilbake og faller til ro. */
-#plain .v-kuler a.v-lan:hover > span, #plain .v-kuler a.v-lan:focus-visible > span, #plain .v-kuler a.v-lan:active > span { transform: scale(1.05); }
-#plain .v-kuler a.v-lan:hover > span img, #plain .v-kuler a.v-lan:focus-visible > span img, #plain .v-kuler a.v-lan:active > span img { animation: v-roll 1.3s ease-in-out; }
-@keyframes v-roll { 0%, 100% { transform: scale(1.1) rotate(0); } 22% { transform: scale(1.1) rotate(-9deg); } 52% { transform: scale(1.1) rotate(6deg); } 78% { transform: scale(1.1) rotate(-2.5deg); } }
-@media (prefers-reduced-motion: reduce) { #plain .v-kuler a.v-lan > span img { animation: none !important; } }
+  radial-gradient(ellipse 12% 7% at var(--g1), #fffaf0 0, rgba(255, 250, 240, .9) 35%, rgba(255, 250, 240, 0) 100%),
+  radial-gradient(ellipse 26% 16% at var(--g1), rgba(255, 240, 205, .4) 0, rgba(255, 240, 205, 0) 100%),
+  radial-gradient(ellipse 7% 4.5% at var(--g2), rgba(255, 248, 230, .8) 0, rgba(255, 248, 230, 0) 100%),
+  radial-gradient(ellipse 46% 14% at 50% 94%, rgba(255, 205, 140, .28) 0, rgba(255, 205, 140, 0) 100%),
+  radial-gradient(circle at 48% 36%, rgba(3, 10, 20, 0) 44%, rgba(3, 10, 20, .3) 74%, rgba(3, 10, 20, .82) 100%); }
+/* Kanten: en tynn lys rand øverst der lyset treffer, og mørk rand nederst. */
+#plain .v-kuler a.v-lan > span::after { box-shadow: inset 0 2px 2px -1px rgba(255, 255, 255, .45), inset 0 -3px 6px rgba(0, 0, 0, .45), inset 0 0 12px rgba(0, 0, 0, .3); }
+/* Navnet svaier ikke med kula, men holder seg vannrett: skrå skrift blir uskarp på skjermen. */
+#plain .v-kuler a.v-lan > b { rotate: calc(var(--r) * -1); animation: v-sway-mot 4.2s ease-in-out var(--d) infinite alternate; }
+@keyframes v-sway-mot { from { rotate: calc(1.6deg - var(--r)); } to { rotate: calc(-1.6deg - var(--r)); } }
+@media (prefers-reduced-motion: reduce) { #plain .v-kuler a.v-lan > b { animation: none; } }
+/* Navnet: enkel skrift, på samme linje for hele raden selv om kulene henger i ulik lengde. */
+#plain .v-kuler a.v-lan > b { margin-top: auto; padding: 0 4px; background: none; box-shadow: none; color: #fff; font: 600 17px/1.2 var(--v-font); letter-spacing: .02em; text-shadow: 0 1px 10px rgba(0, 0, 0, .95), 0 0 2px rgba(0, 0, 0, .6); }
+/* Pek eller ta på en kule: den dupper i snora, og motivet glir over overflaten som om kula ruller litt og faller til ro. */
+#plain .v-kuler a.v-lan:hover > span, #plain .v-kuler a.v-lan:focus-visible > span, #plain .v-kuler a.v-lan:active > span { animation: v-dupp .9s cubic-bezier(.3, .7, .4, 1); }
+#plain .v-kuler a.v-lan:hover > span img, #plain .v-kuler a.v-lan:focus-visible > span img, #plain .v-kuler a.v-lan:active > span img { animation: v-roll 1.2s ease-in-out; }
+@keyframes v-dupp { 0%, 100% { transform: none; } 30% { transform: translateY(6px) scale(1.04); } 60% { transform: translateY(-2px) scale(1.03); } 80% { transform: translateY(1px) scale(1.035); } }
+@keyframes v-roll { 0%, 100% { transform: scale(1); } 25% { transform: scale(1.08) translateX(-6%); } 55% { transform: scale(1.08) translateX(4%); } 80% { transform: scale(1.05) translateX(-1.5%); } }
+@media (prefers-reduced-motion: reduce) { #plain .v-kuler a.v-lan > span, #plain .v-kuler a.v-lan > span img { animation: none !important; } }
 @keyframes v-sway { from { rotate: calc(var(--r) - 1.6deg); } to { rotate: calc(var(--r) + 1.6deg); } }
 @media (prefers-reduced-motion: reduce) { #plain .v-lan { animation: none; } }
 
@@ -241,7 +252,8 @@ body.plain #c, body.plain #ui { display: none; }
   #plain .v-lan { margin-top: 20px; }
   #plain .v-lan.v-l1 { margin-top: 35px; }
   #plain .v-lan > b { font-size: 20px; padding: 11px 20px; }
-  #plain .v-kuler a.v-lan > b { font-size: 19px; padding: 0 4px; margin-top: 14px; }
+  #plain .v-kuler a.v-lan > b { font-size: 19px; }
+  #plain .v-kuler a.v-lan > span { margin-bottom: 14px; }
   #plain .v-about { margin-top: auto; padding: 10px 0 44px; max-width: 760px; }
   #plain .v-big { font-size: 26px; }
 
