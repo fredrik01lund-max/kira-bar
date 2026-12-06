@@ -373,13 +373,14 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 #pim-late button, #pim-late a { font: inherit; font-weight: 700; color: #fff; background: none; border: 0; padding: 8px 6px; text-decoration: underline; cursor: pointer; }
 
 /*
- * Knappene på de lyse feltene: tydelige trykknapper. Samme høyde som pilknappene, fet skrift,
- * en mørkere kant under (som gir etter når du trykker) og en pil som viser at de fører et sted.
+ * Knappene på de lyse feltene: rolige, moderne pilleknapper. Hovedknappen er plommefarget som tekstlinjene i feltet (ikke den vanlige sidens farger), med en pil i
+ * en liten sirkel, sideknappen er hvit. Myk skygge løfter dem fra feltet, så det synes at de kan trykkes.
  */
-.btn.small, .btn.ghost.dark { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; font: 800 17px/1 var(--sans); letter-spacing: .01em; text-decoration: none; border-radius: 14px; transition: transform .08s, box-shadow .08s; }
-.btn.small { background: var(--lampe); color: #fff; border: 0; box-shadow: 0 4px 0 #b23f0f; }
-.btn.ghost.dark { background: #fff; color: var(--blekk); border: 2px solid var(--blekk); box-shadow: 0 4px 0 var(--blekk); }
-.btn.small::after { content: "›"; font-size: 22px; line-height: .8; margin-top: -2px; }
+.btn.small, .btn.ghost.dark { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 22px; font: 600 16px/1 var(--sans); letter-spacing: .005em; text-decoration: none; border-radius: 99px; transition: transform .12s, box-shadow .12s, background .12s; }
+.btn.small { background: var(--pasjon); color: #fff; border: 0; padding-right: 8px; box-shadow: 0 1px 2px rgba(120, 30, 80, .25), 0 8px 18px rgba(120, 30, 80, .22); }
+.btn.small::after { content: "→"; flex: none; width: 32px; height: 32px; border-radius: 50%; background: rgba(255, 255, 255, .16); display: grid; place-items: center; font-size: 16px; line-height: 1; }
+.btn.ghost.dark { background: #fff; color: var(--blekk); border: 1px solid rgba(120, 30, 80, .16); box-shadow: 0 1px 2px rgba(120, 30, 80, .1), 0 6px 14px rgba(120, 30, 80, .1); }
+.btn.ghost.dark::after { content: none; }
 .btn.small:hover, .btn.ghost.dark:hover { transform: translateY(-1px); }
-.btn.small:active { transform: translateY(4px); box-shadow: 0 0 0 #b23f0f; }
-.btn.ghost.dark:active { transform: translateY(4px); box-shadow: 0 0 0 var(--blekk); }
+.btn.small:hover { background: #c44a8e; }
+.btn.small:active, .btn.ghost.dark:active { transform: scale(.97); box-shadow: 0 1px 2px rgba(120, 30, 80, .2); }
