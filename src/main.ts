@@ -698,7 +698,7 @@ refreshTime();
 setInterval(refreshTime, 60_000);
 
 // ---------- Løkke ----------
-let look = 0;
+let look = 0, decoErr = false;
 let clock = 0, last = performance.now(), signStep = calm ? SIGN_STEPS : 0, signAt = 0.7;
 if (calm) street.setSign(SIGN_STEPS);
 const wp = new THREE.Vector3();
@@ -733,42 +733,47 @@ function frame(now: number) {
   }
   clock += dt;
 
-  if (signStep < SIGN_STEPS && clock > signAt) {
-    signStep++;
-    signAt = clock + 0.07 + Math.random() * 0.12;
-    street.setSign(signStep);
-  }
-  if (rain.visible) { rain.position.y = -((clock * 11) % 13); rain2.position.y = rain.position.y + 13; }
-  street.update(clock, calm);
-  room.update(calm ? 0 : clock);
+  // Pynten (skilt, TV, lys, Pim). Svikter noe her på en telefon, skal kameraet og knappene likevel virke.
+  try {
 
-  // Pim går fra døråpningen til plassen sin ved bordet når du kommer inn
-  inK += ((wantIn ? 1 : 0) - inK) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
-  const k2 = easeInOut(Math.min(1, Math.max(0, inK)));
-  // På cocktail-stoppet står hun bak baren og shaker: hun «popper» bort og dukker opp der.
-  const wantBar = mode === 'station' && section === 2;
-  pimPop += ((wantBar === atBar ? 1 : -1) * dt) / 0.22;
-  if (pimPop <= 0) { atBar = wantBar; pim.setShaking(atBar); pimPop = 0; }
-  pimPop = Math.min(1, pimPop);
-  pim.group.scale.setScalar(Math.max(0.001, easeOutBack(pimPop)));
-  if (atBar) { pim.group.position.copy(PIM_BAR); pim.group.rotation.y = 0; }
-  else { pim.group.position.lerpVectors(pimA, pimB, k2); pim.group.rotation.y = pimRotB * k2; }
-  look += ((mode === 'table' ? (portrait ? 0.3 : 0.1) : 0) - look) * (1 - Math.exp(-4 * dt));
-  pim.lookUp(look);
-  const bt = calm ? 0 : beat();
-  partyK += ((musicPlaying() && !calm ? 1 : 0) - partyK) * (1 - Math.exp(-2 * dt));
-  room.setParty(partyK, bt);
-  // Pim danser hele tiden du er inne: ikke mens hun går inn, står bak baren eller spiller mot deg.
-  pim.setDance(mode !== 'street' && inK > 0.95 && !atBar && !game.active, bt);
-  if (mode === 'table' && table.pool.moving) { // hun følger den hvite kula med blikket
-    const c = table.pool.balls[0];
-    pim.watch(table.group.localToWorld(watchV.set(c.x, FELT_Y, c.z)), clock, 0.7);
-  }
-  pim.update(clock, dt);
-  updateHow(dt);
-  const clutter = !(portrait && inK > 0.5);
-  pendants.forEach((p, i) => { p.visible = clutter; p.rotation.z = calm ? 0 : Math.sin(clock * 1.2 + i * 2) * 0.04; });
-  room.overTable.forEach(o => (o.visible = clutter));
+    if (signStep < SIGN_STEPS && clock > signAt) {
+      signStep++;
+      signAt = clock + 0.07 + Math.random() * 0.12;
+      street.setSign(signStep);
+    }
+    if (rain.visible) { rain.position.y = -((clock * 11) % 13); rain2.position.y = rain.position.y + 13; }
+    street.update(clock, calm);
+    room.update(calm ? 0 : clock);
+
+    // Pim går fra døråpningen til plassen sin ved bordet når du kommer inn
+    inK += ((wantIn ? 1 : 0) - inK) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
+    const k2 = easeInOut(Math.min(1, Math.max(0, inK)));
+    // På cocktail-stoppet står hun bak baren og shaker: hun «popper» bort og dukker opp der.
+    const wantBar = mode === 'station' && section === 2;
+    pimPop += ((wantBar === atBar ? 1 : -1) * dt) / 0.22;
+    if (pimPop <= 0) { atBar = wantBar; pim.setShaking(atBar); pimPop = 0; }
+    pimPop = Math.min(1, pimPop);
+    pim.group.scale.setScalar(Math.max(0.001, easeOutBack(pimPop)));
+    if (atBar) { pim.group.position.copy(PIM_BAR); pim.group.rotation.y = 0; }
+    else { pim.group.position.lerpVectors(pimA, pimB, k2); pim.group.rotation.y = pimRotB * k2; }
+    look += ((mode === 'table' ? (portrait ? 0.3 : 0.1) : 0) - look) * (1 - Math.exp(-4 * dt));
+    pim.lookUp(look);
+    const bt = calm ? 0 : beat();
+    partyK += ((musicPlaying() && !calm ? 1 : 0) - partyK) * (1 - Math.exp(-2 * dt));
+    room.setParty(partyK, bt);
+    // Pim danser hele tiden du er inne: ikke mens hun går inn, står bak baren eller spiller mot deg.
+    pim.setDance(mode !== 'street' && inK > 0.95 && !atBar && !game.active, bt);
+    if (mode === 'table' && table.pool.moving) { // hun følger den hvite kula med blikket
+      const c = table.pool.balls[0];
+      pim.watch(table.group.localToWorld(watchV.set(c.x, FELT_Y, c.z)), clock, 0.7);
+    }
+    pim.update(clock, dt);
+    updateHow(dt);
+    const clutter = !(portrait && inK > 0.5);
+    pendants.forEach((p, i) => { p.visible = clutter; p.rotation.z = calm ? 0 : Math.sin(clock * 1.2 + i * 2) * 0.04; });
+    room.overTable.forEach(o => (o.visible = clutter));
+
+  } catch (err) { if (!decoErr) { decoErr = true; console.error(err); } }
 
   if (fly) {
     fly.t += dt / fly.dur;
@@ -780,8 +785,7 @@ function frame(now: number) {
     if (fly.t >= 1) {
       const f = fly;
       fly = null;
-      setCam(f.to);
-      f.done();
+      try { setCam(f.to); } finally { f.done(); } // knappene skal fram selv om oppsettet svikter
       if (pending) { const p = pending; pending = null; p(); }
     }
   }

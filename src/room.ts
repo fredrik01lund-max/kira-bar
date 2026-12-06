@@ -581,7 +581,7 @@ export function buildRoom(tableX: number, tableZ: number) {
     tvG.fillStyle = '#0b1030'; tvG.fillRect(8, 8, 74, 18); tvG.fillStyle = '#fff'; tvG.font = 'bold 12px Arial'; tvG.textAlign = 'left'; tvG.fillText('KIRA TV', 22, 21);
     if (ticker.length) {
       // dagens kamper ruller nederst på skjermen, én om gangen
-      const line = ticker[Math.floor(t / 4) % ticker.length];
+      const line = ticker[Math.abs(Math.floor(t / 4) || 0) % ticker.length] ?? '';
       tvG.fillStyle = 'rgba(11,16,48,.92)'; tvG.fillRect(0, 112, 256, 32);
       tvG.fillStyle = line.startsWith('LIVE') ? '#ff5a4a' : '#ffd23f'; tvG.fillRect(0, 112, 5, 32);
       tvG.fillStyle = '#fff'; tvG.font = 'bold 15px Arial'; tvG.textAlign = 'left';
