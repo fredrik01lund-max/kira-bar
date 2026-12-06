@@ -1,5 +1,5 @@
 // Lager nettbildene til den vanlige siden fra eierens egne bilder (Google-profilen «Fra eieren»).
-// Bare bilder uten gjester. Stedsdata i bildene blir ikke med. Bruk: node scripts/ekte-bilder.mjs <mappe med originaler>
+// Bilder med folk er bare tatt med der folk er en del av stemningen (små i bildet eller sett bakfra). Stedsdata i bildene blir ikke med. Bruk: node scripts/ekte-bilder.mjs <mappe med originaler>
 import sharp from 'sharp';
 import fs from 'node:fs';
 const src = process.argv[2].replace(/[\/]$/, '') + '/';
@@ -9,7 +9,8 @@ const LIST = [
   ['google-eier-alle/b-22', 'drink-green', 700], ['google-eier-alle/b-42', 'drink-passion', 700], ['google-eier/eier-14', 'drink-sour', 700],
   ['google-eier-alle/b-39', 'drink-orange', 700], ['google-eier/eier-05', 'drink-gin', 700],
   ['google-eier/eier-02', 'food-1', 700], ['google-eier/eier-12', 'food-2', 700], ['google-eier/eier-09', 'food-3', 700],
-  ['google-eier/eier-11', 'food-4', 700], ['google-eier/eier-13', 'food-5', 700],
+  ['google-eier/eier-13', 'food-5', 1000],
+  ['google-eier/eier-04', 'pool-game', 1000], ['google-eier-alle/b-48', 'room-full', 1400], ['google-eier-alle/b-46', 'room-evening', 800],
 ];
 fs.mkdirSync('public/img/real', { recursive: true });
 const dims = {};
