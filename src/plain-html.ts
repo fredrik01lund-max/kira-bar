@@ -40,9 +40,15 @@ const ALT: Record<string, string> = {
   'd-sex-on-the-beach': 'A red Sex on the Beach with orange, on the edge of the pool table at Kira',
   'sport-shot': 'A guest lining up a shot at the pool table at Kira, with the dragon mural behind',
   'sport-group': 'Guests and Pim gathered around the pool table at Kira, holding trays of shots',
+  'sport-dart': 'The dartboard at Kira under a lamp, with paper fans on the wall',
+  'sport-backgammon': 'A wooden backgammon board with dice on a table at Kira',
+  'sport-chess': 'A chess board and a four in a row game on a table, the pool table and a TV with sport behind',
 };
 /** Bilder som ikke kommer fra bildeskriptene: bredde og høyde. */
-const EXTRA: Record<string, [number, number]> = { 'sport-shot': [1600, 1200], 'sport-group': [1600, 1200] };
+const EXTRA: Record<string, [number, number]> = { 'sport-shot': [1600, 1200], 'sport-group': [1600, 1200], 'sport-dart': [900, 1200], 'sport-backgammon': [1200, 900], 'sport-chess': [1200, 900] };
+/** Et bilde festet på oppslagstavla, med nål og en kort tekst skrevet på papiret. */
+const pin = (name: string, text: string, cls: string) =>
+  `<button class="v-pin ${cls}" type="button" data-pic="${text}" data-full="${full(name)}" aria-label="See the photo: ${text}">${pic(name)}<span>${text}</span></button>`;
 const OLD: Record<string, [string, number, number]> = { 'front-night': ['front-night.jpg', 900, 457], 'food-table': ['food-table.jpg', 675, 900], 'food-skewers': ['food-skewers.jpg', 675, 900] };
 const full = (name: string) => (OLD[name] ? `${base()}img/${OLD[name][0]}` : `${base()}img/real/${name}.webp`);
 /**
@@ -173,8 +179,9 @@ export function plainHTML(canTry3D: boolean) {
           <div class="v-row v-hung-line">${garland}</div>
           <button class="v-print" type="button" data-pic="Pool night at Kira" data-full="${full('sport-group')}" aria-label="See the photo from a pool night at Kira">${pic('sport-group')}</button>
         </figure>
+        <div class="v-pinboard">${pin('sport-dart', 'Darts', 'p-dart')}${pin('sport-backgammon', 'Backgammon', 'p-bg')}${pin('sport-chess', 'Chess and four in a row', 'p-chess')}</div>
         <p class="v-do">${out(INFO.messenger, 'Message Pim', 'v-btn')}${tel('Call Pim', 'v-btn ghost')}</p>
-        <p class="v-note">Pool and darts for half-time. Family and friends welcome.</p>
+        <p class="v-note">Pool, darts and board games for half-time. Family and friends welcome.</p>
       </div>
     </section>
 
