@@ -63,10 +63,16 @@
     <section id="table-ui" class="off">
       <button id="play" class="btn">Play Pim</button>
       <button id="break" class="btn">Break!</button>
+      <button id="spin" class="btn" hidden aria-label="Spin: choose where the cue hits the white ball"><i></i></button>
       <nav id="balls" aria-label="Sections"></nav>
     </section>
 
     <div id="power" hidden><i></i></div>
+    <div id="spin-pick" hidden>
+      <div class="sp-ball" role="slider" aria-label="Where the cue hits the white ball"><i></i></div>
+      <p>Where the cue hits the white ball<small>High: it follows. Low: it comes back. Side: it bends off the cushion.</small></p>
+      <button type="button" class="btn ghost sp-mid">Middle</button>
+    </div>
     <div id="how" role="note"><span class="trail"></span><span class="ring"></span><i class="hand"></i><p></p></div>
       <p id="score" hidden aria-live="polite"></p>
     <button id="pim-bubble" class="off"></button>

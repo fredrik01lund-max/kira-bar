@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { makeCanvas, tex, clamp, mat } from './util';
-import { Pool } from './physics';
+import { Pool, shotSpeed } from './physics';
 import { clack, thud, cueHit, pot } from './sound';
 import { SECTIONS } from './content';
 
 export const L = 5, W = 2.5, R = 0.185, FELT_Y = 1.5;
 /** Bordet er modellert stort og skaleres ned i rommet. LEG_DROP forlenger beina så høyden stemmer. */
 export const TS = 0.57, LEG_DROP = 0.65;
-const RAIL = 0.34, CUSH = 0.12, MAX_PULL = 1.8;
+const RAIL = 0.34, CUSH = 0.12, MAX_PULL = 1.8, MOUTH_CORNER = 0.5, MOUTH_SIDE = 0.33;
 /** Sikting: dødsone og fullt utslag, målt i skjermhøyder (NDC). */
 const DEAD = 0.03, FULL = 0.62;
 
@@ -56,6 +56,10 @@ export class Table {
   onPower = (_k: number) => {};
   /** Trykk uten å dra, utenfor kulene. */
   onMiss = () => {};
+  /** Hvor køen treffer den hvite: x = side (−1…1, høyre er positiv), y = høyde (1 = høyt, følger; −1 = lavt, trekker). */
+  spin = new THREE.Vector2();
+  /** Skruen er nullstilt etter et støt. */
+  onSpin = () => {};
   /** Parti i gang: kulene er ikke meny, hele skjermen er sikting. */
   playing = false;
   /** Låst = du kan ikke støte (Pims tur, eller partiet er slutt). */
@@ -78,6 +82,9 @@ export class Table {
   private strikeFrom = 0;
   private speed = 0;
   private candidate = -1;
+  private shotSpin = new THREE.Vector2();
+  /** Kuler på vei ned i et hull: glir inn mot midten av hullet og synker. */
+  private drops: { i: number; t: number; x: number; z: number; hx: number; hz: number }[] = [];
   private ray = new THREE.Raycaster();
   private dummy = new THREE.Object3D();
   private qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
@@ -96,10 +103,16 @@ export class Table {
     const dark = mat('#2c1a0e', { roughness: 0.5 });
 
     add(new THREE.BoxGeometry(L + 0.3, 0.1, W + 0.3), felt, 0, FELT_Y - 0.05, 0).receiveShadow = true;
-    const oz = W / 2 + CUSH / 2, ox = L / 2 + CUSH / 2;
+    // Vantene (gummien) har åpninger ved hullene, med skrå kanter inn mot hullet, slik fysikken regner (physics.ts).
+    const piece = (pts: [number, number][]) => {
+      const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.15, bevelEnabled: false }).rotateX(Math.PI / 2);
+      add(geo, cush, 0, FELT_Y + 0.15, 0).receiveShadow = true;
+    };
+    const hl = L / 2, hw = W / 2, mc = MOUTH_CORNER, ms = MOUTH_SIDE, C = CUSH;
     for (const s of [-1, 1]) {
-      add(new THREE.BoxGeometry(L, 0.15, CUSH), cush, 0, FELT_Y + 0.075, s * oz).receiveShadow = true;
-      add(new THREE.BoxGeometry(CUSH, 0.15, W + 2 * CUSH), cush, s * ox, FELT_Y + 0.075, 0).receiveShadow = true;
+      for (const sx of [-1, 1]) piece([[sx * ms, s * hw], [sx * (hl - mc), s * hw], [sx * (hl - mc + C), s * (hw + C)], [sx * (ms - 0.018), s * (hw + C)]]);
+      piece([[s * hl, -(hw - mc)], [s * hl, hw - mc], [s * (hl + C), hw - mc + C], [s * (hl + C), -(hw - mc + C)]]);
       add(new THREE.BoxGeometry(L + 2 * (CUSH + RAIL), 0.34, RAIL), wood, 0, FELT_Y, s * (W / 2 + CUSH + RAIL / 2)).castShadow = true;
       add(new THREE.BoxGeometry(RAIL, 0.34, W + 2 * CUSH), wood, s * (L / 2 + CUSH + RAIL / 2), FELT_Y, 0).castShadow = true;
     }
@@ -107,11 +120,10 @@ export class Table {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       add(new THREE.CylinderGeometry(0.22, 0.15, FELT_Y - 0.6 + LEG_DROP, 16), wood, sx * (L / 2 - 0.2), (FELT_Y - 0.6 - LEG_DROP) / 2, sz * (W / 2 - 0.15)).castShadow = true;
     }
-    // Hull (stengt i fysikken – kulene er menyen og skal ikke forsvinne)
+    // Hull: svart brønn der kula faller ned (stengt i fysikken når kulene er menyen)
     const hole = new THREE.MeshBasicMaterial({ color: '#04070f' });
-    const holeGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.02, 24);
-    for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) {
-      add(holeGeo, hole, sx * (L / 2 + 0.03), FELT_Y + 0.172, sz * (W / 2 + (sx === 0 ? 0.13 : 0.03)));
+    for (const h of this.pool.holes) {
+      add(new THREE.CylinderGeometry(h.r * 0.9, h.r * 0.9, 0.18, 28), hole, h.x, FELT_Y + 0.09, h.z); // én svart brønn fra filten opp til trekanten
     }
     // Gullprikker på vanten
     const dot = new THREE.MeshStandardMaterial({ color: '#f2b632', roughness: 0.3, metalness: 0.6 });
@@ -131,7 +143,7 @@ export class Table {
       mesh.castShadow = true;
       g.add(mesh);
       this.meshes.push(mesh);
-      this.pool.balls.push({ x: 0, z: 0, vx: 0, vz: 0 });
+      this.pool.balls.push({ x: 0, z: 0, vx: 0, vz: 0, rx: 0, rz: 0, side: 0 });
     }
 
     // Kø og siktepunkter
@@ -162,8 +174,10 @@ export class Table {
 
   rack() {
     const b = this.pool.balls;
-    const set = (i: number, x: number, z: number) => { b[i].x = x; b[i].z = z; b[i].vx = b[i].vz = 0; b[i].out = false; };
+    const set = (i: number, x: number, z: number) => Object.assign(b[i], { x, z, vx: 0, vz: 0, rx: 0, rz: 0, side: 0, out: false });
     this.pool.potted.length = 0;
+    this.drops.length = 0;
+    this.spin.set(0, 0);
     set(0, -1.45, 0);
     const dx = R * 2 * 0.87 + 0.004, dz = R * 2 + 0.006, x0 = 0.85;
     const rows = [[1], [2, 3], [4, 8, 5], [6, 7]];
@@ -192,14 +206,17 @@ export class Table {
       pz = clamp(z + Math.sin(k * 0.785) * ring * 0.2, -W / 2 + R, W / 2 - R);
       if (free(px, pz)) break search;
     }
-    Object.assign(b[i], { x: px, z: pz, vx: 0, vz: 0, out: false });
+    Object.assign(b[i], { x: px, z: pz, vx: 0, vz: 0, rx: 0, rz: 0, side: 0, out: false });
+    this.drops = this.drops.filter(d => d.i !== i);
     this.meshes[i].position.set(px, FELT_Y + R, pz);
+    this.meshes[i].scale.setScalar(1);
     this.meshes[i].visible = true;
   }
 
   /** Støt i en bestemt retning (Pim, eller «Shoot!» med siktehjelp). */
   aimShot(angle: number, power: number, dur: number) {
     if (!this.atRest) return;
+    this.spin.set(0, 0);
     this.dir.set(Math.cos(angle), Math.sin(angle));
     this.pull = 0.5 + power;
     this.showAim(this.pull);
@@ -298,10 +315,26 @@ export class Table {
       const nx = (b[hit].x - gx) / (2 * R), nz = (b[hit].z - gz) / (2 * R), along = dx * nx + dz * nz;
       const lo = 0.25 + along * 0.95;
       place(obj, b[hit].x + nx * R, b[hit].z + nz * R, b[hit].x + nx * (R + lo), b[hit].z + nz * (R + lo));
-      const tx = dx - nx * along, tz = dz - nz * along, tl = Math.hypot(tx, tz);
-      cueLine.visible = tl > 0.08;
-      if (cueLine.visible) place(cueLine, gx + (tx / tl) * R, gz + (tz / tl) * R, gx + (tx / tl) * (R + tl * 0.7), gz + (tz / tl) * (R + tl * 0.7));
+      // Hvor den hvite går etterpå: det som er igjen sidelengs, pluss snurren den har når den treffer (følge/trekk)
+      const [vc, rc] = this.arrive(t);
+      const fx = (5 * (dx - nx * along) * vc + 2 * dx * rc) / 7, fz = (5 * (dz - nz * along) * vc + 2 * dz * rc) / 7;
+      const fl = Math.hypot(fx, fz), len = Math.min(1.1, fl / Math.max(vc, 0.5) * 0.9);
+      cueLine.visible = len > 0.06;
+      if (cueLine.visible) place(cueLine, gx + (fx / fl) * R, gz + (fz / fl) * R, gx + (fx / fl) * (R + len), gz + (fz / fl) * (R + len));
     }
+  }
+
+  /** Fart og snurr den hvite har når den har gått avstanden d med dette støtet (samme regler som physics.ts, bare rett fram). */
+  private arrive(d: number): [number, number] {
+    let v = shotSpeed(this.power), r = 2.5 * this.spin.y * 0.5 * v, x = 0;
+    const h = 1 / 240, f = 0.2 * 19.3 * h;
+    for (let i = 0; i < 2400 && x < d && v > 0.02; i++) {
+      const s = v - r;
+      if (Math.abs(s) > 3.5 * f) { v -= Math.sign(s) * f; r += Math.sign(s) * 2.5 * f; }
+      else { v = r = (5 * v + 2 * r) / 7 - (0.55 + 0.13 * v) * h; }
+      x += v * h;
+    }
+    return [Math.max(v, 0), r];
   }
 
   /** Knappen «Break!»: rett fram med litt tilfeldig vinkel. */
@@ -326,7 +359,8 @@ export class Table {
 
   private shoot(power: number, dur: number) {
     this.guide.visible = false;
-    this.speed = 3.5 + power * 13.5;
+    this.speed = shotSpeed(power);
+    this.shotSpin.copy(this.spin);
     this.strike = this.strikeDur = dur;
     this.strikeFrom = this.pull;
     this.atRest = false;
@@ -339,7 +373,8 @@ export class Table {
     this.aimHolder.visible = true;
     this.aimHolder.position.set(c.x, FELT_Y + R, c.z);
     this.aimHolder.rotation.y = Math.atan2(-this.dir.y, this.dir.x);
-    this.cue.position.set(-(R + 0.05 + pull) - 1.6, 0.06 + pull * 0.05, 0);
+    const sp = this.strike > 0 ? this.shotSpin : this.spin;
+    this.cue.position.set(-(R + 0.05 + pull) - 1.6, 0.06 + pull * 0.05 + sp.y * R * 0.5, sp.x * R * 0.5);
     this.cue.rotation.z = Math.PI / 2 + 0.03 + pull * 0.03;
   }
 
@@ -352,26 +387,42 @@ export class Table {
       const pull = this.strikeDur > 0.2 ? this.strikeFrom * (k > 0.35 ? 1 + (1 - k) * 0.3 : k / 0.35 * 1.2) : this.strikeFrom * k;
       this.showAim(pull);
       if (this.strike <= 0) {
-        cueHit(clamp((this.speed - 3.5) / 13.5, 0, 1));
-        balls[0].vx = this.dir.x * this.speed;
-        balls[0].vz = this.dir.y * this.speed;
+        cueHit(clamp((this.speed - 2.5) / 15, 0, 1));
+        this.pool.strike(0, this.dir.x, this.dir.y, this.speed, this.shotSpin.x, this.shotSpin.y);
         this.aimHolder.visible = false;
+        if (this.spin.lengthSq()) { this.spin.set(0, 0); this.onSpin(); }
       }
     }
     this.pool.step(dt);
-    for (const i of this.pool.potted.splice(0)) { this.meshes[i].visible = false; pot(); this.onPot(i); }
+    for (const i of this.pool.potted.splice(0)) {
+      const m = this.meshes[i], h = this.pool.holes.reduce((a, c) => (Math.hypot(c.x - m.position.x, c.z - m.position.z) < Math.hypot(a.x - m.position.x, a.z - m.position.z) ? c : a));
+      this.drops.push({ i, t: 0, x: m.position.x, z: m.position.z, hx: h.x, hz: h.z });
+      pot(); this.onPot(i);
+    }
     const q = new THREE.Quaternion(), axis = new THREE.Vector3();
     balls.forEach((b, i) => {
       const m = this.meshes[i];
+      if (b.out) return;
       m.position.x = b.x; m.position.z = b.z;
-      const s = Math.hypot(b.vx, b.vz);
+      // Kula snurrer slik den faktisk snurrer: en kule som glir med bakskru, ruller bakover mens den går fram.
+      const rx = b.rx ?? b.vx, rz = b.rz ?? b.vz, s = Math.hypot(rx, rz);
       if (s > 0.001) {
-        axis.set(b.vz / s, 0, -b.vx / s);
+        axis.set(rz / s, 0, -rx / s);
         q.setFromAxisAngle(axis, (s * dt) / R);
         m.quaternion.premultiply(q);
       }
+      if (b.side) m.quaternion.premultiply(q.setFromAxisAngle(axis.set(0, 1, 0), (b.side * dt) / R));
     });
-    const moving = this.pool.moving || this.strike > 0;
+    // ned i hullet: inn mot midten, så under filten
+    this.drops = this.drops.filter(d => {
+      d.t += dt;
+      const m = this.meshes[d.i], k = Math.min(1, d.t / 0.32), e = k * k;
+      m.position.set(d.x + (d.hx - d.x) * Math.min(1, k * 1.6), FELT_Y + R - e * R * 2.4, d.z + (d.hz - d.z) * Math.min(1, k * 1.6));
+      if (k < 1) return true;
+      m.visible = false;
+      return false;
+    });
+    const moving = this.pool.moving || this.strike > 0 || this.drops.length > 0;
     if (!moving && !this.atRest) { this.atRest = true; this.onRest(); }
     if (this.atRest) {
       // Kulene «snur seg» så tallet peker mot deg

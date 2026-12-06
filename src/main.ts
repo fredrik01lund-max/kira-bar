@@ -241,6 +241,7 @@ let fly: { t: number; dur: number; from: Rig; to: Rig; pos: THREE.Curve<THREE.Ve
 
 const streetUI = $('street-ui'), tableUI = $('table-ui'), rackEl = $('balls'), bubble = $<HTMLButtonElement>('pim-bubble');
 const breakBtn = $<HTMLButtonElement>('break'), strip = $('strip'), panel = $('panel'), panelBody = $('panel-body'), shade = $('shade');
+const spinBtn = $<HTMLButtonElement>('spin'), spinPick = $('spin-pick'), spBall = spinPick.querySelector<HTMLElement>('.sp-ball')!;
 const menuBtn = $<HTMLButtonElement>('menu-btn'), menu = $('menu');
 const amp = (s: string) => s.replace('&', '&amp;');
 
@@ -316,6 +317,8 @@ function refreshTableUI() {
   playBtn.hidden = game.active;
   playBtn.textContent = game.over ? 'Play again' : 'Play Pim';
   scoreEl.hidden = !playing;
+  spinBtn.hidden = !(game.active && game.turn === 'you');
+  if (spinBtn.hidden) spinPick.hidden = true;
   if (playing) {
     const on = (who: 'you' | 'pim') => (game.active && game.turn === who ? ' class="on"' : '');
     scoreEl.innerHTML = `<span${on('you')}>You</span><b>${game.score.you}-${game.score.pim}</b><span${on('pim')}>Pim</span>`;
@@ -621,6 +624,26 @@ function updateHow(dt: number) {
   const half = Math.min(howP.offsetWidth / 2, innerWidth / 2 - 8);
   howEl.style.setProperty('--dx', `${(Math.min(innerWidth - 8 - half, Math.max(8 + half, x)) - x).toFixed(1)}px`);
 }
+// ---------- Skru: hvor køen treffer den hvite ----------
+function showSpin() {
+  for (const el of [spinBtn, spBall]) { el.style.setProperty('--sx', table.spin.x.toFixed(3)); el.style.setProperty('--sy', table.spin.y.toFixed(3)); }
+  spBall.setAttribute('aria-valuetext', table.spin.lengthSq() ? `${table.spin.y > 0.25 ? 'high' : table.spin.y < -0.25 ? 'low' : 'middle'}${table.spin.x > 0.25 ? ', right' : table.spin.x < -0.25 ? ', left' : ''}` : 'middle');
+}
+table.onSpin = showSpin;
+let spinDown = false;
+const setSpin = (e: PointerEvent) => {
+  const b = spBall.getBoundingClientRect(), k = b.width * 0.3;
+  table.spin.set((e.clientX - b.left - b.width / 2) / k, -(e.clientY - b.top - b.height / 2) / k);
+  if (table.spin.length() > 1) table.spin.normalize();
+  if (table.spin.length() < 0.12) table.spin.set(0, 0); // nær midten = midt på
+  showSpin();
+};
+spinBtn.addEventListener('click', () => { spinPick.hidden = false; });
+spBall.addEventListener('pointerdown', e => { spinDown = true; spBall.setPointerCapture(e.pointerId); setSpin(e); });
+spBall.addEventListener('pointermove', e => { if (spinDown) setSpin(e); });
+spBall.addEventListener('pointerup', () => { spinDown = false; setTimeout(() => { spinPick.hidden = true; }, 220); });
+spinPick.addEventListener('click', e => { if (e.target === spinPick) spinPick.hidden = true; });
+spinPick.querySelector('.sp-mid')!.addEventListener('click', () => { table.spin.set(0, 0); showSpin(); spinPick.hidden = true; });
 table.onPower = k => { powerEl.hidden = k < 0; if (k >= 0) powerEl.style.setProperty('--k', `${Math.round(k * 100)}%`); };
 table.onRest = () => {
   if (game.active) game.rest();

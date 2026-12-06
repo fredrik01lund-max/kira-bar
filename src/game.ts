@@ -1,9 +1,9 @@
 import type { Table } from './table';
 import { GAME_LINES as T } from './content';
+import { shotSpeed } from './physics';
 
 export type Side = 'you' | 'pim';
-/** Farten kula får av et støt med styrke 0–1 (samme formel som i Table). */
-export const shotSpeed = (power: number) => 3.5 + power * 13.5;
+export { shotSpeed };
 let last = '';
 const pick = (a: string | string[]): string => {
   if (typeof a === 'string') return a;
@@ -134,7 +134,7 @@ export class Game {
   /** Prøv støtet på en kopi av bordet. */
   private sim(a: number, p: number) {
     const s = this.table.pool.clone(), v = shotSpeed(p);
-    s.balls[0].vx = Math.cos(a) * v; s.balls[0].vz = Math.sin(a) * v;
+    s.strike(0, Math.cos(a), Math.sin(a), v);
     for (let i = 0; i < 900 && (i < 2 || s.moving); i++) s.step(1 / 60);
     const scratch = s.potted.includes(0);
     const colours = s.potted.filter(i => i >= 1 && i <= 7).length;
