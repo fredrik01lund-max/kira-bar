@@ -30,5 +30,11 @@ else import('./main').then(refreshInstall, err => { console.error(err); plain(fa
 // På egen maskin bare med ?sw, så andre prosjekter på samme port ikke får et gammelt lager i veien.
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' ? !local : local && new URLSearchParams(location.search).has('sw'))) {
-  addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* uten lager virker siden som før */ }); });
+  // Første besøk: siden er allerede hentet når lageret starter, så den ber lageret ta vare på det som nettopp ble lastet.
+  const first = !navigator.serviceWorker.controller;
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(reg => {
+      if (first) reg.active?.postMessage({ keep: [location.pathname, ...performance.getEntriesByType('resource').map(e => e.name)] });
+    }).catch(() => { /* uten lager virker siden som før */ });
+  });
 }

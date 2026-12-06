@@ -247,8 +247,9 @@ body.plain #c, body.plain #ui { display: none; }
   #plain .v-fav .v-items li { break-inside: avoid; }
   #plain .v-grps { display: block; column-count: 2; column-gap: 20px; }
   #plain .v-grp { break-inside: avoid; margin-bottom: 20px; }
-  #plain .v-grp summary { pointer-events: none; color: var(--v-gold); }
-  #plain .v-grp summary::after, #plain .v-grp summary i { display: none; }
+  #plain .v-grp[open] summary { pointer-events: none; }
+  #plain .v-grp summary { color: var(--v-gold); }
+  #plain .v-grp[open] summary::after, #plain .v-grp summary i { display: none; }
   #plain .v-pics { grid-template-columns: repeat(3, 1fr); gap: 14px; }
   #plain .v-pics img:first-child { grid-column: auto; aspect-ratio: 1; }
   #plain .v-cards { grid-template-columns: repeat(3, 1fr); }

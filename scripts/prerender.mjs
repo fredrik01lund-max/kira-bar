@@ -20,7 +20,7 @@ let body = plainHTML(true)
 
 // Bytter skjerm ut fra #-adressen og setter åpent/stengt etter klokka på Samui (UTC+7). Ligger i selve HTML-en og er skrevet
 // for gamle nettlesere, så menyen åpner seg selv om resten av skriptene ikke kommer fram. src/plain.ts tar over rulling og fokus når den er lastet.
-const ROUTER = `(function(){var r=document.getElementById('plain'),A={s7:'s6',s5:'s6'};function f(e){var h=location.hash.slice(1);r.setAttribute('data-view',/^s[123468]$/.test(h)?h:A[h]||'home');if(e&&!window.__kiraViews){var t=A[h]&&document.getElementById(h);if(t)t.scrollIntoView();else window.scrollTo(0,0)}}window.addEventListener('hashchange',f);f();var k=(new Date().getUTCHours()+7)%24,o=k>=14||k<2,b=r.querySelector('[data-open]');if(b){b.className=o?'open':'closed';b.textContent=o?'Open now until 02:00':'Opens at 14:00, Pim is asleep'}})();`;
+const ROUTER = `(function(){var r=document.getElementById('plain'),A={s7:'s6',s5:'s6'};function f(e){var h=location.hash.slice(1);r.setAttribute('data-view',/^s[123468]$/.test(h)?h:A[h]||'home');if(e&&!window.__kiraViews){var t=A[h]&&document.getElementById(h);if(t)t.scrollIntoView();else window.scrollTo(0,0)}}window.addEventListener('hashchange',f);f();if(window.matchMedia&&matchMedia('(min-width: 900px)').matches){var d=r.querySelectorAll('details.v-grp'),i=0;for(;i<d.length;i++)d[i].open=true}var k=(new Date().getUTCHours()+7)%24,o=k>=14||k<2,b=r.querySelector('[data-open]');if(b){b.className=o?'open':'closed';b.textContent=o?'Open now until 02:00':'Opens at 14:00, Pim is asleep'}})();`;
 
 const url = 'https://kirabarrestaurant.com/all/';
 const title = 'Kira Bar &amp; Restaurant, Bophut Koh Samui: cocktail menu, prices, pool and sport';
