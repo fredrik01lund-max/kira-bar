@@ -294,7 +294,7 @@ export function buildPim() {
     }
   }
 
-  new GLTFLoader().load(`${import.meta.env.BASE_URL}models/pim.glb`, gltf => {
+  const onModel: Parameters<GLTFLoader['load']>[1] = gltf => {
     const model = gltf.scene;
     model.scale.setScalar(SCALE);
     fig.add(model);
@@ -435,7 +435,16 @@ export function buildPim() {
     beads.frustumCulled = false;
     wear(beads, 0, 0, 0, neck);
     for (const sx of [-1, 1]) wear(new THREE.Mesh(new THREE.SphereGeometry(0.0075, 12, 10), pearl), sx * 0.081, 1.338, 0.03, head);
+  };
+  // Modellen er stor (3,3 MB). På dårlig nett prøver vi igjen noen ganger, og én gang til når nettet kommer tilbake.
+  // Går det likevel ikke, sier vi fra (main.ts viser en lenke til den vanlige siden).
+  let tries = 0;
+  const loadModel = () => new GLTFLoader().load(`${import.meta.env.BASE_URL}models/pim.glb`, g => { onModel(g); dispatchEvent(new Event('kira-pim-ok')); }, undefined, () => {
+    if (++tries < 4) { setTimeout(loadModel, 1500 * tries); return; }
+    dispatchEvent(new Event('kira-pim-feil'));
+    addEventListener('online', () => { tries = 0; loadModel(); }, { once: true });
   });
+  loadModel();
 
   // ---------- Det hun vil denne ramma (settes av stå/bartender, utføres av solve) ----------
   const spec: Spec[] = [0, 1].map(() => ({ ik: 0, free: V3(), palm: null, grip: null, lock: 0, curl: 0.25 }));

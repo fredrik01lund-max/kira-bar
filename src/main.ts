@@ -659,6 +659,16 @@ loadWeather().then(w => {
     if (!extraLine) extraLine = 'Raining in Bophut now na. Dry in here ka';
   }
 });
+// Pim-modellen lot seg ikke hente (dårlig nett): si fra, og tilby den vanlige siden
+addEventListener('kira-pim-feil', () => {
+  if (document.getElementById('pim-late')) return;
+  const box = document.createElement('p');
+  box.id = 'pim-late';
+  box.innerHTML = 'Pim is not loading on this connection. <button type="button">Try again</button> <a href="/all/">Normal website</a>';
+  box.querySelector('button')!.addEventListener('click', () => location.reload());
+  $('ui').append(box);
+});
+addEventListener('kira-pim-ok', () => document.getElementById('pim-late')?.remove());
 const enterBtn = $<HTMLButtonElement>('enter');
 enterBtn.textContent = 'Come in';
 enterBtn.disabled = false;
