@@ -65,6 +65,11 @@ const item = (i: Item, tag = true) => {
   const p = DRINK_PIC[i.name];
   return `<li>${p ? `<button class="v-pic" type="button" data-pic="${esc(i.name)}" data-full="${full(p)}" aria-label="See the photo of ${esc(i.name)}">${pic(p, 'lazy', 176)}</button>` : ''}<span>${esc(i.name)}${tag && i.pick ? ' <em>Favourite</em>' : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</span><b>${i.p ?? ''}</b></li>`;
 };
+/** Et drinkkort: stort bilde, navn og pris. Hele kortet viser bildet i stort når man trykker. */
+const card = (i: Item) => {
+  const p = DRINK_PIC[i.name];
+  return `<li><button class="v-card" type="button" data-pic="${esc(i.name)}" data-full="${full(p)}" aria-label="See the photo of ${esc(i.name)}, ${i.p} baht">${pic(p)}<span><b>${esc(i.name)}</b><i>${i.p ?? ''}</i></span>${i.note ? `<small>${esc(i.note)}</small>` : ''}</button></li>`;
+};
 const group = (g: Group) => `
         <details class="v-grp">
           <summary><span>${esc(g.title)}${g.note ? ` <small>${esc(g.note)}</small>` : ''}</span><i>${g.items.length}</i></summary>
@@ -78,12 +83,11 @@ const lantern = ([id, label, p]: [string, string, string], n: number) =>
   `<a class="v-lan v-l${n % 3}" href="#${id}" style="--s:${[40, 78, 26, 54, 22, 62][n]}px;--r:${[2, -2, 1.5, -1.5, 1, -2][n]}deg;--d:${n * -0.7}s"><span>${pic(p, n < 3 ? 'now' : 'lazy', 300).replace('-300.webp', '-kule-300.webp')}</span><b>${label}</b></a>` // kulebildet, se scripts/kulebilder.mjs;
 const row = (from: number) => `<div class="v-row">${garland}${NAV.slice(from, from + 3).map((x, i) => lantern(x, from + i)).join('')}</div>`;
 
-/** Toppen på hver skjerm: bakgrunnsbildet, tilbake-lenken og ett til tre bilder som henger i slynga. */
-const cap = (pics: string[]) => `
+/** Toppen på hver skjerm: ett stort, ekte bilde fra akkurat den delen av Kira, og tilbake-lenken. Bildet hentes først når skjermen åpnes. */
+const cap = (hero: string, pos = '50% 50%') => `
       <div class="v-cap">
-        <div class="v-wall">${pic('bg-pool')}</div>
+        <div class="v-wall" style="--pos:${pos}">${pic(hero)}</div>
         <a class="v-back" href="#top">Back</a>
-        <div class="v-row v-hang">${garland}${pics.map((p, n) => `<span class="v-lan v-l${n % 3}" style="--s:${[30, 70, 44][n]}px;--r:${[-2, 1.5, -1][n]}deg;--d:${n * -0.9}s"><span>${pic(p, 'lazy', 300)}</span></span>`).join('')}</div>
       </div>`;
 const tabs = (on: string) => `<nav class="v-tabs" aria-label="Sections">${NAV.map(([id, label]) => `<a href="#${id}"${id === on ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 
@@ -111,14 +115,15 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </div>
 
-    <section id="s2" class="v-screen">${cap(['d-mojito', 'd-kira-fire-garden', 'd-apple-martini'])}
+    <section id="s2" class="v-screen">${cap('d-mojito', '50% 45%')}
       <div class="v-sheet">${tabs('s2')}
         <h2 tabindex="-1">Cocktails</h2>
         <p class="v-lead">Made by hand with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>
         <div class="v-menu">
           <section class="v-fav">
             <h3>House favourites</h3>
-            <ul class="v-items">${favourites.map(i => item(i, false)).join('')}</ul>
+            <ul class="v-cardrow" aria-label="House favourites with photos">${favourites.filter(i => DRINK_PIC[i.name]).map(card).join('')}</ul>
+            <ul class="v-items">${favourites.filter(i => !DRINK_PIC[i.name]).map(i => item(i, false)).join('')}</ul>
           </section>
           <section class="v-all">
             <h3>The whole menu</h3>
@@ -129,18 +134,18 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </section>
 
-    <section id="s3" class="v-screen">${cap(['food-5', 'food-2', 'food-3'])}
+    <section id="s3" class="v-screen">${cap('food-5', '50% 55%')}
       <div class="v-sheet">${tabs('s3')}
         <h2 tabindex="-1">Food</h2>
         <p class="v-lead">Pim does the cooking herself. Food is mostly served in the daytime.</p>
         <p>There is no food menu online yet. <b>Ask Pim what she is cooking today.</b></p>
         <p class="v-do">${tel('Call Pim', 'v-btn')}${out(INFO.messenger, 'Message Pim', 'v-btn ghost')}</p>
-        <div class="v-pics">${pic('food-5')}${pic('food-2')}${pic('food-1')}${pic('food-3')}${pic('food-table')}${pic('food-skewers')}</div>
+        <div class="v-pics">${pic('food-2')}${pic('food-1')}${pic('food-3')}${pic('food-table')}${pic('food-skewers')}</div>
         <p class="v-note">Before Samui, Pim worked in and ran restaurants in Oslo, with food from many different countries.</p>
       </div>
     </section>
 
-    <section id="s1" class="v-screen">${cap(['pool-game', 'pool-drink', 'darts'])}
+    <section id="s1" class="v-screen">${cap('pool-game', '50% 45%')}
       <div class="v-sheet">${tabs('s1')}
         <h2 tabindex="-1">Pim &amp; pool</h2>
         <p class="v-lead">Pim runs Kira. When the bar is quiet she will ask if you want a game of pool.</p>
@@ -150,11 +155,11 @@ export function plainHTML(canTry3D: boolean) {
           <li>Dartboard on the wall</li>
           <li>Beat Pim and you can brag about it forever</li>
         </ul>
-        <div class="v-pics">${pic('pool-game')}${pic('pool-drink')}${pic('darts')}</div>
+        <div class="v-pics v-two">${pic('pool-drink')}${pic('darts')}</div>
       </div>
     </section>
 
-    <section id="s4" class="v-screen">${cap(['room-evening', 'room-tables', 'hero-wide'])}
+    <section id="s4" class="v-screen">${cap('room-evening', '50% 40%')}
       <div class="v-sheet">${tabs('s4')}
         <h2 tabindex="-1">Sport</h2>
         <p class="v-lead">Today's big matches. Ask Pim to put yours on.</p>
@@ -165,7 +170,7 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </section>
 
-    <section id="s6" class="v-screen">${cap(['room-full', 'room-tables', 'room-mural'])}
+    <section id="s6" class="v-screen">${cap('room-full', '50% 50%')}
       <div class="v-sheet">${tabs('s6')}
         <h2 tabindex="-1">Events</h2>
         <div class="v-cards">
@@ -188,7 +193,7 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </section>
 
-    <section id="s8" class="v-screen">${cap(['front-night', 'hero-wide', 'hero-tall'])}
+    <section id="s8" class="v-screen">${cap('hero-tall', '50% 55%')}
       <div class="v-sheet">${tabs('s8')}
         <h2 tabindex="-1">Find us</h2>
         <p class="v-lead">Main Road in Bophut. Look for the blue neon sign.</p>
