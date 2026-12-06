@@ -57,11 +57,14 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-logo .n2 { animation-delay: .22s; }
 #plain .v-logo .n3 { animation-delay: .65s; }
 #plain .v-logo .n4 { animation-delay: .95s; }
+#plain .v-logo.v-lit .n { animation: none; } /* tent: rørene tennes ikke på nytt hver gang et blink er over */
 #plain .v-logo .n.v-flick { animation: v-flick .5s linear; }
 #plain .v-logo .n.v-buzz { animation: v-buzz 1.4s linear; }
+#plain .v-logo .n.v-drop { animation: v-drop 1.1s linear; }
 @keyframes v-on { 0% { opacity: .1; } 7% { opacity: .85; } 11% { opacity: .14; } 22% { opacity: .14; } 26% { opacity: 1; } 31% { opacity: .35; } 37% { opacity: 1; } 55% { opacity: 1; } 58% { opacity: .7; } 61%, 100% { opacity: 1; } }
 @keyframes v-flick { 0%, 100% { opacity: 1; } 12% { opacity: .5; } 20% { opacity: .95; } 34% { opacity: .58; } 46% { opacity: 1; } }
 @keyframes v-buzz { 0%, 100% { opacity: 1; } 8% { opacity: .78; } 14% { opacity: .96; } 22% { opacity: .72; } 30% { opacity: .94; } 52% { opacity: .82; } 60% { opacity: 1; } 76% { opacity: .86; } 84% { opacity: 1; } }
+@keyframes v-drop { 0%, 100% { opacity: 1; } 6% { opacity: .18; } 14% { opacity: .9; } 20% { opacity: .15; } 38% { opacity: .2; } 44% { opacity: 1; } 52% { opacity: .45; } 60% { opacity: 1; } }
 @keyframes v-hum { 0%, 100% { opacity: 1; } 50% { opacity: .955; } }
 @media (prefers-reduced-motion: reduce) { #plain .v-logo, #plain .v-logo .n { animation: none !important; } }
 #plain .v-place { font-weight: 600; margin-top: 6px; text-shadow: 0 1px 8px #000; }
@@ -85,6 +88,14 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-lan > b { margin-top: 9px; background: #fff; color: var(--v-dark); font: 700 17px/1 var(--v-font); padding: 9px 15px; border-radius: 99px; white-space: nowrap; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
 #plain a.v-lan:hover > span, #plain a.v-lan:focus-visible > span { transform: scale(1.06); }
 #plain a.v-lan:active > span { transform: scale(.95); }
+/* Bildene på forsiden er knapper: gullring som pulserer svakt, og navnet som en gul knapp med kant under, i samme farge som «Call». */
+#plain a.v-lan { position: relative; }
+#plain a.v-lan::after { content: ""; position: absolute; left: 50%; top: var(--s); width: var(--v-lan); height: var(--v-lan); margin-left: calc(var(--v-lan) / -2); border-radius: 50%; border: 3px solid var(--v-gold); pointer-events: none; opacity: 0; animation: v-ring 3.6s ease-out var(--d) infinite; }
+#plain a.v-lan > span { border-color: var(--v-gold); box-shadow: 0 0 0 2px rgba(14, 42, 69, .9), 0 0 22px rgba(255, 217, 138, .45), 0 14px 30px rgba(0, 0, 0, .6); }
+#plain a.v-lan > b { position: relative; z-index: 1; margin-top: -17px; background: var(--v-gold); padding: 11px 17px; box-shadow: 0 4px 0 #b3842a, 0 10px 18px rgba(0, 0, 0, .5); transition: transform .1s, box-shadow .1s; }
+#plain a.v-lan:active > b { transform: translateY(3px); box-shadow: 0 1px 0 #b3842a, 0 4px 8px rgba(0, 0, 0, .5); }
+@keyframes v-ring { 0% { transform: scale(1); opacity: .75; } 45%, 100% { transform: scale(1.28); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #plain a.v-lan::after { animation: none; } }
 @keyframes v-sway { from { rotate: calc(var(--r) - 1.6deg); } to { rotate: calc(var(--r) + 1.6deg); } }
 @media (prefers-reduced-motion: reduce) { #plain .v-lan { animation: none; } }
 

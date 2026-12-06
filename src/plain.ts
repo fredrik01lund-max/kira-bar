@@ -89,22 +89,23 @@ function menu(root: HTMLElement) {
 
 /**
  * Neonskiltet lever som et gammelt skilt: det tennes med litt hakking når siden åpnes, og en gang iblant
- * dypper ett av rørene i lys et kort øyeblikk. Sjelden og svakt, og ikke i det hele tatt når brukeren har bedt om mindre bevegelse.
+ * dypper ett av rørene i lys et kort øyeblikk, hele tiden mens forsiden står oppe. Svakt, og ikke i det hele tatt når brukeren har bedt om mindre bevegelse.
  */
 function neon(root: HTMLElement) {
   const tubes = [...root.querySelectorAll<SVGElement>('.v-logo .n')];
   if (!tubes.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const tick = () => {
-    if (!document.hidden && root.dataset.view === 'home' && scrollY < 300) {
+    if (!document.hidden && root.dataset.view === 'home' && scrollY < 500) {
       const t = tubes[Math.floor(Math.random() * tubes.length)];
-      const kind = Math.random() < 0.3 ? 'v-buzz' : 'v-flick';
-      t.classList.remove('v-flick', 'v-buzz');
+      const r = Math.random(), kind = r < 0.25 ? 'v-drop' : r < 0.55 ? 'v-buzz' : 'v-flick'; // av og til faller et rør nesten helt ut
+      t.closest('.v-logo')?.classList.add('v-lit');
+      t.classList.remove('v-flick', 'v-buzz', 'v-drop');
       void t.getBoundingClientRect();
       t.classList.add(kind);
     }
-    setTimeout(tick, 6000 + Math.random() * 10000);
+    setTimeout(tick, 2500 + Math.random() * 5000);
   };
-  setTimeout(tick, 5000 + Math.random() * 4000);
+  setTimeout(tick, 4000 + Math.random() * 2000);
 }
 
 /** Trykk på et drinkbilde i menyen for å se det stort. Det store bildet hentes først da. */
