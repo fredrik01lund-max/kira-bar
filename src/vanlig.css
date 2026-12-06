@@ -95,10 +95,10 @@ body.plain #c, body.plain #ui { display: none; }
  * Alt gjelder bare under klassen v-kuler (på <nav class="v-lanterns"> i plain-html.ts). Fjernes den, er de hvite rammene og navneknappene tilbake.
  */
 /* Hvor lyset kommer fra for hver kule: venstre kule har nærmeste pære oppe til venstre, høyre kule oppe til høyre, midtre kule rett over. */
-#plain .v-kuler a.v-lan { --g1: 32% 17%; --g2: 67% 13%; --sx: 7px; align-self: stretch; }
+#plain .v-kuler a.v-lan { --g1: 32% 17%; --g2: 67% 13%; --sx: 7px; align-self: start; }
 #plain .v-kuler a.v-lan.v-l1 { --g1: 41% 15%; --g2: 63% 14%; --sx: 0px; }
 #plain .v-kuler a.v-lan.v-l2 { --g1: 68% 17%; --g2: 33% 13%; --sx: -7px; }
-#plain .v-kuler a.v-lan > span { position: relative; border: 0; background: #0c2238; isolation: isolate; margin-bottom: 12px;
+#plain .v-kuler a.v-lan > span { position: relative; border: 0; background: #0c2238; isolation: isolate; margin-bottom: 8px;
   box-shadow: var(--sx) 20px 26px -10px rgba(0, 0, 0, .75), calc(var(--sx) * 2) 38px 46px -18px rgba(0, 0, 0, .5); }
 #plain .v-kuler a.v-lan > span::before, #plain .v-kuler a.v-lan > span::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 50%; pointer-events: none; }
 #plain .v-kuler a.v-lan > span::before { background:
@@ -114,7 +114,7 @@ body.plain #c, body.plain #ui { display: none; }
 @keyframes v-sway-mot { from { rotate: calc(1.6deg - var(--r)); } to { rotate: calc(-1.6deg - var(--r)); } }
 @media (prefers-reduced-motion: reduce) { #plain .v-kuler a.v-lan > b { animation: none; } }
 /* Navnet: enkel skrift, på samme linje for hele raden selv om kulene henger i ulik lengde. */
-#plain .v-kuler a.v-lan > b { margin-top: auto; padding: 0 4px; background: none; box-shadow: none; color: #fff; font: 600 17px/1.2 var(--v-font); letter-spacing: .02em; text-shadow: 0 1px 10px rgba(0, 0, 0, .95), 0 0 2px rgba(0, 0, 0, .6); }
+#plain .v-kuler a.v-lan > b { margin-top: 0; padding: 0 4px; background: none; box-shadow: none; color: #fff; font: 600 17px/1.2 var(--v-font); letter-spacing: .02em; text-shadow: 0 1px 10px rgba(0, 0, 0, .95), 0 0 2px rgba(0, 0, 0, .6); }
 /* Pek eller ta på en kule: den dupper i snora, og motivet glir over overflaten som om kula ruller litt og faller til ro. */
 #plain .v-kuler a.v-lan:hover > span, #plain .v-kuler a.v-lan:focus-visible > span, #plain .v-kuler a.v-lan:active > span { animation: v-dupp .9s cubic-bezier(.3, .7, .4, 1); }
 #plain .v-kuler a.v-lan:hover > span img, #plain .v-kuler a.v-lan:focus-visible > span img, #plain .v-kuler a.v-lan:active > span img { animation: v-roll 1.2s ease-in-out; }
