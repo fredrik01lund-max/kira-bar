@@ -27,6 +27,7 @@ export function renderPlain(canTry3D: boolean) {
   views(root);
   menu(root);
   photos(root);
+  neon(root);
 }
 
 /** Viser forsiden eller én skjerm, ut fra #-adressen. Tilbake-knappen i nettleseren virker som vanlig. */
@@ -59,6 +60,26 @@ function menu(root: HTMLElement) {
     const top = g.getBoundingClientRect().top;
     if (top < 0) scrollBy(0, top - 12);
   }));
+}
+
+/**
+ * Neonskiltet lever som et gammelt skilt: det tennes med litt hakking når siden åpnes, og en gang iblant
+ * dypper ett av rørene i lys et kort øyeblikk. Sjelden og svakt, og ikke i det hele tatt når brukeren har bedt om mindre bevegelse.
+ */
+function neon(root: HTMLElement) {
+  const tubes = [...root.querySelectorAll<SVGElement>('.v-logo .n')];
+  if (!tubes.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const tick = () => {
+    if (!document.hidden && root.dataset.view === 'home' && scrollY < 300) {
+      const t = tubes[Math.floor(Math.random() * tubes.length)];
+      const kind = Math.random() < 0.3 ? 'v-buzz' : 'v-flick';
+      t.classList.remove('v-flick', 'v-buzz');
+      void t.getBoundingClientRect();
+      t.classList.add(kind);
+    }
+    setTimeout(tick, 6000 + Math.random() * 10000);
+  };
+  setTimeout(tick, 5000 + Math.random() * 4000);
 }
 
 /** Trykk på et drinkbilde i menyen for å se det stort. */
@@ -179,7 +200,7 @@ export function plainHTML(canTry3D: boolean) {
     <div class="v-home" id="top">
       <div class="v-wall"><picture><source media="(min-width: 900px)" srcset="${base()}img/real/bg-pool-wide.webp" width="${DIMS2['bg-pool-wide'][0]}" height="${DIMS2['bg-pool-wide'][1]}">${pic('bg-pool', true)}</picture></div>
       <header class="v-head">
-        <h1 tabindex="-1"><span class="v-sr">Kira Bar &amp; Restaurant</span>${LOGO.replace('role="img" aria-label="Kira Bar &amp; Restaurant"', 'aria-hidden="true"')}</h1>
+        <h1 class="v-sign" tabindex="-1"><span class="v-sr">Kira Bar &amp; Restaurant</span>${LOGO.replace('role="img" aria-label="Kira Bar &amp; Restaurant"', 'aria-hidden="true"')}</h1>
         <p class="v-place">Bophut, Koh Samui</p>
         <p class="v-now"><b class="${open ? 'open' : 'closed'}" data-open>${open ? 'Open now until 02:00' : 'Opens at 14:00, Pim is asleep'}</b></p>
         <p class="v-live" data-live hidden></p>

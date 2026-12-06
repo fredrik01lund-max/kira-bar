@@ -47,8 +47,23 @@ body.plain #c, body.plain #ui { display: none; }
 #plain .v-head { position: absolute; left: 0; right: 0; top: 0; z-index: 2; padding: 22px 22px 0; }
 #plain h1 { font: 800 clamp(36px, 10.6vw, 46px)/1 var(--v-font); letter-spacing: -.02em; text-shadow: 0 2px 16px rgba(0, 0, 0, .8); }
 #plain .v-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#plain .v-logo { display: block; width: min(88vw, 400px); height: auto; margin: -6px 0 0 -12px; overflow: visible; filter: drop-shadow(0 0 3px #7fe4ff) drop-shadow(0 0 12px #2a8dff) drop-shadow(0 0 30px #1d5fff); }
-#plain .v-place { font-weight: 600; margin-top: 2px; text-shadow: 0 1px 8px #000; }
+/* Neonskiltet: henger i to tynne vaiere fra toppen, som bildene i lysslynga, og kaster litt blått lys på bordet bak. */
+#plain .v-sign { position: relative; width: min(86vw, 390px); padding-top: 16px; margin: -22px 0 0 -6px; text-shadow: none; }
+#plain .v-sign::before { content: ""; position: absolute; left: 16%; right: 24%; top: 0; height: 30px; border-left: 2px solid rgba(255, 255, 255, .5); border-right: 2px solid rgba(255, 255, 255, .5); }
+#plain .v-sign::after { content: ""; position: absolute; inset: -30% -18% -45%; z-index: -1; background: radial-gradient(closest-side, rgba(70, 150, 255, .34), rgba(70, 150, 255, 0)); pointer-events: none; }
+#plain .v-logo { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 2px #cfefff) drop-shadow(0 0 9px rgba(90, 175, 255, .95)) drop-shadow(0 0 24px rgba(45, 115, 255, .6)); animation: v-hum 5.5s ease-in-out infinite; }
+#plain .v-logo .n { animation: v-on 1.5s linear both; }
+#plain .v-logo .n2 { animation-delay: .22s; }
+#plain .v-logo .n3 { animation-delay: .65s; }
+#plain .v-logo .n4 { animation-delay: .95s; }
+#plain .v-logo .n.v-flick { animation: v-flick .5s linear; }
+#plain .v-logo .n.v-buzz { animation: v-buzz 1.4s linear; }
+@keyframes v-on { 0% { opacity: .1; } 7% { opacity: .85; } 11% { opacity: .14; } 22% { opacity: .14; } 26% { opacity: 1; } 31% { opacity: .35; } 37% { opacity: 1; } 55% { opacity: 1; } 58% { opacity: .7; } 61%, 100% { opacity: 1; } }
+@keyframes v-flick { 0%, 100% { opacity: 1; } 12% { opacity: .5; } 20% { opacity: .95; } 34% { opacity: .58; } 46% { opacity: 1; } }
+@keyframes v-buzz { 0%, 100% { opacity: 1; } 8% { opacity: .78; } 14% { opacity: .96; } 22% { opacity: .72; } 30% { opacity: .94; } 52% { opacity: .82; } 60% { opacity: 1; } 76% { opacity: .86; } 84% { opacity: 1; } }
+@keyframes v-hum { 0%, 100% { opacity: 1; } 50% { opacity: .955; } }
+@media (prefers-reduced-motion: reduce) { #plain .v-logo, #plain .v-logo .n { animation: none !important; } }
+#plain .v-place { font-weight: 600; margin-top: 6px; text-shadow: 0 1px 8px #000; }
 #plain .v-now { font-weight: 700; text-shadow: 0 1px 8px #000; }
 #plain .v-now b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: #7dffb0; box-shadow: 0 0 10px #7dffb0; }
 #plain .v-now b.closed::before { background: #ffb38a; box-shadow: none; }
@@ -184,7 +199,8 @@ body.plain #c, body.plain #ui { display: none; }
   #plain .v-head { position: relative; padding: 38px 0 0; display: grid; grid-template-columns: 1fr auto; column-gap: 30px; align-items: start; }
   #plain .v-head > * { grid-column: 1; }
   #plain h1 { font-size: clamp(54px, 5.4vw, 84px); }
-  #plain .v-logo { width: clamp(420px, 36vw, 640px); margin: -10px 0 4px -18px; }
+  #plain .v-sign { width: clamp(400px, 34vw, 600px); margin: -38px 0 6px -8px; padding-top: 30px; }
+  #plain .v-sign::before { height: 44px; }
   #plain .v-place, #plain .v-now, #plain .v-live { font-size: 20px; }
   #plain .v-head .v-do { display: flex; grid-column: 2; grid-row: 1 / span 4; margin-top: 6px; }
   #plain .v-head .v-btn.ghost { background: rgba(7, 22, 38, .55); backdrop-filter: blur(6px); }
