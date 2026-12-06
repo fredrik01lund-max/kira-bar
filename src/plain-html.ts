@@ -102,7 +102,7 @@ export function plainHTML(canTry3D: boolean) {
         <p class="v-live" data-live hidden></p>
         <p class="v-do">${tel(`Call ${INFO.phone}`, 'v-btn')}${out(INFO.maps, 'Map', 'v-btn ghost')}${out(INFO.messenger, 'Message Pim', 'v-btn ghost')}</p>
       </header>
-      <nav class="v-lanterns" id="nav" aria-label="Sections">${row(0)}${row(3)}</nav>
+      <nav class="v-lanterns v-kuler" id="nav" aria-label="Sections">${row(0)}${row(3)}</nav>
       <div class="v-about">
         <p class="v-big">A local sports bar for family and friends, where visitors and people who live here sit at the same bar.</p>
         <p>${INFO.address.slice(0, 2).map(esc).join(', ')}.<br>Open ${INFO.hours}.</p>
