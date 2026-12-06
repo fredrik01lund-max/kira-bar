@@ -241,6 +241,7 @@ export function plainHTML(canTry3D: boolean) {
     <footer class="v-foot">
       <p>${INFO.name}, ${INFO.address.slice(0, 2).join(', ')}. Open ${INFO.hours}</p>
       <p>${out(INFO.tripadvisor, 'Kira on Tripadvisor')} &nbsp; ${out(INFO.maps, 'Kira on Google Maps')} &nbsp; <a href="/zh/" lang="zh-Hans" hreflang="zh-Hans">中文</a></p>
+      <p><a href="/pool/">Pool tournament and the Kira Ladder</a></p>
       <p><button data-install hidden>Get the Kira app</button></p>
       <p class="v-note">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <a href="${base()}licenses.txt">Credits</a></p>
       <p class="v-note">No cookies, no tracking. Your games against Pim are only saved on your own phone.</p>
