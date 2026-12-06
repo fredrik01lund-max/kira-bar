@@ -1150,6 +1150,9 @@ export function buildPim() {
       cue.visible = !on && !!rig;
       t0 = -1; round = -1;
       waveK = danceK = cheerK = 0; waveT = cheerT = waveAt = cheerAt = -1;
+      // bak baren står hun midt foran tingene: dansestegene hun var midt i, nulles (ellers strekker armene seg skrått bort til shakeren)
+      dancing = false; danceT = 0; danceOff.set(0, 0, 0);
+      if (stage) { stage.position.x = 0; stage.position.z = 0; stage.rotation.y = 0; }
       cueK = 1; reachT = 0;
       lid.position.copy(LID_REST); lid.quaternion.identity();
       tinPos.copy(TIN_REST); tinQ.identity();
