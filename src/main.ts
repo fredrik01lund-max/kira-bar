@@ -670,7 +670,7 @@ addEventListener('kira-pim-feil', () => {
 });
 addEventListener('kira-pim-ok', () => document.getElementById('pim-late')?.remove());
 const enterBtn = $<HTMLButtonElement>('enter');
-enterBtn.textContent = 'Come in';
+enterBtn.textContent = 'Enter playful website';
 enterBtn.disabled = false;
 enterBtn.addEventListener('click', goInside);
 addEventListener('pointerdown', wake, { capture: true });

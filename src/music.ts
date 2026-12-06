@@ -1,6 +1,6 @@
 /**
  * Bakgrunnsmusikk i baren: «Bossa In my Heart» av SergeQuadrado (Pixabay Content License).
- * På som standard: starter når du trykker «Come in» (trykket lar nettleseren spille lyd). Spiller lavt, bare inne i baren.
+ * På som standard: starter når du trykker «Enter playful website» (trykket lar nettleseren spille lyd). Spiller lavt, bare inne i baren.
  * Slår du den av i menyen, huskes det.
  */
 const KEY = 'kira-music';
