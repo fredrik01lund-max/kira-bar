@@ -24,8 +24,17 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 // ---------- Renderer ----------
 const canvas = $<HTMLCanvasElement>('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// Svake mobiler: gikk det tregt sist (huskes bare på telefonen), eller sier telefonen selv at den har lite å gå på,
+// starter siden lett: uten kantutjevning og glød, og med lavere oppløsning. Ellers ser alt ut som før.
+const LITE_KEY = 'kira-lett';
+const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+let lite = (nav.deviceMemory !== undefined && nav.deviceMemory <= 2) || (navigator.hardwareConcurrency || 8) <= 2 || !!nav.connection?.saveData;
+try { lite = lite || localStorage.getItem(LITE_KEY) === '1'; } catch { /* privat modus */ }
+const liteAsk = new URLSearchParams(location.search).get('lite'); // ?lite=1 / ?lite=0 overstyrer
+if (liteAsk !== null) lite = liteAsk !== '0';
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: 'high-performance' });
+let pxCap = lite ? 1.5 : 2;
+renderer.setPixelRatio(Math.min(devicePixelRatio, pxCap));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -45,10 +54,46 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
 // Glød rundt neon og lyspærer. Slås av for godt hvis mobilen ikke holder farten (?glow=0 / ?glow=1 overstyrer).
 const glow = buildGlow(renderer, scene, camera);
 const glowAsk = new URLSearchParams(location.search).get('glow');
-let glowOn = glowAsk !== '0', glowK = 1, slowFor = 0, glowTry = 0, glowSum = 0, glowN = 0, glowBase = 0;
+let glowOn = glowAsk === '1' || (glowAsk === null && !lite), glowK = 1, slowFor = 0, glowTry = 0, glowSum = 0, glowN = 0, glowBase = 0;
 function draw() {
   renderer.render(scene, camera);
   if (glowOn) glow.render(glowK);
+}
+
+// Mister nettleseren 3D-flaten (skjer på svake mobiler og i apper som Messenger), blir bildet stående stille.
+// three.js henter den inn igjen når den kommer tilbake. Kommer den ikke, lastes siden lett én gang, og ellers vises den enkle siden.
+let ctxTimer = 0;
+canvas.addEventListener('webglcontextlost', () => {
+  clearTimeout(ctxTimer);
+  ctxTimer = window.setTimeout(() => {
+    let tried = false;
+    try { tried = sessionStorage.getItem('kira-3d-tapt') === '1'; sessionStorage.setItem('kira-3d-tapt', '1'); localStorage.setItem(LITE_KEY, '1'); } catch { tried = true; }
+    if (tried) location.replace(import.meta.env.BASE_URL + 'all/'); else location.reload();
+  }, 4000);
+});
+canvas.addEventListener('webglcontextrestored', () => { clearTimeout(ctxTimer); layout(); });
+
+// Går det fortsatt tregt etter at gløden er prøvd, senkes oppløsningen ett trinn og farten måles på nytt.
+// Hjelper det ikke (da er det ikke tegningen som er treg), settes oppløsningen tilbake og siden får være i fred.
+let slow2 = 0, liteTry = 0, liteSum = 0, liteN = 0, liteBase = 0, pxWas = pxCap, liteDone = false;
+function setPx(cap: number) { pxCap = cap; renderer.setPixelRatio(Math.min(devicePixelRatio, pxCap)); layout(); }
+function tune(raw: number) {
+  if (liteTry === 0) {
+    slow2 = raw > 0.03 ? slow2 + raw : Math.max(0, slow2 - raw * 2);
+    if (slow2 > 3) { slow2 = 0; liteTry = 1; liteSum = liteN = 0; }
+    return;
+  }
+  liteSum += raw; liteN++;
+  if (liteTry === 1 && liteSum > 1) {
+    liteBase = liteSum / liteN; liteSum = liteN = 0; liteTry = 2; pxWas = pxCap;
+    if (Math.min(devicePixelRatio, pxCap) > 1) setPx(pxCap > 1.5 && devicePixelRatio > 1.5 ? 1.5 : 1);
+    else { scene.traverse(o => { const l = o as THREE.Light; if (l.isLight && l.castShadow) l.castShadow = false; }); liteDone = true; }
+  } else if (liteTry === 2 && liteSum > 2) {
+    liteTry = 0;
+    if (liteDone) return;
+    if (liteSum / liteN > liteBase * 0.85) { setPx(pxWas); liteDone = true; return; }
+    try { localStorage.setItem(LITE_KEY, '1'); } catch { /* privat modus */ }
+  }
 }
 
 // ---------- Verden ----------
@@ -731,7 +776,10 @@ function frame(now: number) {
       else if (glowTry === 2 && glowSum > 2) { glowOn = glowSum / glowN > glowBase * 0.8; glowTry = 3; }
     }
   }
+  if (liteAsk !== '0' && !liteDone && (glowTry === 3 || glowTry === 0 && !glowOn) && clock > 6 && raw < 0.25 && !fly && !pageOpen) tune(raw);
   clock += dt;
+  // En helside dekker hele bildet på mobil. Da tegnes ikke 3D-verdenen, så rullingen går lett og batteriet spares.
+  if (pageOpen && innerWidth <= 680) return;
 
   // Pynten (skilt, TV, lys, Pim). Svikter noe her på en telefon, skal kameraet og knappene likevel virke.
   try {
@@ -773,7 +821,7 @@ function frame(now: number) {
     pendants.forEach((p, i) => { p.visible = clutter; p.rotation.z = calm ? 0 : Math.sin(clock * 1.2 + i * 2) * 0.04; });
     room.overTable.forEach(o => (o.visible = clutter));
 
-  } catch (err) { if (!decoErr) { decoErr = true; console.error(err); } }
+  } catch (err) { if (!decoErr) { decoErr = true; console.error(err); (window as any).__kiraFeil?.(err); } }
 
   if (fly) {
     fly.t += dt / fly.dur;
