@@ -38,7 +38,11 @@ const ALT: Record<string, string> = {
   'd-blue-hawaii': 'A turquoise cocktail in a pineapple glass at Kira',
   'd-kira-fire-garden': 'A Kira Fire Garden in a tall glass with lemongrass, on the bar at Kira',
   'd-sex-on-the-beach': 'A red Sex on the Beach with orange, on the edge of the pool table at Kira',
+  'sport-shot': 'A guest lining up a shot at the pool table at Kira, with the dragon mural behind',
+  'sport-group': 'Guests and Pim gathered around the pool table at Kira, holding trays of shots',
 };
+/** Bilder som ikke kommer fra bildeskriptene: bredde og høyde. */
+const EXTRA: Record<string, [number, number]> = { 'sport-shot': [1600, 1200], 'sport-group': [1600, 1200] };
 const OLD: Record<string, [string, number, number]> = { 'front-night': ['front-night.jpg', 900, 457], 'food-table': ['food-table.jpg', 675, 900], 'food-skewers': ['food-skewers.jpg', 675, 900] };
 const full = (name: string) => (OLD[name] ? `${base()}img/${OLD[name][0]}` : `${base()}img/real/${name}.webp`);
 /**
@@ -47,7 +51,7 @@ const full = (name: string) => (OLD[name] ? `${base()}img/${OLD[name][0]}` : `${
  */
 const pic = (name: string, load: 'first' | 'now' | 'lazy' = 'lazy', small: 0 | 176 | 300 = 0) => {
   const o = OLD[name];
-  const [w, h] = small ? [small, small] : o ? [o[1], o[2]] : DIMS2[name] ?? DIMS[name];
+  const [w, h] = small ? [small, small] : o ? [o[1], o[2]] : DIMS2[name] ?? DIMS[name] ?? EXTRA[name];
   const src = small ? `${base()}img/thumb/${name}-${small}.webp` : full(name);
   return `<img src="${src}" alt="${esc(ALT[name] ?? '').replace(/"/g, '&quot;')}" width="${w}" height="${h}"${load === 'first' ? ' fetchpriority="high"' : load === 'now' ? '' : ' loading="lazy"'} decoding="async">`;
 };
@@ -84,8 +88,8 @@ const lantern = ([id, label, p]: [string, string, string], n: number) =>
 const row = (from: number) => `<div class="v-row">${garland}${NAV.slice(from, from + 3).map((x, i) => lantern(x, from + i)).join('')}</div>`;
 
 /** Toppen på hver skjerm: ett stort, ekte bilde fra akkurat den delen av Kira, og tilbake-lenken. Bildet hentes først når skjermen åpnes. */
-const cap = (hero: string, pos = '50% 50%') => `
-      <div class="v-cap">
+const cap = (hero: string, pos = '50% 50%', cls = '') => `
+      <div class="v-cap${cls ? ' ' + cls : ''}">
         <div class="v-wall" style="--pos:${pos}">${pic(hero)}</div>
         <a class="v-back" href="#top">Back</a>
       </div>`;
@@ -159,12 +163,16 @@ export function plainHTML(canTry3D: boolean) {
       </div>
     </section>
 
-    <section id="s4" class="v-screen">${cap('room-evening', '50% 40%')}
+    <section id="s4" class="v-screen">${cap('sport-shot', '72% 55%', 'v-kb')}
       <div class="v-sheet">${tabs('s4')}
         <h2 tabindex="-1">Sport</h2>
         <p class="v-lead">Today's big matches. Ask Pim to put yours on.</p>
         <div data-matches></div>
         <p>Want a match that is not on the list? Tell Pim.</p>
+        <figure class="v-hung">
+          <div class="v-row v-hung-line">${garland}</div>
+          <button class="v-print" type="button" data-pic="Pool night at Kira" data-full="${full('sport-group')}" aria-label="See the photo from a pool night at Kira">${pic('sport-group')}</button>
+        </figure>
         <p class="v-do">${out(INFO.messenger, 'Message Pim', 'v-btn')}${tel('Call Pim', 'v-btn ghost')}</p>
         <p class="v-note">Pool and darts for half-time. Family and friends welcome.</p>
       </div>
