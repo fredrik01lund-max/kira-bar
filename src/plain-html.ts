@@ -60,18 +60,18 @@ const party = () => `<ul class="v-party" aria-label="Photos from nights at Kira"
 const pin = (name: string, text: string, cls: string) =>
   `<button class="v-pin ${cls}" type="button" data-pic="${text}" data-full="${full(name)}" aria-label="See the photo: ${text}">${pic(name)}<span>${text}</span></button>`;
 const OLD: Record<string, [string, number, number]> = { 'front-night': ['front-night.jpg', 900, 457], 'food-table': ['food-table.jpg', 675, 900], 'food-skewers': ['food-skewers.jpg', 675, 900] };
-const full = (name: string) => (OLD[name] ? `${base()}img/${OLD[name][0]}` : `${base()}img/real/${name}.webp`);
+export const full = (name: string) => (OLD[name] ? `${base()}img/${OLD[name][0]}` : `${base()}img/real/${name}.webp`);
 /**
  * small: de runde bildene er små på skjermen, så de får en egen liten, kvadratisk utgave (scripts/smaabilder.mjs) i stedet for hele bildet.
  * load: 'first' = bakgrunnen, hentes først; 'now' = synlig med en gang; ellers hentes bildet når det nærmer seg skjermen.
  */
-const pic = (name: string, load: 'first' | 'now' | 'lazy' = 'lazy', small: 0 | 176 | 300 = 0) => {
+export const pic = (name: string, load: 'first' | 'now' | 'lazy' = 'lazy', small: 0 | 176 | 300 = 0) => {
   const o = OLD[name];
   const [w, h] = small ? [small, small] : o ? [o[1], o[2]] : DIMS2[name] ?? DIMS[name] ?? EXTRA[name];
   const src = small ? `${base()}img/thumb/${name}-${small}.webp` : full(name);
   return `<img src="${src}" alt="${esc(ALT[name] ?? '').replace(/"/g, '&quot;')}" width="${w}" height="${h}"${load === 'first' ? ' fetchpriority="high"' : load === 'now' ? '' : ' loading="lazy"'} decoding="async">`;
 };
-const out = (href: string, label: string, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${href}" target="_blank" rel="noopener">${label}</a>`;
+export const out = (href: string, label: string, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${href}" target="_blank" rel="noopener">${label}</a>`;
 const tel = (label = `Call ${INFO.phone}`, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${INFO.phoneHref}">${label}</a>`;
 
 /** Bildet som hører til hver drink. Bildene i Kiras egen meny er nummerert, så koblingen er hentet derfra; resten har eieren sagt selv. */
@@ -99,9 +99,11 @@ const group = (g: Group) => `
 const NAV: [string, string, string][] = [['s2', 'Cocktails', 'd-mojito'], ['s3', 'Food', 'food-5'], ['s1', 'Pool', 'pool-game'], ['s4', 'Sport', 'room-evening'], ['s6', 'Events', 'room-full'], ['s8', 'Find us', 'front-night']];
 /** Lysslynga bildene henger i: en bue med små lyspærer. */
 const garland = `<svg class="v-line" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 Q50 50 100 0" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><i class="v-bulb" style="left:3%;top:2px"></i><i class="v-bulb" style="left:33.3%;top:21px"></i><i class="v-bulb" style="left:66.7%;top:21px"></i><i class="v-bulb" style="left:97%;top:2px"></i>`;
-const lantern = ([id, label, p]: [string, string, string], n: number) =>
-  `<a class="v-lan v-l${n % 3}" href="#${id}" style="--s:${[40, 78, 26, 54, 22, 62][n]}px;--r:${[2, -2, 1.5, -1.5, 1, -2][n]}deg;--d:${n * -0.7}s"><span>${pic(p, n < 3 ? 'now' : 'lazy', 300).replace('-300.webp', '-kule-300.webp')}</span><b>${label}</b></a>` // kulebildet, se scripts/kulebilder.mjs;
-const row = (from: number) => `<div class="v-row">${garland}${NAV.slice(from, from + 3).map((x, i) => lantern(x, from + i)).join('')}</div>`;
+const lantern = ([id, label, p]: [string, string, string], n: number, names?: Record<string, string>) =>
+  `<a class="v-lan v-l${n % 3}" href="#${id}" style="--s:${[40, 78, 26, 54, 22, 62][n]}px;--r:${[2, -2, 1.5, -1.5, 1, -2][n]}deg;--d:${n * -0.7}s"><span>${pic(p, n < 3 ? 'now' : 'lazy', 300).replace('-300.webp', '-kule-300.webp')}</span><b>${names?.[id] ?? label}</b></a>` // kulebildet, se scripts/kulebilder.mjs;
+const row = (from: number, names?: Record<string, string>) => `<div class="v-row">${garland}${NAV.slice(from, from + 3).map((x, i) => lantern(x, from + i, names)).join('')}</div>`;
+/** Kulene med lysslynga på forsiden. names: andre navn på kulene (den kinesiske siden). */
+export const lanterns = (label: string, names?: Record<string, string>) => `<nav class="v-lanterns v-kuler" id="nav" aria-label="${label}">${row(0, names)}${row(3, names)}</nav>`;
 
 /** Toppen på hver skjerm: ett stort, ekte bilde fra akkurat den delen av Kira, og tilbake-lenken. Bildet hentes først når skjermen åpnes. */
 const cap = (hero: string, pos = '50% 50%', cls = '') => `
@@ -127,10 +129,10 @@ export function plainHTML(canTry3D: boolean) {
         <p class="v-live" data-live hidden></p>
         <p class="v-do">${tel(`Call ${INFO.phone}`, 'v-btn')}${out(INFO.maps, 'Map', 'v-btn ghost')}${out(INFO.messenger, 'Message Pim', 'v-btn ghost')}</p>
       </header>
-      <nav class="v-lanterns v-kuler" id="nav" aria-label="Sections">${row(0)}${row(3)}</nav>
+      ${lanterns('Sections')}
       <div class="v-about">
         <p class="v-big">A local sports bar for family and friends, where visitors and people who live here sit at the same bar.</p>
-        <p>${INFO.address.slice(0, 2).map(esc).join(', ')}.<br>Open ${INFO.hours}.</p>
+        <p>Sports bar and cocktail bar with a pool table, darts and live football.<br>${INFO.address.slice(0, 2).map(esc).join(', ')}.<br>Open ${INFO.hours}.</p>
         ${canTry3D ? '<p><a class="v-3d" href="/">Try the interactive version: walk in and play pool in 3D</a></p>' : ''}
       </div>
     </div>
@@ -138,7 +140,7 @@ export function plainHTML(canTry3D: boolean) {
     <section id="s2" class="v-screen">${cap('d-mojito', '50% 45%')}
       <div class="v-sheet">${tabs('s2')}
         <h2 tabindex="-1">Cocktails</h2>
-        <p class="v-lead">Made by hand with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>
+        <p class="v-lead">Handmade cocktails in Bophut, with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>
         <div class="v-menu">
           <section class="v-fav">
             <h3>House favourites</h3>
@@ -184,7 +186,7 @@ export function plainHTML(canTry3D: boolean) {
         <h2 tabindex="-1">Sport</h2>
         <p class="v-lead">Today's big matches. Ask Pim to put yours on.</p>
         <div data-matches></div>
-        <p>Want a match that is not on the list? Tell Pim.</p>
+        <p>Watch the Premier League, Champions League and other football on the TV at Kira in Bophut. Want a match that is not on the list? Tell Pim.</p>
         <figure class="v-hung">
           <div class="v-row v-hung-line">${garland}</div>
           <button class="v-print" type="button" data-pic="Pool night at Kira" data-full="${full('sport-group')}" aria-label="See the photo from a pool night at Kira">${pic('sport-group')}</button>
@@ -228,11 +230,17 @@ export function plainHTML(canTry3D: boolean) {
         <p><b>Open ${INFO.hours}</b><br><a href="${INFO.phoneHref}">${INFO.phone}</a></p>
         <p class="v-do">${out(INFO.maps, 'Open in Google Maps', 'v-btn')}${tel('Call', 'v-btn ghost')}${out(INFO.facebook, 'Facebook', 'v-btn ghost')}</p>
         <p class="v-note">Outdoor seating. Kids are welcome.</p>
+        <section class="v-review">
+          <h3>Been to Kira?</h3>
+          <p>A short review helps other travellers find us.</p>
+          <p class="v-do">${out(INFO.reviewGoogle, 'Review on Google', 'v-btn ghost')}${out(INFO.reviewTrip, 'Review on Tripadvisor', 'v-btn ghost')}</p>
+        </section>
       </div>
     </section>
 
     <footer class="v-foot">
       <p>${INFO.name}, ${INFO.address.slice(0, 2).join(', ')}. Open ${INFO.hours}</p>
+      <p>${out(INFO.tripadvisor, 'Kira on Tripadvisor')} &nbsp; ${out(INFO.maps, 'Kira on Google Maps')} &nbsp; <a href="/zh/" lang="zh-Hans" hreflang="zh-Hans">中文</a></p>
       <p><button data-install hidden>Get the Kira app</button></p>
       <p class="v-note">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <a href="${base()}licenses.txt">Credits</a></p>
       <p class="v-note">No cookies, no tracking. Your games against Pim are only saved on your own phone.</p>

@@ -12,4 +12,5 @@
 ## Pages
 
 - [Everything on one page](https://kirabarrestaurant.com/all/): drinks menu with prices, food, sport, birthdays, how to find us
+- [中文 (Chinese)](https://kirabarrestaurant.com/zh/): the same facts in Simplified Chinese
 - [3D bar](https://kirabarrestaurant.com/): walk in and play pool against Pim

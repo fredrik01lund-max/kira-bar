@@ -363,3 +363,12 @@ body.plain #c, body.plain #ui { display: none; }
 
 /* Overskriften får fokus når en skjerm åpnes (for skjermlesere), men skal ikke få ramme rundt seg. */
 #plain [tabindex="-1"]:focus { outline: none; }
+
+/* «Been to Kira?»: lenker til anmeldelser på Google og Tripadvisor */
+#plain .v-review { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--v-rule); }
+#plain .v-review h3 { margin-bottom: 8px; }
+
+/* /zh/: kinesisk side, én lang side uten skript. Bilde øverst i hver del, så arket. */
+#plain .z-sec { scroll-margin-top: 8px; }
+#plain .z-pic { height: clamp(200px, 38vh, 380px); background: #1c4467; }
+#plain .z-pic img { object-position: var(--pos, 50% 50%); }

@@ -11,6 +11,11 @@ export const INFO = {
   facebook: 'https://www.facebook.com/p/kira-bar-restaurant-61572102791082/',
   messenger: 'https://m.me/61572102791082',
   maps: 'https://maps.google.com/?cid=4403024120088442939',
+  tripadvisor: 'https://www.tripadvisor.com/Restaurant_Review-g1179396-d34862850-Reviews-Kira_bar_restaurant-Bophut_Ko_Samui_Surat_Thani_Province.html',
+  reviewGoogle: 'https://search.google.com/local/writereview?placeid=ChIJLROK9SzxVDAROzhZ5xuvGj0',
+  reviewTrip: 'https://www.tripadvisor.com/UserReviewEdit-g1179396-d34862850',
+  /** Inngangen, fra Google Maps. */
+  geo: [9.560898, 100.0222095] as const,
 };
 
 export const SECTIONS = [
