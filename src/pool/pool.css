@@ -154,5 +154,30 @@ ol.mini li { padding: .5vh 0; }
 ol.mini li span { display: inline-block; min-width: 60%; }
 .tvchips .chip { font-size: 2.4vh; }
 
+/* Daglig turnering: nivå, innsjekk, lag */
+.when { font-weight: 700; color: var(--brick); }
+.levels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lvl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; min-height: 60px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--cream); color: var(--soft); }
+.lvl strong { font: 700 16px Georgia, serif; color: var(--ink); }
+.lvl span { font-size: 13px; }
+.lvl.on { border: 2px solid var(--brick); background: #fff; padding: 9.5px 11.5px; }
+.mate { margin: 0; padding: 10px 12px; border-radius: 12px; background: #e8f4ff; color: #0d3c6e; }
+.linkish.dark { color: var(--brown); }
+.card.ok { box-shadow: 0 0 0 3px #1f9d55; }
+.code { font: 700 56px/1 Georgia, serif !important; letter-spacing: .12em; color: var(--brown); }
+.btn.quiet.on-dark { color: var(--pale); }
+.chip.away { background: transparent; color: var(--pale); box-shadow: inset 0 0 0 1.5px rgba(207,216,255,.45); padding-left: 10px; }
+.dot { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; opacity: .6; }
+.roster li { flex-wrap: wrap; }
+.roster li .dot { margin: 0 9px; color: var(--soft); }
+.roster li small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); }
+.roster li.here { box-shadow: inset 4px 0 0 #1f9d55; }
+.pill { min-height: 40px; padding: 0 12px; border-radius: 20px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; }
+.pill.on { background: #1f9d55; border-color: #1f9d55; color: #fff; }
+.how { background: var(--navy2); border-radius: 16px; padding: 4px 16px; color: var(--pale); }
+.how summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; color: #fff; cursor: pointer; }
+.how ol { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.tvcard.qr span { font-size: 2.2vh; color: var(--pale); }
+
 @media (min-width: 520px) { .formats { grid-template-columns: repeat(3, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

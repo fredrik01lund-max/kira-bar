@@ -35,15 +35,42 @@ service cloud.firestore {
       allow read: if true;
       allow write: if host();
 
+      function open() { return get(/databases/$(db)/documents/tournaments/$(tid)).data.status == 'signup'; }
+      // Nivået spilleren oppgir selv (1 til 4) og hvem de vil på lag med.
+      function okEntry(d) {
+        return okName(d.name)
+          && d.get('level', 2) is int && d.get('level', 2) >= 1 && d.get('level', 2) <= 4
+          && d.get('mate', '') is string && d.get('mate', '').size() <= 40;
+      }
+
+      // Dagens innsjekkingskode. Bare verten ser den.
+      match /secret/{doc} {
+        allow read, write: if host();
+      }
+
+      // Spilleren viser at de har fått koden i baren. Reglene sammenligner; ingen andre kan lese forsøket.
+      match /checkins/{uid} {
+        allow read: if host() || me(uid);
+        allow create, update: if me(uid) && open()
+          && request.resource.data.keys().hasOnly(['code', 'at'])
+          && request.resource.data.code is string
+          && request.resource.data.code == get(/databases/$(db)/documents/tournaments/$(tid)/secret/code).data.code;
+        allow delete: if host();
+      }
+
       match /entries/{uid} {
         allow read: if true;
-        allow create: if host() || me(uid)
-          && get(/databases/$(db)/documents/tournaments/$(tid)).data.status == 'signup'
-          && request.resource.data.keys().hasOnly(['name', 'at'])
-          && okName(request.resource.data.name);
-        allow update: if host() || (me(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
-          && okName(request.resource.data.name));
+        allow create: if host() || (me(uid) && open()
+          && request.resource.data.keys().hasOnly(['name', 'at', 'level', 'mate'])
+          && okEntry(request.resource.data));
+        // Spilleren kan endre navn, nivå og makker. «Møtt opp» kan de bare sette etter at koden er godkjent, og tidspunktet settes av tjeneren.
+        allow update: if host() || (me(uid) && open() && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'level', 'mate'])
+            && okEntry(request.resource.data))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['in', 'inAt'])
+            && request.resource.data['in'] == true
+            && request.resource.data.inAt == request.time
+            && exists(/databases/$(db)/documents/tournaments/$(tid)/checkins/$(uid)))));
         allow delete: if host() || me(uid);
       }
 

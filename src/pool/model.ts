@@ -3,7 +3,8 @@
  * Alt her er rene funksjoner, så det kan testes for seg.
  */
 export type Format = 'knockout' | 'roundrobin' | 'king';
-export type Entrant = { id: string; name: string; members: string[] };
+/** r = rangeringen laget (eller spilleren) gikk inn i trekningen med. */
+export type Entrant = { id: string; name: string; members: string[]; r?: number };
 /** En side i en kamp: enten en deltaker, eller vinneren av en tidligere kamp. */
 export type Slot = { e?: string; from?: string; bye?: boolean };
 export type Match = { id: string; round: number; a: Slot; b: Slot; winner?: string; at?: number };
@@ -12,7 +13,71 @@ export type Tournament = {
   status: 'signup' | 'live' | 'done';
   createdAt: number; entrants: Entrant[]; matches: Match[];
   queue?: string[]; champion?: string; applied?: string[];
+  /** Daglig turnering: dagen (ÅÅÅÅ-MM-DD, klokka på Samui) og starttid. Når den trekkes, åpnes påmeldingen til neste dag. */
+  daily?: boolean; day?: string; time?: string;
+  /** Høyeste antall lag (eller spillere når det ikke er lag). */
+  max?: number;
+  /** Rangeringen hver spiller gikk inn med (fra nivået de oppga, eller fra tidligere kamper). */
+  seeds?: Record<string, number>;
 };
+
+/** Nivået spilleren oppgir selv ved påmelding. Starttallene ligger tett, så tavla ikke styres av hva folk sier om seg selv. */
+export const LEVELS: { n: number; name: string; note: string; seed: number }[] = [
+  { n: 1, name: 'New to pool', note: 'I have barely played', seed: 1100 },
+  { n: 2, name: 'Now and then', note: 'A few times a year', seed: 1175 },
+  { n: 3, name: 'Good', note: 'I usually win in a bar', seed: 1250 },
+  { n: 4, name: 'Very good', note: 'League or club player', seed: 1325 },
+];
+export const seedOf = (level?: number) => LEVELS.find(l => l.n === level)?.seed ?? LEVELS[1].seed;
+/** Hvor mange kamper som må til før en spiller vises på Kira Ladder. */
+export const LADDER_MIN = 3;
+export const DEFAULT_MAX = 8;
+
+/** Dagen på Samui (UTC+7) som ÅÅÅÅ-MM-DD, med et antall dager lagt til. */
+export function samuiDay(now = Date.now(), add = 0): string { return new Date(now + 7 * 3600e3 + add * 864e5).toISOString().slice(0, 10); }
+/** «Today 20:00», «Tomorrow 20:00» eller datoen. En dag som er passert, vises som i dag (kvelden ble ikke spilt). */
+export function whenText(t: Pick<Tournament, 'day' | 'time'>, now = Date.now()): string {
+  if (!t.day) return '';
+  const time = t.time ? ' ' + t.time : '';
+  if (t.day <= samuiDay(now)) return 'Today' + time;
+  if (t.day === samuiDay(now, 1)) return 'Tomorrow' + time;
+  return new Date(t.day + 'T00:00:00Z').toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }) + time;
+}
+
+/** En påmeldt spiller slik trekningen ser den. mate = spilleren de vil på lag med. */
+export type Signup = { id: string; name: string; r: number; mate?: string };
+
+/** Hvem som er på lag fordi de har bedt om det: B har valgt A, og A har ikke valgt noen annen. Første som valgte, får plassen. */
+export function friendPairs(ps: { id: string; mate?: string }[]): [string, string][] {
+  const byId = new Map(ps.map(p => [p.id, p])), used = new Set<string>(), out: [string, string][] = [];
+  for (const b of ps) {
+    const a = b.mate ? byId.get(b.mate) : undefined;
+    if (!a || a.id === b.id || used.has(a.id) || used.has(b.id)) continue;
+    if (a.mate && a.mate !== b.id) continue;
+    used.add(a.id); used.add(b.id); out.push([a.id, b.id]);
+  }
+  return out;
+}
+
+/**
+ * Lag på to. Venner som har valgt hverandre, holdes sammen. Resten settes sammen sterk med svak, så lagene blir jevne.
+ * Går det ikke opp, spiller den sterkeste av dem som er alene, uten makker.
+ */
+export function balancedTeams(ps: Signup[]): Entrant[] {
+  const byId = new Map(ps.map(p => [p.id, p]));
+  const team = (m: Signup[]): Entrant => ({ id: m.map(x => x.id).join('+'), name: m.map(x => x.name).join(' & '), members: m.map(x => x.id), r: Math.round(m.reduce((s, x) => s + x.r, 0) / m.length) });
+  const pairs = friendPairs(ps), taken = new Set(pairs.flat());
+  const out = pairs.map(([a, b]) => team([byId.get(a)!, byId.get(b)!]));
+  const solo = ps.filter(p => !taken.has(p.id)).sort((x, y) => y.r - x.r);
+  if (solo.length % 2) out.push(team([solo.shift()!]));
+  for (let i = 0, j = solo.length - 1; i < j; i++, j--) out.push(team([solo[i], solo[j]]));
+  return out;
+}
+
+/** Rekkefølge for trekningen: sterkest først. Like sterke står i tilfeldig rekkefølge. */
+export function byStrength(es: Entrant[], rnd = Math.random): Entrant[] {
+  return shuffle(es, rnd).sort((a, b) => (b.r ?? 0) - (a.r ?? 0));
+}
 
 export const FORMATS: { id: Format; name: string; note: string }[] = [
   { id: 'knockout', name: 'Knockout', note: 'Lose once and you are out' },
@@ -26,25 +91,20 @@ export function shuffle<T>(a: T[], rnd = Math.random): T[] {
   return b;
 }
 
-/** Lag på to fra påmeldte spillere. Går det ikke opp, blir den siste et lag alene. */
-export function makeTeams(players: Entrant[]): Entrant[] {
-  const out: Entrant[] = [];
-  for (let i = 0; i < players.length; i += 2) {
-    const p = players.slice(i, i + 2);
-    out.push({ id: p.map(x => x.id).join('+'), name: p.map(x => x.name).join(' & '), members: p.flatMap(x => x.members) });
-  }
-  return out;
-}
-
-/** Utslag: neste toerpotens, frirunder (bye) fordeles så ingen møter en bye to ganger. */
+/**
+ * Utslag. ids står sterkest først. Første runde settes opp så de som møtes er så jevne som mulig (nabo mot nabo),
+ * ikke best mot dårligst. Går det ikke opp i 2, 4, 8 eller 16, får de sterkeste frirunde, og hver frirunde møter vinneren av en kamp.
+ */
 function knockout(ids: string[]): Match[] {
   let size = 2; while (size < ids.length) size *= 2;
   const rounds = Math.log2(size), matches: Match[] = [];
-  // Standard seeding-rekkefølge så byene spres utover
-  let order = [0, 1];
-  while (order.length < size) order = order.flatMap(i => [i, order.length * 2 - 1 - i]);
-  const slot = (i: number): Slot => (i < ids.length ? { e: ids[i] } : { bye: true });
-  for (let m = 0; m < size / 2; m++) matches.push({ id: `r0m${m}`, round: 0, a: slot(order[m * 2]), b: slot(order[m * 2 + 1]) });
+  const byes = size - ids.length;
+  const free: [Slot, Slot][] = ids.slice(0, byes).map(e => [{ e }, { bye: true }]);
+  const real: [Slot, Slot][] = [];
+  for (let i = byes; i < ids.length; i += 2) real.push([{ e: ids[i] }, { e: ids[i + 1] }]);
+  const first: [Slot, Slot][] = [];
+  while (real.length || free.length) { if (real.length) first.push(real.shift()!); if (free.length) first.push(free.shift()!); }
+  first.forEach(([a, b], m) => matches.push({ id: `r0m${m}`, round: 0, a, b }));
   for (let r = 1; r < rounds; r++) {
     const n = size / 2 ** (r + 1);
     for (let m = 0; m < n; m++) matches.push({ id: `r${r}m${m}`, round: r, a: { from: `r${r - 1}m${m * 2}` }, b: { from: `r${r - 1}m${m * 2 + 1}` } });
@@ -164,12 +224,15 @@ export const roundName = (t: Tournament, r: number): string => {
   return left === 1 ? 'Final' : left === 2 ? 'Semi-finals' : left === 3 ? 'Quarter-finals' : `Round ${r + 1}`;
 };
 
-/** Elo: ny rangering for vinner og taper. Lag bruker snittet av medlemmene. */
-export const START_RATING = 1200;
-export function elo(winner: number, loser: number, k = 32): [number, number] {
-  const exp = 1 / (1 + 10 ** ((loser - winner) / 400));
-  const d = Math.round(k * (1 - exp));
-  return [winner + d, loser - d];
+/** Elo. Lag bruker snittet av medlemmene. */
+export const START_RATING = 1175;
+/** Hvor mye én kamp flytter rangeringen. De fem første kampene teller dobbelt, så feil selvvurdering rettes fort. */
+export const kFor = (played = 0) => (played < 5 ? 48 : 24);
+/** Sjansen for at den første siden vinner, ut fra rangeringene. */
+export const expected = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
+/** Endringen for én spiller etter en kamp mellom to sider (snittet av hver side). */
+export function eloDelta(mine: number, theirs: number, won: boolean, played = 0): number {
+  return Math.round(kFor(played) * ((won ? 1 : 0) - expected(mine, theirs)));
 }
 
 export const monthKey = (d = new Date()) => d.toISOString().slice(0, 7);

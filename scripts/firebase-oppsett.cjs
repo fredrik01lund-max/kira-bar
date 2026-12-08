@@ -56,7 +56,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const del = async p => fs.delete(`${DOCS}/${p}`);
     let n = 0;
     for (const t of await list('tournaments')) {
-      for (const sub of ['entries', 'reports']) for (const d of await list(`${t}/${sub}`)) { await del(d); n++; }
+      for (const sub of ['entries', 'reports', 'secret', 'checkins']) for (const d of await list(`${t}/${sub}`)) { await del(d); n++; }
       await del(t); n++;
     }
     for (const p of await list('players')) { await del(p); n++; }
