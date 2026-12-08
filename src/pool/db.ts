@@ -85,7 +85,12 @@ const hostCache = new Map<string, Promise<boolean>>();
 export async function isHost(): Promise<boolean> {
   const u = await me();
   if (u.isAnonymous) return false;
-  if (!hostCache.has(u.uid)) hostCache.set(u.uid, getDoc(doc(db, 'admins', u.uid)).then(s => s.exists(), () => false));
+  if (!hostCache.has(u.uid)) hostCache.set(u.uid, getDoc(doc(db, 'admins', u.uid)).then(async s => {
+    if (s.exists()) return true;
+    // Står e-posten på Pims liste over verter (skjult i databasen), slipper reglene kontoen inn første gang.
+    if (!u.emailVerified) return false;
+    return setDoc(doc(db, 'admins', u.uid), {}).then(() => true, () => false);
+  }, () => false));
   return hostCache.get(u.uid)!;
 }
 

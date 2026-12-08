@@ -1,7 +1,8 @@
 rules_version = '2';
 // Kira Pool Nights. Alle kan lese tavla og rangeringen.
 // Spillere (anonym innlogging på telefonen) kan bare skrive sitt eget kallenavn, sin påmelding og sin egen resultatmelding.
-// Verter (Pim) står i /admins/{uid}; det settes bare fra Firebase-verktøyet, aldri fra appen.
+// Verter (Pim) står i /admins/{uid}. En konto kan bare legge seg inn selv når den bekreftede e-posten står i /private/hosts,
+// en liste som ingen kan lese fra appen. Listen settes fra Firebase-verktøyet.
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
@@ -18,7 +19,13 @@ service cloud.firestore {
 
     match /admins/{uid} {
       allow read: if me(uid);
-      allow write: if false;
+      allow create: if me(uid) && request.resource.data.keys().size() == 0
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in get(/databases/$(db)/documents/private/hosts).data.emails;
+      allow update, delete: if false;
+    }
+    match /private/{doc} {
+      allow read, write: if false;
     }
 
     match /players/{uid} {

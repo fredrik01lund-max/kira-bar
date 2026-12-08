@@ -172,6 +172,8 @@ async function profile(): Promise<{ name: string; level: number }> {
 }
 
 // ---------- ruter ----------
+/** Testperiode: bare Pim og eieren (innlogget som vert) ser turneringen. Sett til false når den skal åpnes for alle. */
+const PREVIEW = true;
 /** Teller som øker for hver sidebytte, så en side som venter på nettet ikke starter etter at du har gått videre. */
 let routeGen = 0;
 async function route() {
@@ -186,6 +188,13 @@ async function route() {
   document.body.className = page === 'tv' ? 'tv' : '';
   await D.me();
   if (gen !== routeGen) return;
+  if (PREVIEW && page !== 'host' && !(await D.isHost())) {
+    if (gen !== routeGen) return;
+    return render(`${top('Host', '#/host')}<main class="wrap"><div class="card"><strong>Coming soon</strong>
+      <p class="muted">Pool nights at Kira are being set up. Ask Pim at the bar.</p>
+      <a class="btn small ghost-dark" href="https://kirabarrestaurant.com/">Kira Bar &amp; Restaurant</a></div>
+      <a class="btn quiet on-dark" href="#/host">Team sign-in</a></main>`);
+  }
   if (page === 't' && id) return player(id, sub === 'with' ? arg ?? '' : '');
   if (page === 'me') return mePage();
   if (page === 'host' && id) return hostTournament(id);

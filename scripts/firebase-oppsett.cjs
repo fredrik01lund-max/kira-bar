@@ -41,6 +41,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await fs.patch(`${DOCS}/admins/${u.localId}`, { fields: { since: { integerValue: String(Date.now()) } } });
     console.log('vert:', u.localId);
   }
+  // verter <e-post> [e-post ...]: hvem som kan bli vert ved å logge inn med lenke. Lagres i /private/hosts, som appen ikke kan lese.
+  if (step === 'verter') {
+    const emails = process.argv.slice(3).map(e => e.trim().toLowerCase()).filter(Boolean);
+    await fs.patch(`${DOCS}/private/hosts`, { fields: { emails: { arrayValue: { values: emails.map(e => ({ stringValue: e })) } } } });
+    console.log('verter satt:', emails.length);
+  }
   // fjern-vert <uid>
   if (step === 'fjern-vert') { await fs.delete(`${DOCS}/admins/${process.argv[3]}`); console.log('fjernet', process.argv[3]); }
   // testlenke <e-post> <adresse>: lager en innloggingslenke uten å sende e-post (bare til testing).
