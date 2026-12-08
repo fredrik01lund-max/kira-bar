@@ -167,7 +167,7 @@ function player(tid: string, withId: string) {
     const head = `<h1 class="title">${esc(t.name)}</h1><p class="muted on-dark">${t.status === 'signup' && when ? esc(when) + '. ' : ''}${fmtLine(t)}</p>`;
     let body = '';
     if (t.status === 'signup') {
-      const cap = capOf(t), here = arrived(entries), unit = t.teams ? 'players' : 'spots';
+      const cap = capOf(t), here = arrived(entries), unit = 'spots';
       const nameById = (id?: string) => entries.find(e => e.id === id)?.name ?? '';
       const pairs = friendPairs(entries);
       const partnerOf = (id: string) => { const p = pairs.find(x => x.includes(id)); return p ? (p[0] === id ? p[1] : p[0]) : ''; };

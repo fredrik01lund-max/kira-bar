@@ -164,7 +164,7 @@ ol.mini li span { display: inline-block; min-width: 60%; }
 .mate { margin: 0; padding: 10px 12px; border-radius: 12px; background: #e8f4ff; color: #0d3c6e; }
 .linkish.dark { color: var(--brown); }
 .card.ok { box-shadow: 0 0 0 3px #1f9d55; }
-.code { font: 700 56px/1 Georgia, serif !important; letter-spacing: .12em; color: var(--brown); }
+.code { font: 700 56px/1 'Segoe UI', system-ui, sans-serif !important; font-variant-numeric: lining-nums tabular-nums; letter-spacing: .12em; color: var(--brown); }
 .btn.quiet.on-dark { color: var(--pale); }
 .chip.away { background: transparent; color: var(--pale); box-shadow: inset 0 0 0 1.5px rgba(207,216,255,.45); padding-left: 10px; }
 .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; opacity: .6; }
