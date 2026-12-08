@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import {
   type Entrant, type Format, type Tournament, type Signup, draw, balancedTeams, byStrength, shuffle, setWinner, sides, finished,
-  eloDelta, seedOf, samuiDay, START_RATING, DEFAULT_MAX, DEFAULT_MIN, DEFAULT_TABLES, monthKey, assignTables, planDays,
+  eloDelta, seedOf, samuiDay, START_RATING, DEFAULT_MAX, DEFAULT_MIN, DEFAULT_TABLES, DEFAULT_FEE, monthKey, assignTables, planDays,
   type Schedule, DEFAULT_SCHEDULE,
 } from './model';
 
@@ -32,8 +32,8 @@ const db = getFirestore(app);
 export type T = Tournament & { id: string };
 /** En påmelding. in = sjekket inn i baren (plassen er sikret), inAt = når. mate = spilleren de vil på lag med. */
 export type Entry = { id: string; name: string; at: number; level?: number; mate?: string; in?: boolean; inAt?: number };
-export type NightOptions = { daily?: boolean; day?: string; time?: string; max?: number; min?: number; tables?: number };
-export type Report = { id: string; match: string; winner: string; by: string };
+export type NightOptions = { daily?: boolean; day?: string; time?: string; max?: number; min?: number; tables?: number; fee?: number };
+export type Report = { id: string; match: string; winner: string; by: string; at?: number };
 export type Player = { id: string; name: string; level?: number; rating?: number; wins?: number; losses?: number; titles?: number; played?: number };
 export type MonthRow = { id: string; name: string; wins: number; losses: number };
 
@@ -190,7 +190,7 @@ const dayId = (day: string) => 'd' + day.replace(/-/g, '');
 export async function createTournament(name: string, format: Format, teams: boolean, o: NightOptions = {}): Promise<string> {
   const t: Tournament = {
     name: name.trim().slice(0, 40) || 'Pool night', format, teams, status: 'signup', createdAt: Date.now(), entrants: [], matches: [],
-    max: o.max ?? DEFAULT_MAX, min: o.min ?? DEFAULT_MIN, tables: o.tables ?? DEFAULT_TABLES, day: o.day ?? samuiDay(), time: o.time ?? '20:00', ...(o.daily ? { daily: true } : {}),
+    max: o.max ?? DEFAULT_MAX, min: o.min ?? DEFAULT_MIN, tables: o.tables ?? DEFAULT_TABLES, fee: o.fee ?? DEFAULT_FEE, day: o.day ?? samuiDay(), time: o.time ?? '20:00', ...(o.daily ? { daily: true } : {}),
   };
   let ref = doc(collection(db, 'tournaments'));
   if (t.daily) { const fixed = doc(db, 'tournaments', dayId(t.day!)); if (!(await getDoc(fixed)).exists()) ref = fixed; }
@@ -231,7 +231,7 @@ export async function deleteTournament(tid: string) {
   await deleteDoc(tRef(tid));
 }
 /** Pim endrer en dag: tid, navn, format, lag, tak, minimum, bord. Bare før trekningen. */
-export type DayEdit = Partial<Pick<Tournament, 'name' | 'time' | 'format' | 'teams' | 'max' | 'min' | 'tables'>>;
+export type DayEdit = Partial<Pick<Tournament, 'name' | 'time' | 'format' | 'teams' | 'max' | 'min' | 'tables' | 'fee'>>;
 export const editDay = (tid: string, e: DayEdit) => updateDoc(tRef(tid), e);
 /** Avlys en dag (påmeldingene blir stående, så den kan åpnes igjen). */
 export const setCancelled = (tid: string, off: boolean) => updateDoc(tRef(tid), { status: off ? 'off' : 'signup' });
@@ -249,7 +249,7 @@ export async function saveSchedule(sc: Schedule) {
       if (!n) await deleteTournament(d.id);
       continue;
     }
-    await updateDoc(d.ref, { name: sc.name, time: sc.time, format: sc.format, teams: sc.teams, max: sc.max, min: sc.min, tables: sc.tables });
+    await updateDoc(d.ref, { name: sc.name, time: sc.time, format: sc.format, teams: sc.teams, max: sc.max, min: sc.min, tables: sc.tables, fee: sc.fee ?? DEFAULT_FEE });
   }
   await ensureUpcoming(true);
 }
@@ -272,7 +272,7 @@ export function ensureUpcoming(force = false): Promise<void> {
     for (const day of planDays(plan)) {
       const ref = doc(db, 'tournaments', dayId(day));
       if ((await getDoc(ref)).exists()) continue;
-      await createTournament(plan.name, plan.format, plan.teams, { daily: true, day, time: plan.time, max: plan.max, min: plan.min, tables: plan.tables });
+      await createTournament(plan.name, plan.format, plan.teams, { daily: true, day, time: plan.time, max: plan.max, min: plan.min, tables: plan.tables, fee: plan.fee ?? DEFAULT_FEE });
     }
   })().finally(() => { ensuring = null; lastRun = Date.now(); }));
 }
@@ -301,8 +301,18 @@ export async function start(tid: string) {
   entrants = t.format === 'knockout' ? byStrength(entrants) : shuffle(entrants);
   if (entrants.length < 2) throw new Error(t.teams ? 'Need at least three checked in to make two teams' : 'Need at least two checked in to play');
   const drawn = draw(t.format, entrants);
-  await updateDoc(tRef(tid), { status: 'live', entrants, seeds, ...drawn, matches: assignTables({ matches: drawn.matches, tables: t.tables ?? DEFAULT_TABLES }), startedAt: Date.now() });
+  // Pims telefon og TV-tavla kan begge prøve å starte: bare den første får lov.
+  await runTransaction(db, async tx => {
+    if ((await tx.get(tRef(tid))).data()?.status !== 'signup') return;
+    tx.update(tRef(tid), { status: 'live', entrants, seeds, ...drawn, matches: assignTables({ matches: drawn.matches, tables: t.tables ?? DEFAULT_TABLES }), startedAt: Date.now() });
+  });
   await ensureUpcoming().catch(e => console.warn(e));
+}
+
+/** Uavgjort eller uenighet: kampen spilles på nytt. Meldingene slettes, så begge sider kan melde igjen. */
+export async function replayMatch(tid: string, matchId: string) {
+  const ds = (await getDocs(collection(db, 'tournaments', tid, 'reports'))).docs.filter(d => d.data().match === matchId);
+  const b = writeBatch(db); ds.forEach(d => b.delete(d.ref)); await b.commit();
 }
 
 /** Avgjør en kamp: oppdaterer kampoppsettet, rangering og månedstabell i én transaksjon. */

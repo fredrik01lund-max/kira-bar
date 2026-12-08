@@ -16,7 +16,7 @@ import * as D from './db';
 import {
   FORMATS, LEVELS, LADDER_MIN, DEFAULT_MAX, DEFAULT_MIN, DEFAULT_TABLES, type Format, type Match, type Schedule,
   playable, sides, standings, leaders, roundName, winnerOf, atTables, waiting, needMore, isPast,
-  START_RATING, whenText, friendPairs, samuiDay,
+  START_RATING, whenText, friendPairs, samuiDay, startMs, verdict, SOLO_MS, DEFAULT_FEE,
 } from './model';
 
 const root = document.getElementById('app')!;
@@ -50,6 +50,7 @@ function dayStatus(t: D.T, entries: D.Entry[]): { cls: string; text: string } {
   if (t.status === 'live') return { cls: 'live', text: 'Playing now' };
   if (t.status === 'done') return { cls: 'done', text: 'Played' };
   const n = entries.length, need = needMore(t, n);
+  if (!n) return { cls: 'need', text: 'Be the first to sign up' };
   return need ? { cls: 'need', text: `${n} signed up, ${need} more needed` } : { cls: 'on', text: `Game on, ${n} signed up` };
 }
 
@@ -71,13 +72,12 @@ const calLink = (t: D.T, cls = 'btn small ghost-dark') => `<a class="${cls}" hre
 
 /** Kort om hvordan kvelden går for seg. */
 const HOW = `<details class="how"><summary>How it works</summary><ol>
-  <li>Sign up here, today or for a day later this week. It is free.</li>
-  <li>On the day, come to the bar and check in with the code from Pim. Your spot is safe once you are checked in.</li>
-  <li>Pim draws the games at the start time. Players at the same level meet first. Kira has two tables, so two games run at once.</li>
-  <li>8-ball, one frame per match. The final is best of three.</li>
-  <li>A foul gives the other side ball in hand. Call the pocket on the 8 only.</li>
-  <li>Not at the table five minutes after your match is called: the other side wins.</li>
-  <li>Both sides tap who won. Your level moves after every game, so the next one is more even.</li>
+  <li>Sign up here for a tournament that suits you. It takes a minute.</li>
+  <li>At the bar, order a drink or food, or pay the small price to play. Pim gives you the player code. Type it here and your spot is safe.</li>
+  <li>At the start time the TV draws the games. Players at the same level meet first. Kira has two tables, so two games run at once.</li>
+  <li>Watch the TV. It calls your game to a table, and this page shows it too.</li>
+  <li>8-ball, one frame per match. The final is best of three. A foul gives the other side ball in hand. Call the pocket on the 8 only.</li>
+  <li>When the game ends, both sides tap who won. If only one side taps, it counts after three minutes. If you both say you won, Pim decides.</li>
 </ol></details>`;
 
 // ---------- lyd og tittel når kampen din er klar ----------
@@ -191,7 +191,7 @@ function home() {
     const done = recent.filter(t => t.status === 'done').slice(0, 8);
     const row = ({ t, entries }: Day) => {
       const st = dayStatus(t, entries), mine = entries.find(e => e.id === myId);
-      const action = t.status === 'off' ? '' : mine ? `<span class="tag in">${mine.in ? 'Checked in' : 'You\'re in'}</span>`
+      const action = t.status === 'off' ? '' : mine ? `<span class="tag in">${mine.in ? 'Ready' : 'You\'re in'}</span>`
         : me.name ? `<button class="btn small" data-act="quick" data-id="${t.id}">Join</button>` : `<a class="btn small" href="#/t/${t.id}">Sign up</a>`;
       return `<li class="day ${st.cls}"><a href="#/t/${t.id}"><strong>${esc(whenText(t))}</strong>
         <span>${esc(t.name)}. ${fmtLine(t)}</span><span class="st">${st.text}</span></a>${action}</li>`;
@@ -199,12 +199,12 @@ function home() {
     render(`${top('')}
       <main class="wrap">
         <h1 class="hero">Pool nights at Kira</h1>
-        <p class="lead">Free to join. Sign up for tonight or a day later this week, check in at the bar on the day, and play someone at your own level.</p>
+        <p class="lead">Sign up now, come back at the start time, and play someone at your own level on Kira's two tables.</p>
         ${live.map(({ t }) => `<a class="card link big now" href="#/t/${t.id}"><span class="tag live">Playing now</span><strong>${esc(t.name)}</strong><span class="muted">Follow the games and see when you play</span></a>`).join('')}
         ${me.name ? `<p class="on-dark small">Signed up as <b>${esc(me.name)}</b> (${esc(levelName(me.level))}). Tap Join to sign up for a day. <a href="#/me">Change</a></p>` : ''}
         ${errBox()}
         ${!loaded ? '<p class="muted on-dark">Loading the coming days</p>' : upcoming.length ? `<h2>Coming up</h2>${sc && planText(sc) ? `<p class="on-dark small">${esc(planText(sc))}</p>` : ''}<ul class="days">${upcoming.map(row).join('')}</ul>`
-          : live.length ? '' : `<div class="card"><strong>No tournament planned right now</strong><p class="muted">Ask Pim at the bar when the next one is.</p></div>`}
+          : live.length ? '' : `<div class="card"><strong>No tournament planned right now</strong><p class="muted">Ask Pim at the bar when the next one is, or check back here.</p></div>`}
         ${HOW}
         <div class="two"><a class="btn ghost" href="#/me">My games</a><a class="btn ghost" href="#/ladder">Kira Ladder</a></div>
         ${done.length ? `<h2>Last winners</h2><ul class="plain">${done.map(t => `<li><a href="#/t/${t.id}">${esc(t.name)}${t.day ? `, ${esc(t.day.slice(8))}.${esc(t.day.slice(5, 7))}` : ''}</a><span>${esc(t.entrants.find(e => e.id === t.champion)?.name ?? '')}</span></li>`).join('')}</ul>` : ''}
@@ -265,6 +265,7 @@ function player(tid: string, withId: string) {
           <input id="nick" maxlength="20" autocomplete="nickname" placeholder="Nickname" value="${esc(ui.name)}" required>
           <span class="label" id="lvl-l">How good are you at pool?</span>
           <div class="levels" role="radiogroup" aria-labelledby="lvl-l">${LEVELS.map(l => `<button type="button" role="radio" aria-checked="${ui.level === l.n}" class="lvl ${ui.level === l.n ? 'on' : ''}" data-act="lvl" data-n="${l.n}"><strong>${l.name}</strong><span>${l.note}</span></button>`).join('')}</div>
+          <p class="rule">${esc(playRule(t))}</p>
           <p class="muted small">Be honest, it only decides who you meet first. After a few games your real level shows.</p>
           ${t.teams ? (invited && !partnerOf(invited.id)
             ? `<p class="mate">You play on a team with <b>${esc(invited.name)}</b>. <button type="button" class="linkish dark" data-act="solo">Match me with someone else</button></p>`
@@ -276,19 +277,19 @@ function player(tid: string, withId: string) {
         const pos = here.findIndex(e => e.id === myId) + 1;
         const left = Math.max(0, cap - here.length);
         body = mine.in ? `
-        <div class="card center ok"><span class="small caps">Checked in</span>
+        <div class="card center ok"><span class="small caps">Ready to play</span>
           <strong class="big-name">${pos <= cap ? `Your spot is safe, ${esc(mine.name)}` : `Waiting list, number ${pos - cap}`}</strong>
-          <p class="muted">${pos <= cap ? `You are number ${pos} of ${cap}.` : 'You play if someone drops out.'} Pim draws the games${t.time ? ` at ${esc(t.time)}` : ' soon'}. Keep this page open with the sound on. It rings when your match is on.</p></div>`
+          <p class="muted">${pos <= cap ? `You are number ${pos} of ${cap}.` : 'You play if someone drops out.'} The TV in the bar draws the games${t.time ? ` at ${esc(t.time)}` : ' soon'} and shows your table when it is your turn. This page shows it too.</p></div>`
         : today ? `
         <form class="card" data-act="checkin"><span class="small caps">Signed up as ${esc(mine.name)}</span>
-          <strong class="card-title">Check in at the bar</strong>
-          <p class="muted">Your spot is safe once you are checked in. Ask Pim for tonight's code when you arrive. ${left ? `${left} of ${cap} spots left.` : 'All spots are taken, but you can check in for the waiting list.'}</p>
-          <label class="sr" for="code">Code from Pim</label>
-          <div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Code from Pim" required><button class="btn small" type="submit">Check in</button></div>
+          <strong class="card-title">Type your player code</strong>
+          <p class="muted">${esc(playRule(t))} Your spot is safe once you have typed it. ${left ? `${left} of ${cap} spots left.` : 'All spots are taken, but you can check in for the waiting list.'}</p>
+          <label class="sr" for="code">Player code</label>
+          <div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Player code" required><button class="btn small" type="submit">OK</button></div>
           ${errBox()}</form>` : `
         <div class="card"><span class="small caps">Signed up as ${esc(mine.name)}</span>
           <strong class="card-title">See you ${esc(when)}</strong>
-          <p class="muted">On the day, come to the bar and check in with the code from Pim. Your spot is safe once you are checked in. ${needMore(t, entries.length) ? `It is on when ${needMore(t, entries.length)} more sign up. Check back here, or under My games.` : 'There are enough players, so it is on.'}</p>
+          <p class="muted">Come to the bar before the start. ${esc(playRule(t))} Your spot is safe once you have typed the code. ${needMore(t, entries.length) ? `It is on when ${needMore(t, entries.length)} more sign up. Check back here, or under My games.` : 'There are enough players, so it is on.'}</p>
           ${calLink(t)}${errBox()}</div>`;
         if (t.teams) {
           const partner = partnerOf(myId);
@@ -305,7 +306,7 @@ function player(tid: string, withId: string) {
       }
       const chip = (e: D.Entry, i: number) => `<span class="chip ${e.in ? '' : 'away'}">${e.in ? ball(i + 1) : '<span class="dot"></span>'}${esc(e.name)}</span>`;
       const away = entries.filter(e => !e.in);
-      body += `<h2>${today ? `${here.length} checked in${away.length ? `, ${away.length} on the way` : ''}` : `${entries.length} signed up`}</h2>
+      body += `<h2>${today ? `${here.length} ready to play${away.length ? `, ${away.length} on the way` : ''}` : `${entries.length} signed up`}</h2>
         <div class="chips">${[...here.map(chip), ...away.map(chip)].join('') || '<span class="muted on-dark">No one yet. Be the first.</span>'}</div>${HOW}`;
     } else {
       body = myStatus(t, reports, myId) + board(t, false);
@@ -362,14 +363,14 @@ function myStatus(t: D.T, reports: D.Report[], myId: string): string {
     return `<div class="card now"><span class="small caps">Your match is on now</span>
       <strong class="table-no">Table ${on.table}</strong>
       <strong class="big-name">${esc(me.name)} v ${esc(nameOf(t, opp))}</strong>
-      ${mine ? `<p>You said ${esc(nameOf(t, mine.winner))} won. Waiting for ${esc(nameOf(t, opp))} or Pim to confirm.</p>` : `
+      ${verdict(t, on, reports).kind === 'dispute' ? '<p><b>You both said you won.</b> Pim decides. If it was a draw, you play the game again.</p>' : mine ? `<p>You said ${esc(nameOf(t, mine.winner))} won. Waiting for ${esc(nameOf(t, opp))}. If they do not answer within three minutes, your result counts.</p>` : `
       <p>When the game is over, tap who won.</p>
       <div class="two"><button class="btn" data-act="report" data-m="${on.id}" data-w="${me.id}">${me.members.length > 1 ? 'We won' : 'I won'}</button>
       <button class="btn ghost-dark" data-act="report" data-m="${on.id}" data-w="${opp}">${esc(nameOf(t, opp))} won</button></div>`}
       ${errBox()}</div>`;
   }
   const w = waiting(t), i = w.findIndex(m => sides(t, m).includes(me.id));
-  if (i >= 0) return `<div class="card"><span class="small caps">Your next match</span><strong class="big-name">${i === 0 ? 'You are next' : `${i} games before you`}</strong><p class="muted">Against ${esc(nameOf(t, sides(t, w[i]).find(x => x !== me.id) ?? ''))}. Stay close to the tables.</p></div>`;
+  if (i >= 0) return `<div class="card"><span class="small caps">Your next match</span><strong class="big-name">${i === 0 ? 'You are next' : `${i} games before you`}</strong><p class="muted">Against ${esc(nameOf(t, sides(t, w[i]).find(x => x !== me.id) ?? ''))}. Stay close to the tables and watch the TV.</p></div>`;
   if (t.format === 'king') {
     const pos = (t.queue ?? []).indexOf(me.id);
     return `<div class="card"><span class="small caps">King of the table</span><strong class="big-name">${pos >= 0 ? `${pos + 1} in the queue` : 'Waiting'}</strong></div>`;
@@ -426,17 +427,40 @@ function board(t: D.T, host: boolean, pending?: { m: string; w: string }, report
  * Kjører på alle skjermer der verten er innlogget (vertsiden, TV-tavla, spillersiden), siden bare verten får skrive rangering.
  */
 const applying = new Set<string>();
+/** Hvor lenge én melding står alene før den godtas. Kan settes kortere i testene. */
+const soloMs = () => { try { return Number(localStorage.getItem('kira-pool-solo-ms')) || SOLO_MS; } catch { return SOLO_MS; } };
+/**
+ * Lagrer resultater uten at Pim trenger å trykke: når begge sider melder samme vinner,
+ * eller når bare én side har meldt og den andre ikke har sagt imot på tre minutter.
+ * Kjører på skjermer der verten er innlogget (TV-tavla og Pims sider), siden bare verten får skrive rangering.
+ */
 function autoApply(tid: string, t: D.T | null, reports: D.Report[]) {
   if (!t || t.status !== 'live') return;
   for (const m of playable(t)) {
     const key = tid + '/' + m.id;
     if (applying.has(key)) continue;
-    const [a, b] = sides(t, m);
-    const memA = t.entrants.find(e => e.id === a)?.members ?? [], memB = t.entrants.find(e => e.id === b)?.members ?? [];
-    const rs = reports.filter(r => r.match === m.id);
-    const fromA = rs.find(r => memA.includes(r.by)), fromB = rs.find(r => memB.includes(r.by));
-    if (fromA && fromB && fromA.winner === fromB.winner) { applying.add(key); D.decide(tid, m.id, fromA.winner).catch(e => { applying.delete(key); console.warn(e); }); }
+    const v = verdict(t, m, reports, Date.now(), soloMs());
+    if (v.kind === 'agree' || v.kind === 'solo') { applying.add(key); D.decide(tid, m.id, v.winner).catch(e => { applying.delete(key); console.warn(e); }); }
   }
+}
+/** Kamper der begge sider sier de vant. Pim avgjør. */
+const disputes = (t: D.T | null, reports: D.Report[]): Match[] =>
+  t && t.status === 'live' ? playable(t).filter(m => verdict(t, m, reports).kind === 'dispute') : [];
+
+/** Pims boks for en uenighet: hvem vant, eller uavgjort og spill på nytt. */
+function disputeBox(t: D.T, m: Match): string {
+  const [a, b] = sides(t, m);
+  return `<div class="card alert" role="alert"><span class="small caps">${m.table ? `Table ${m.table}: ` : ''}both sides say they won</span>
+    <strong class="big-name">${esc(nameOf(t, a))} v ${esc(nameOf(t, b))}</strong>
+    <p class="muted">Ask them, then tap the winner. A draw means they play the game again.</p>
+    <div class="two"><button class="btn" data-act="judge" data-m="${m.id}" data-w="${a}">${esc(nameOf(t, a))} won</button>
+    <button class="btn" data-act="judge" data-m="${m.id}" data-w="${b}">${esc(nameOf(t, b))} won</button></div>
+    <button class="btn ghost-dark" data-act="replay" data-m="${m.id}">Draw, play again</button></div>`;
+}
+/** Felles for Pims knapper på en uenighet. */
+async function judge(tid: string, b: HTMLElement) {
+  if (b.dataset.act === 'judge') { applying.add(tid + '/' + b.dataset.m); await D.decide(tid, b.dataset.m!, b.dataset.w!).catch(fail); }
+  if (b.dataset.act === 'replay') await D.replayMatch(tid, b.dataset.m!).catch(fail);
 }
 
 /** Avslutning: knapp for å avslutte, og valg av vinner når flere deler førsteplassen. */
@@ -462,7 +486,7 @@ function mePage() {
     const myDays = days.filter(d => d.entries.some(e => e.id === myId) && d.t.status !== 'done');
     const dayRow = ({ t, entries }: Day) => {
       const st = dayStatus(t, entries), me = entries.find(e => e.id === myId)!;
-      return `<li class="day ${st.cls}"><a href="#/t/${t.id}"><strong>${esc(whenText(t))}</strong><span>${esc(t.name)}${me.in ? '. Checked in' : ''}</span><span class="st">${st.text}</span></a>
+      return `<li class="day ${st.cls}"><a href="#/t/${t.id}"><strong>${esc(whenText(t))}</strong><span>${esc(t.name)}${me.in ? '. Ready to play' : ''}</span><span class="st">${st.text}</span></a>
         ${t.status === 'signup' ? calLink(t, 'btn small ghost-dark cal') : ''}</li>`;
     };
     const acct = email ? `
@@ -525,6 +549,29 @@ function mePage() {
 
 // ---------- vert: oversikt ----------
 const FORM_DAYS = [1, 2, 3, 4, 5, 6, 0];
+const byStart = (a: Day, b: Day) => startMs(a.t) - startMs(b.t);
+/** Felt for pris i Pims skjemaer. */
+const feeField = (id: string, v: number) => `<div><label class="label" for="${id}">Price to play without ordering</label>
+  <div class="baht"><input id="${id}" type="number" inputmode="numeric" min="0" max="2000" step="10" value="${v}"><span>baht</span></div></div>`;
+const feeOf = (id: string) => Math.min(2000, Math.max(0, Math.round(Number(val(id)) || 0)));
+/** Regelen gjestene ser: kjøp noe, eller betal for å spille. */
+const playRule = (t: Pick<D.T, 'fee'>) => (t.fee ?? DEFAULT_FEE) > 0
+  ? `To play, order a drink or food, or pay ${t.fee ?? DEFAULT_FEE} baht. Pim gives you the player code.`
+  : 'Free to play. Get the player code from Pim at the bar.';
+
+/** Stor QR-kode Pim kan vise fram på telefonen når hun snakker med folk på dagtid. */
+const qrOverlay = () => ui.showQr ? `<div class="overlay" data-act="closeqr" role="dialog" aria-label="Sign-up QR code">
+  <div class="overlay-in"><img data-qr="${streetUrl()}" alt="QR code to sign up" width="300" height="300">
+  <strong>Scan to sign up for pool at Kira</strong><span>Pick a day, a nickname and your level. It takes a minute.</span>
+  <button class="btn" data-act="closeqr">Close</button></div></div>` : '';
+
+/** Varsel på Pims telefon når noe trenger henne (uenighet om et resultat). Siden må være åpen. */
+function alertPim(n: number, last: { n: number }) {
+  document.title = n ? `Pim: ${n} result${n > 1 ? 's' : ''} to decide` : baseTitle;
+  if (n > last.n) ping(4);
+  last.n = n;
+}
+
 async function hostHome() {
   const gen = routeGen;
   const isHost = await D.isHost();
@@ -546,19 +593,36 @@ async function hostHome() {
   }
   D.ensureUpcoming().catch(e => console.warn(e));
   let days: Day[] = [], sc: Schedule | null = null, code = '', codeFor = '', offCode: (() => void) | null = null;
-  ui.x = { name: 'Special pool night', day: samuiDay(), time: '20:00', format: 'knockout', teams: true };
-  offs.push(() => offCode?.());
-  /** Leser ukeplanen fra skjemaet, så ingenting går tapt når siden tegnes på nytt. */
+  let liveId = '', liveT: D.T | null = null, liveReports: D.Report[] = [], offLive: (() => void)[] = [];
+  const last = { n: 0 };
+  ui.x = { name: 'Kira pool tournament', day: samuiDay(), time: '20:00', format: 'knockout', teams: true, fee: DEFAULT_FEE };
+  ui.openExtra = true;
+  offs.push(() => { offCode?.(); offLive.forEach(f => f()); });
+  /** Leser skjemaene, så ingenting går tapt når siden tegnes på nytt. */
   const readPlan = () => {
     if (!sc || !document.getElementById('pname')) return;
-    sc = { ...sc, on: checked('pon'), name: val('pname') || sc.name, time: val('ptime') || sc.time, teams: checked('pteams'),
+    sc = { ...sc, on: checked('pon'), name: val('pname') || sc.name, time: val('ptime') || sc.time, teams: checked('pteams'), fee: feeOf('pfee'),
       max: Math.min(32, Math.max(2, Number(val('pmax')) || DEFAULT_MAX)), min: Math.min(32, Math.max(2, Number(val('pmin')) || DEFAULT_MIN)) };
   };
-  const readExtra = () => { if (!document.getElementById('xname')) return; ui.x = { ...ui.x, name: val('xname'), day: val('xday'), time: val('xtime'), teams: checked('xteams') }; };
+  const readExtra = () => { if (!document.getElementById('xname')) return; ui.x = { ...ui.x, name: val('xname'), day: val('xday'), time: val('xtime'), teams: checked('xteams'), fee: feeOf('xfee') }; };
+  /** Følger kvelden som spilles nå, så Pim får varsel om uenighet også fra oversikten. */
+  const follow = (id: string) => {
+    if (id === liveId) return;
+    offLive.forEach(f => f()); offLive = []; liveId = id; liveT = null; liveReports = [];
+    if (!id) return;
+    offLive.push(D.watchTournament(id, x => { liveT = x; autoApply(id, liveT, liveReports); paint(); }));
+    offLive.push(D.watchReports(id, x => { liveReports = x; autoApply(id, liveT, liveReports); paint(); }));
+  };
+  const tick = setInterval(() => autoApply(liveId, liveT, liveReports), 15000);
+  offs.push(() => clearInterval(tick));
   paint = () => {
-    const today = days.find(d => isToday(d.t) && d.t.status !== 'done') ?? days.find(d => isToday(d.t));
-    if (today && today.t.id !== codeFor) { offCode?.(); codeFor = today.t.id; code = ''; offCode = D.watchCode(today.t.id, c => { code = c; paint(); }); }
-    const coming = days.filter(d => d !== today);
+    const todays = days.filter(d => isToday(d.t) && d.t.status !== 'done').sort(byStart);
+    const now = todays.find(d => d.t.status === 'live') ?? todays.find(d => d.t.status === 'signup') ?? todays[0];
+    follow(now?.t.status === 'live' ? now.t.id : '');
+    if (now && now.t.id !== codeFor) { offCode?.(); codeFor = now.t.id; code = ''; offCode = D.watchCode(now.t.id, c => { code = c; paint(); }); }
+    const coming = days.filter(d => d !== now).sort((a, b) => (a.t.day ?? '').localeCompare(b.t.day ?? '') || byStart(a, b));
+    const dis = disputes(liveT, liveReports);
+    alertPim(dis.length, last);
     const row = ({ t, entries }: Day) => {
       const st = dayStatus(t, entries);
       return `<li class="day ${st.cls}"><a href="#/host/${t.id}"><strong>${esc(whenText(t))}</strong><span>${esc(t.name)}. ${fmtLine(t)}</span><span class="st">${st.text}</span></a></li>`;
@@ -566,46 +630,49 @@ async function hostHome() {
     const p = sc;
     render(`${top('Host')}<main class="wrap">
       <h1 class="hero">Pool admin</h1>
-      ${today ? `<a class="card link today ${today.t.status}" href="#/host/${today.t.id}">
-        <span class="small caps">Tonight, ${esc(today.t.time ?? '')}</span><strong class="card-title">${esc(today.t.name)}</strong>
-        ${today.t.status === 'signup' ? `<span class="code-line">Check-in code <b>${esc(code) || '...'}</b></span>
-        <span class="muted">${today.entries.length} signed up, ${arrived(today.entries).length} here. ${dayStatus(today.t, today.entries).text}.</span>
-        <span class="btn">Open tonight</span>` : `<span class="muted">${dayStatus(today.t, today.entries).text}</span><span class="btn">Open</span>`}</a>`
-        : `<div class="card"><strong>Nothing planned tonight</strong><p class="muted">Turn on a day in the weekly plan, or make a special night below.</p></div>`}
-      <h2>Coming days</h2>
-      <ul class="days">${coming.map(row).join('') || '<li class="day"><span class="muted">No days yet. Save the weekly plan.</span></li>'}</ul>
-      ${p ? `<details class="card plan" data-k="openPlan" ${ui.openPlan ? 'open' : ''}><summary class="card-title">Weekly plan</summary>
+      ${liveT ? dis.map(m => disputeBox(liveT!, m)).join('') : ''}
+      ${now ? `<a class="card link today ${now.t.status}" href="#/host/${now.t.id}">
+        <span class="small caps">${now.t.status === 'live' ? 'Playing now' : `Today, ${esc(now.t.time ?? '')}`}</span><strong class="card-title">${esc(now.t.name)}</strong>
+        ${now.t.status === 'signup' ? `<span class="code-line">Player code <b>${esc(code) || '...'}</b></span>
+        <span class="muted">Give this code to players when they order${(now.t.fee ?? DEFAULT_FEE) > 0 ? ` or pay ${now.t.fee ?? DEFAULT_FEE} baht` : ''}.</span>
+        <span class="muted">${now.entries.length} signed up, ${arrived(now.entries).length} have the code. ${dayStatus(now.t, now.entries).text}.</span>`
+        : `<span class="muted">${now.t.status === 'live' ? 'The TV board runs the games. You only need to act if a result is disputed.' : dayStatus(now.t, now.entries).text}</span>`}
+        <span class="btn">Open</span></a>`
+        : `<div class="card"><strong>Nothing today</strong><p class="muted">Post a tournament below when you think there will be players.</p></div>`}
+      <button class="btn ghost" data-act="showqr">Show the sign-up QR code</button>
+      <p class="on-dark small">Talking to someone who walks past? Let them scan your screen. It takes a minute.</p>
+      <details class="card plan" data-k="openExtra" ${ui.openExtra ? 'open' : ''}><summary class="card-title">Post a tournament</summary>
+        <form data-act="extra" class="stack">
+          <div class="two"><div><label class="label" for="xday">Date</label><input id="xday" type="date" min="${samuiDay()}" value="${esc(ui.x.day)}" required></div>
+            <div><label class="label" for="xtime">Start</label><input id="xtime" type="time" value="${esc(ui.x.time)}" required></div></div>
+          <label class="label" for="xname">Name</label><input id="xname" maxlength="40" value="${esc(ui.x.name)}" required>
+          <div class="formats">${FORMATS.map(f => `<button type="button" class="fmt ${ui.x.format === f.id ? 'on' : ''}" data-act="xfmt" data-f="${f.id}" aria-pressed="${ui.x.format === f.id}"><strong>${f.name}</strong><span>${f.note}</span></button>`).join('')}</div>
+          <label class="check"><input type="checkbox" id="xteams" ${ui.x.teams ? 'checked' : ''}> Teams of two</label>
+          ${feeField('xfee', ui.x.fee)}
+          <p class="muted small">Players who order a drink or food play for free. The TV board starts the games at the start time when enough players have the code.</p>
+          ${ui.where === 'extra' ? errBox() : ''}<button class="btn" type="submit">Post it</button>
+        </form></details>
+      <h2>Coming up</h2>
+      <ul class="days">${coming.map(row).join('') || '<li class="day"><span class="muted">Nothing posted yet.</span></li>'}</ul>
+      ${p ? `<details class="card plan" data-k="openPlan" ${ui.openPlan ? 'open' : ''}><summary class="card-title">Repeat every week</summary>
         <form data-act="plan" class="stack">
-          <p class="muted small">${p.on && p.days.length ? `${esc(planText(p))}. Sign-up opens two weeks ahead by itself.` : 'Off. No days are made by themselves.'} Changes also apply to coming days that are not drawn yet.</p>
-          <label class="check"><input type="checkbox" id="pon" ${p.on ? 'checked' : ''}> Weekly tournament on</label>
-          <span class="label">Days</span>
+          <p class="muted small">${p.on && p.days.length ? `${esc(planText(p))}. These days are posted two weeks ahead by themselves.` : 'Off. You post each tournament yourself.'} Changes also apply to coming days from this plan.</p>
+          <label class="check"><input type="checkbox" id="pon" ${p.on ? 'checked' : ''}> Repeat on these days</label>
           <div class="weekdays">${FORM_DAYS.map(d => `<button type="button" class="wd ${p.days.includes(d) ? 'on' : ''}" data-act="wd" data-d="${d}" aria-pressed="${p.days.includes(d)}">${WEEK[d]}</button>`).join('')}</div>
           <label class="label" for="pname">Name</label><input id="pname" maxlength="40" value="${esc(p.name)}">
-          <span class="label">Format</span>
           <div class="formats">${FORMATS.map(f => `<button type="button" class="fmt ${p.format === f.id ? 'on' : ''}" data-act="pfmt" data-f="${f.id}" aria-pressed="${p.format === f.id}"><strong>${f.name}</strong><span>${f.note}</span></button>`).join('')}</div>
-          <label class="check"><input type="checkbox" id="pteams" ${p.teams ? 'checked' : ''}> Teams of two (friends stay together, the rest are paired evenly)</label>
-          <span class="label">Tables</span>
+          <label class="check"><input type="checkbox" id="pteams" ${p.teams ? 'checked' : ''}> Teams of two</label>
           <div class="weekdays two-only">${[1, 2].map(n => `<button type="button" class="wd ${p.tables === n ? 'on' : ''}" data-act="ptab" data-n="${n}" aria-pressed="${p.tables === n}">${n === 1 ? 'One table' : 'Two tables'}</button>`).join('')}</div>
           <div class="three"><div><label class="label" for="ptime">Start</label><input id="ptime" type="time" value="${esc(p.time)}"></div>
             <div><label class="label" for="pmax">Most ${p.teams ? 'teams' : 'players'}</label><input id="pmax" type="number" inputmode="numeric" min="2" max="32" value="${p.max}"></div>
             <div><label class="label" for="pmin">On from</label><input id="pmin" type="number" inputmode="numeric" min="2" max="32" value="${p.min}"></div></div>
-          <p class="muted small">On from: how many players must sign up before the day is on. Guests see how many are missing.</p>
-          ${ui.where === 'plan' ? errBox() : ''}<button class="btn" type="submit">${ui.saving === 'plan' ? 'Saving' : ui.saved === 'plan' ? 'Saved' : 'Save the weekly plan'}</button>
+          ${feeField('pfee', p.fee ?? DEFAULT_FEE)}
+          ${ui.where === 'plan' ? errBox() : ''}<button class="btn" type="submit">${ui.saving === 'plan' ? 'Saving' : ui.saved === 'plan' ? 'Saved' : 'Save'}</button>
         </form></details>` : ''}
-      <details class="card plan" data-k="openExtra" ${ui.openExtra ? 'open' : ''}><summary class="card-title">Special night</summary>
-        <form data-act="extra" class="stack">
-          <p class="muted small">A one-off tournament on top of the weekly plan, for example a Saturday cup.</p>
-          <label class="label" for="xname">Name</label><input id="xname" maxlength="40" value="${esc(ui.x.name)}" required>
-          <div class="two"><div><label class="label" for="xday">Date</label><input id="xday" type="date" min="${samuiDay()}" value="${esc(ui.x.day)}" required></div>
-            <div><label class="label" for="xtime">Start</label><input id="xtime" type="time" value="${esc(ui.x.time)}" required></div></div>
-          <div class="formats">${FORMATS.map(f => `<button type="button" class="fmt ${ui.x.format === f.id ? 'on' : ''}" data-act="xfmt" data-f="${f.id}" aria-pressed="${ui.x.format === f.id}"><strong>${f.name}</strong><span>${f.note}</span></button>`).join('')}</div>
-          <label class="check"><input type="checkbox" id="xteams" ${ui.x.teams ? 'checked' : ''}> Teams of two</label>
-          ${ui.where === 'extra' ? errBox() : ''}<button class="btn" type="submit">Open sign-up</button>
-        </form></details>
       <h2>The sign on the street</h2>
       <div class="card qr-card"><img data-qr="${streetUrl()}" alt="QR code for the street sign" width="140" height="140">
-        <div><strong>One code for every day</strong><p class="muted small">Print this once. It shows the coming days, so guests can sign up any time, also when you are not at the bar.</p><p class="small">${esc(streetUrl().replace(/^https?:\/\//, ''))}</p></div></div>
-      <p class="foot"><a href="#/">Guest view</a> <a href="#/ladder">Kira Ladder</a> <button class="linkish" data-act="out">Sign out</button></p></main>`);
+        <div><strong>One code for every day</strong><p class="muted small">Print this once. It always shows what is coming up.</p><p class="small">${esc(streetUrl().replace(/^https?:\/\//, ''))}</p></div></div>
+      <p class="foot"><a href="#/">Guest view</a> <a href="#/ladder">Kira Ladder</a> <button class="linkish" data-act="out">Sign out</button></p></main>${qrOverlay()}`);
   };
   paint();
   offs.push(watchDays(d => { readPlan(); readExtra(); days = d; paint(); }));
@@ -620,16 +687,23 @@ async function hostHome() {
     if (act === 'extra') {
       readExtra(); ui.where = 'extra';
       if (!ui.x.day || ui.x.day < samuiDay()) { ui.err = 'Pick today or a later date.'; return paint(); }
-      try { const id = await D.createTournament(ui.x.name, ui.x.format as Format, ui.x.teams, { day: ui.x.day, time: ui.x.time, tables: sc?.tables ?? DEFAULT_TABLES, max: sc?.max, min: sc?.min }); location.hash = `#/host/${id}`; } catch (x) { fail(x); }
+      if (startMs({ day: ui.x.day, time: ui.x.time }) < Date.now() - 60e3) { ui.err = 'That time has passed. Pick a later time.'; return paint(); }
+      try {
+        const id = await D.createTournament(ui.x.name, ui.x.format as Format, ui.x.teams, { day: ui.x.day, time: ui.x.time, fee: ui.x.fee, tables: sc?.tables ?? DEFAULT_TABLES, max: sc?.max, min: sc?.min });
+        forget('xname', 'xday', 'xtime', 'xfee', 'xteams'); location.hash = `#/host/${id}`;
+      } catch (x) { fail(x); }
     }
   };
   root.onclick = async e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
     const act = b.dataset.act;
+    if (act === 'showqr') { readPlan(); readExtra(); ui.showQr = true; paint(); }
+    if (act === 'closeqr') { ui.showQr = false; paint(); }
     if (act === 'wd' && sc) { readPlan(); const d = Number(b.dataset.d); sc = { ...sc, days: sc.days.includes(d) ? sc.days.filter(x => x !== d) : [...sc.days, d] }; paint(); }
     if (act === 'pfmt' && sc) { readPlan(); sc = { ...sc, format: b.dataset.f as Format }; paint(); }
     if (act === 'ptab' && sc) { readPlan(); sc = { ...sc, tables: Number(b.dataset.n) }; paint(); }
     if (act === 'xfmt') { readExtra(); ui.x.format = b.dataset.f; paint(); }
+    if ((act === 'judge' || act === 'replay') && liveId) await judge(liveId, b);
     if (act === 'out') { await D.hostSignOut(); route(); }
   };
 }
@@ -641,14 +715,17 @@ async function hostTournament(tid: string) {
   if (gen !== routeGen) return;
   if (!ok) { location.hash = '#/host'; return; }
   let t: D.T | null = null, entries: D.Entry[] = [], reports: D.Report[] = [], code = '';
+  const last = { n: 0 };
+  const tick = setInterval(() => autoApply(tid, t, reports), 15000);
+  offs.push(() => clearInterval(tick));
   const readEdit = () => {
     if (!t || !document.getElementById('ename')) return;
-    ui.e = { ...ui.e, name: val('ename'), time: val('etime'), teams: checked('eteams'),
+    ui.e = { ...ui.e, name: val('ename'), time: val('etime'), teams: checked('eteams'), fee: feeOf('efee'),
       max: Math.min(32, Math.max(2, Number(val('emax')) || DEFAULT_MAX)), min: Math.min(32, Math.max(2, Number(val('emin')) || DEFAULT_MIN)) };
   };
   const editBox = (x: D.T) => {
-    const e = ui.e ??= { name: x.name, time: x.time ?? '20:00', format: x.format, teams: x.teams, max: x.max ?? DEFAULT_MAX, min: x.min ?? DEFAULT_MIN, tables: x.tables ?? DEFAULT_TABLES };
-    return `<details class="card plan" data-k="openEdit" ${ui.openEdit ? 'open' : ''}><summary class="card-title">Change this day</summary>
+    const e = ui.e ??= { name: x.name, time: x.time ?? '20:00', format: x.format, teams: x.teams, max: x.max ?? DEFAULT_MAX, min: x.min ?? DEFAULT_MIN, tables: x.tables ?? DEFAULT_TABLES, fee: x.fee ?? DEFAULT_FEE };
+    return `<details class="card plan" data-k="openEdit" ${ui.openEdit ? 'open' : ''}><summary class="card-title">Change</summary>
       <form data-act="edit" class="stack">
         <label class="label" for="ename">Name</label><input id="ename" maxlength="40" value="${esc(e.name)}">
         <div class="formats">${FORMATS.map(f => `<button type="button" class="fmt ${e.format === f.id ? 'on' : ''}" data-act="efmt" data-f="${f.id}" aria-pressed="${e.format === f.id}"><strong>${f.name}</strong><span>${f.note}</span></button>`).join('')}</div>
@@ -657,18 +734,21 @@ async function hostTournament(tid: string) {
         <div class="three"><div><label class="label" for="etime">Start</label><input id="etime" type="time" value="${esc(e.time)}"></div>
           <div><label class="label" for="emax">Most ${e.teams ? 'teams' : 'players'}</label><input id="emax" type="number" min="2" max="32" value="${e.max}"></div>
           <div><label class="label" for="emin">On from</label><input id="emin" type="number" min="2" max="32" value="${e.min}"></div></div>
+        ${feeField('efee', e.fee)}
         <button class="btn small" type="submit">${ui.savedEdit ? 'Saved' : 'Save changes'}</button>
       </form>
-      <button class="btn quiet" data-act="cancelday">Cancel this day</button></details>`;
+      <button class="btn quiet" data-act="cancelday">Cancel this tournament</button></details>`;
   };
   paint = () => {
     if (!t) return render(`${top('Host', '#/host')}<main class="wrap"><p class="muted on-dark">Loading</p></main>`);
     let body = '';
     const today = isToday(t);
+    const dis = disputes(t, reports);
+    alertPim(dis.length, last);
     if (t.status === 'off') {
-      body = `<div class="card"><strong>${isPast(t) ? 'This day is over' : 'Cancelled'}</strong><p class="muted">${entries.length} had signed up. They see that the day is cancelled.</p>
+      body = `<div class="card"><strong>${isPast(t) ? 'This day is over' : 'Cancelled'}</strong><p class="muted">${entries.length} had signed up. They see that it is cancelled.</p>
         ${isPast(t) ? '' : '<button class="btn" data-act="reopen">Open sign-up again</button>'}</div>
-        <button class="btn quiet on-dark" data-act="del">Delete this day for good</button>`;
+        <button class="btn quiet on-dark" data-act="del">Delete for good</button>`;
     } else if (t.status === 'signup') {
       const cap = capOf(t), here = arrived(entries), playing = D.seated(t, entries);
       const n = t.teams ? Math.ceil(playing.length / 2) : playing.length;
@@ -679,32 +759,33 @@ async function hostTournament(tid: string) {
         return `<li class="${e.in ? 'here' : ''}">${pos ? ball(pos) : '<span class="dot"></span>'}
           <span>${esc(e.name)}<small>${mate ? `with ${esc(mate)}` : e.id.startsWith('g_') ? 'added by you' : ''}${pos > cap ? ' waiting list' : ''}</small></span>
           <button class="pill" data-act="lvl" data-id="${e.id}" data-n="${e.level ?? 2}" aria-label="Level ${e.level ?? 2} for ${esc(e.name)}. Tap to change.">Level ${e.level ?? 2}</button>
-          <button class="pill ${e.in ? 'on' : ''}" data-act="arr" data-id="${e.id}" aria-pressed="${!!e.in}">${e.in ? 'Here' : 'Not here'}</button>
+          <button class="pill ${e.in ? 'on' : ''}" data-act="arr" data-id="${e.id}" aria-pressed="${!!e.in}">${e.in ? 'Has code' : 'No code'}</button>
           <button class="x" data-act="rm" data-id="${e.id}" aria-label="Remove ${esc(e.name)}">Remove</button></li>`;
       };
       const away = entries.filter(e => !e.in), st = dayStatus(t, entries);
       body = `<p class="muted on-dark">${esc(whenText(t))}. ${fmtLine(t)}. ${t.tables === 1 ? 'One table' : 'Two tables'}. Room for ${cap} players.</p>
         <p class="status ${st.cls}">${st.text}</p>
-        <div class="card center"><span class="small caps">${today ? 'Check-in code tonight' : `Check-in code for ${esc(whenText(t))}`}</span><strong class="code">${esc(code) || 'None'}</strong>
-          <p class="muted small">Tell guests this code when they come to the bar. They type it on their phone and their spot is safe.</p>
+        <div class="card center"><span class="small caps">Player code${today ? '' : ` for ${esc(whenText(t))}`}</span><strong class="code">${esc(code) || 'None'}</strong>
+          <p class="muted small">Give it to players when they order${(t.fee ?? DEFAULT_FEE) > 0 ? ` or pay ${t.fee ?? DEFAULT_FEE} baht` : ''}. They type it on their phone and their spot is safe.</p>
           <button class="btn quiet" data-act="newcode">New code</button></div>
+        <div class="card"><strong>The TV board runs it</strong><p class="muted small">At ${esc(t.time ?? '')} the TV board draws the games by itself when ${Math.max(t.teams ? 3 : 2, t.min ?? DEFAULT_MIN)} players have the code, and calls each game to a table. You only get an alert if both sides say they won.</p>
+          <a class="btn small ghost-dark" href="#/tv/${t.id}" target="_blank" rel="noopener">Open the TV board</a></div>
         ${editBox(t)}
-        <h2>${today ? `${here.length} here, ${away.length} not here yet` : `${entries.length} signed up`}</h2>
+        <h2>${entries.length} signed up, ${here.length} with the code</h2>
         <ul class="roster">${[...here, ...away].map(row).join('') || '<li><span class="muted">No one yet</span></li>'}</ul>
-        ${away.length && today ? '<button class="btn quiet on-dark" data-act="arrall">Mark everyone as here</button>' : ''}
         <form class="row" data-act="guest"><label class="sr" for="gname">Add someone without a phone</label><input id="gname" maxlength="20" placeholder="Add someone without a phone"><button class="btn small" type="submit">Add</button></form>
-        ${errBox()}<button class="btn" data-act="start" ${n < 2 ? 'disabled' : ''}>Draw and start with ${playing.length}</button>
-        <p class="muted on-dark small">Only guests marked as here are drawn. ${t.teams ? 'Teams are made even from the levels.' : 'Players at the same level meet first.'} With two tables, two games run at once.</p>
-        <div class="two"><a class="btn ghost" href="#/tv/${t.id}" target="_blank" rel="noopener">TV board</a><a class="btn ghost" href="#/t/${t.id}">Guest view</a></div>`;
+        ${errBox()}<button class="btn ghost" data-act="start" ${n < 2 ? 'disabled' : ''}>Start now with ${playing.length}</button>
+        <a class="btn quiet on-dark" href="#/t/${t.id}">Guest view</a>`;
     } else if (t.status === 'live') {
-      body = `<p class="muted on-dark">Tap the winner when a game ends. The next game goes to the free table by itself. When both sides report the same result on their phones, it is saved by itself while this page or the TV board is open on a device where you are signed in.</p>
+      body = `${dis.map(m => disputeBox(t!, m)).join('')}
+        <p class="muted on-dark">The TV board calls the games and saves results when players agree, or after three minutes if only one side reports. You can also tap a winner here.</p>
         ${errBox()}${board(t, true, ui.pending, reports)}
         ${crownBox(t)}
         <a class="btn quiet on-dark" href="#/tv/${t.id}" target="_blank" rel="noopener">Open the TV board</a>`;
     } else {
-      body = `<div class="card gold center"><span class="small caps">Champion of the night</span><strong class="big-name">${esc(nameOf(t, t.champion ?? ''))}</strong><p>Saved to the Kira Ladder.</p></div>${board(t, false)}`;
+      body = `<div class="card gold center"><span class="small caps">Champion</span><strong class="big-name">${esc(nameOf(t, t.champion ?? ''))}</strong><p>Saved to the Kira Ladder.</p></div>${board(t, false)}`;
     }
-    render(`${top('Host', '#/host')}<main class="wrap"><a class="back" href="#/host">All days</a><h1 class="title">${esc(t.name)}</h1>${body}</main>`);
+    render(`${top('Host', '#/host')}<main class="wrap"><a class="back" href="#/host">All tournaments</a><h1 class="title">${esc(t.name)}</h1>${body}</main>`);
   };
   paint();
   offs.push(D.watchTournament(tid, x => { readEdit(); t = x; if (!x) location.hash = '#/host'; paint(); autoApply(tid, t, reports); }));
@@ -717,7 +798,7 @@ async function hostTournament(tid: string) {
     if (act === 'guest') { const i = document.getElementById('gname') as HTMLInputElement; const v = i.value; i.value = ''; forget('gname'); await D.addGuest(tid, v).catch(fail); }
     if (act === 'edit') {
       readEdit(); const x = ui.e;
-      try { await D.editDay(tid, { name: x.name.trim().slice(0, 40) || t!.name, time: x.time || '20:00', format: x.format, teams: x.teams, max: x.max, min: x.min, tables: x.tables }); ui.savedEdit = true; paint(); setTimeout(() => { ui.savedEdit = false; paint(); }, 1500); } catch (y) { fail(y); }
+      try { await D.editDay(tid, { name: x.name.trim().slice(0, 40) || t!.name, time: x.time || '20:00', format: x.format, teams: x.teams, max: x.max, min: x.min, tables: x.tables, fee: x.fee }); ui.savedEdit = true; paint(); setTimeout(() => { ui.savedEdit = false; paint(); }, 1500); } catch (y) { fail(y); }
     }
   };
   root.onclick = async e => {
@@ -729,55 +810,89 @@ async function hostTournament(tid: string) {
     if (act === 'reopen') await D.setCancelled(tid, false).catch(fail);
     if (act === 'rm' && confirm('Remove this player?')) await D.removeEntry(tid, b.dataset.id!).catch(fail);
     if (act === 'arr') await D.setArrived(tid, b.dataset.id!, b.getAttribute('aria-pressed') !== 'true').catch(fail);
-    if (act === 'arrall') await D.arriveAll(tid, entries.filter(x => !x.in).map(x => x.id)).catch(fail);
     if (act === 'lvl') await D.setLevel(tid, b.dataset.id!, (Number(b.dataset.n) % LEVELS.length) + 1).catch(fail);
     if (act === 'newcode' && confirm('Make a new code? The old one stops working.')) await D.newCheckInCode(tid).catch(fail);
     if (act === 'start') {
       const out = entries.length - D.seated(t!, entries).length;
-      if (out && !confirm(`${out} signed up but ${out === 1 ? 'is' : 'are'} not in the draw (not here, or past the limit). Start without them?`)) return;
+      if (out && !confirm(`${out} signed up but ${out === 1 ? 'does' : 'do'} not have the code (or ${out === 1 ? 'is' : 'are'} past the limit). Start without them?`)) return;
       b.setAttribute('disabled', ''); await D.start(tid).catch(fail);
     }
+    if (act === 'judge' || act === 'replay') await judge(tid, b);
     if (act === 'pick') { ui.pending = { m: b.dataset.m, w: b.dataset.w }; paint(); }
     if (act === 'cancel') { ui.pending = null; paint(); }
     if (act === 'confirm' && ui.pending) { const p = ui.pending; ui.pending = null; ui.saving = p.m; applying.add(tid + '/' + p.m); paint(); await D.decide(tid, p.m, p.w).catch(fail); ui.saving = null; paint(); }
     if (act === 'finish') { const top = leaders(t!); if (top.length === 1) { if (confirm(`Finish now? ${top[0].name} takes the title.`)) await D.finishNight(tid, top[0].id).catch(fail); } else { ui.crown = true; paint(); } }
-    if (act === 'crown' && confirm(`Crown ${nameOf(t!, b.dataset.id!)} champion of the night?`)) { ui.crown = false; await D.finishNight(tid, b.dataset.id!).catch(fail); }
+    if (act === 'crown' && confirm(`Crown ${nameOf(t!, b.dataset.id!)} champion?`)) { ui.crown = false; await D.finishNight(tid, b.dataset.id!).catch(fail); }
     if (act === 'nocrown') { ui.crown = false; paint(); }
-    if (act === 'del' && confirm('Delete this day and everyone signed up for it?')) { await D.deleteTournament(tid).catch(fail); location.hash = '#/host'; }
+    if (act === 'del' && confirm('Delete this tournament and everyone signed up for it?')) { await D.deleteTournament(tid).catch(fail); location.hash = '#/host'; }
   };
 }
 
-// ---------- TV-tavla ----------
+// ---------- TV-tavla: styrer kvelden ----------
+/**
+ * TV-en i baren kjører turneringen når Pim er innlogget på den:
+ * trekker kampene ved starttid, kaller hver kamp til et bord med lyd, lagrer resultater og viser når Pim må avgjøre noe.
+ */
 function tv(tid: string) {
-  let t: D.T | null = null, entries: D.Entry[] = [], ladder: D.Player[] = [], reports: D.Report[] = [], host = false;
-  D.isHost().then(h => { host = h; if (h) { autoApply(tid, t, reports); D.ensureUpcoming().catch(e => console.warn(e)); } });
+  let t: D.T | null = null, entries: D.Entry[] = [], ladder: D.Player[] = [], reports: D.Report[] = [], host = false, starting = false, called = '';
+  ui.armed = false;
+  D.isHost().then(h => { host = h; if (h) { autoApply(tid, t, reports); D.ensureUpcoming().catch(e => console.warn(e)); } paint(); });
+  const need = () => Math.max(t?.teams ? 3 : 2, t?.min ?? DEFAULT_MIN);
+  /** Starter kvelden når klokka er passert og nok spillere har koden. */
+  const autoStart = () => {
+    if (!host || !t || t.status !== 'signup' || starting) return;
+    if (Date.now() < startMs(t) || arrived(entries).length < need()) return;
+    starting = true; D.start(tid).catch(e => console.warn(e)).finally(() => { starting = false; });
+  };
+  /** Lyd når en ny kamp kalles til et bord. */
+  const callOut = () => {
+    if (!t || t.status !== 'live') return;
+    const key = atTables(t).map(m => m.id).join(',');
+    if (called && key && key !== called) ping(3);
+    called = key;
+  };
+  const tick = setInterval(() => { autoStart(); if (host) autoApply(tid, t, reports); paint(); }, 10000);
+  offs.push(() => clearInterval(tick));
   paint = () => {
     if (!t) return render('<main class="tvwrap"><p>Loading</p></main>');
-    const on = atTables(t), next = waiting(t)[0];
+    const on = atTables(t), next = waiting(t)[0], dis = disputes(t, reports);
     const vs = (m?: Match) => (m ? sides(t!, m).map(x => esc(nameOf(t!, x))).join(' v ') : '');
+    const mins = Math.ceil((startMs(t) - Date.now()) / 60e3), have = arrived(entries).length, missing = Math.max(0, need() - have);
+    const countdown = mins > 0 ? (mins > 90 ? `Starts ${esc(whenText(t))}` : `Starts in ${mins} min`) : missing ? `Starts when ${missing} more ${missing === 1 ? 'player has' : 'players have'} the code` : 'Drawing the games';
     const right = t.status === 'signup' ? `
-      <div class="tvcard qr"><img data-qr="${joinUrl(t.id)}" alt="" width="260" height="260"><strong>Scan to sign up</strong><span>${esc(whenText(t))}${whenText(t) ? '. ' : ''}Free to join</span></div>`
-      : t.status === 'done' ? `<div class="tvcard gold"><span class="caps">Champion of the night</span><strong class="tvbig">${esc(nameOf(t, t.champion ?? ''))}</strong></div>`
-      : `${on.map(m => `<div class="tvcard now"><span class="caps">Table ${m.table}</span><strong class="tvmid">${vs(m)}</strong></div>`).join('') || `<div class="tvcard now"><strong class="tvmid">${t.format === 'roundrobin' ? 'Deciding the champion' : 'Waiting'}</strong></div>`}
+      <div class="tvcard now"><span class="caps">${esc(t.time ?? '')}</span><strong class="tvmid">${countdown}</strong></div>
+      <div class="tvcard qr"><img data-qr="${joinUrl(t.id)}" alt="" width="260" height="260"><strong>Scan to sign up</strong><span>${esc(playRule(t))}</span></div>`
+      : t.status === 'done' ? `<div class="tvcard gold"><span class="caps">Champion</span><strong class="tvbig">${esc(nameOf(t, t.champion ?? ''))}</strong></div>`
+      : `${on.map(m => `<div class="tvcard now ${dis.includes(m) ? 'dispute' : ''}"><span class="caps">Table ${m.table}</span><strong class="tvmid">${vs(m)}</strong>${dis.includes(m) ? '<span class="tvnote">Both sides say they won. Pim decides.</span>' : ''}</div>`).join('') || `<div class="tvcard now"><strong class="tvmid">${t.format === 'roundrobin' ? 'Deciding the champion' : 'Waiting'}</strong></div>`}
          ${next ? `<div class="tvcard"><span class="caps">Next up</span><strong class="tvmid">${vs(next)}</strong></div>` : ''}
-         <div class="tvcard follow"><img data-qr="${joinUrl(t.id)}" alt="" width="120" height="120"><span>Scan to follow the games and see when you play</span></div>`;
+         <div class="tvcard follow"><img data-qr="${joinUrl(t.id)}" alt="" width="120" height="120"><span>When your game ends, both sides tap who won on the phone. Scan to follow.</span></div>`;
     const left = t.status === 'signup'
-      ? `<h2>${arrived(entries).length} checked in, ${entries.filter(e => !e.in).length} on the way</h2><div class="chips tvchips">${[...arrived(entries), ...entries.filter(e => !e.in)].map((e, i) => `<span class="chip ${e.in ? '' : 'away'}">${e.in ? ball(i + 1) : '<span class="dot"></span>'}${esc(e.name)}</span>`).join('')}</div>`
+      ? `<h2>${have} ready to play, ${entries.length - have} signed up without the code yet</h2><div class="chips tvchips">${[...arrived(entries), ...entries.filter(e => !e.in)].map((e, i) => `<span class="chip ${e.in ? '' : 'away'}">${e.in ? ball(i + 1) : '<span class="dot"></span>'}${esc(e.name)}</span>`).join('')}</div>`
       : board(t, false);
+    const arm = host && !ui.armed ? `<div class="overlay" data-act="arm"><div class="overlay-in"><strong>Start the TV board</strong><span>Tap once so the board can play a sound when a game is called. Then leave it on.</span><button class="btn" data-act="arm">Start</button></div></div>` : '';
+    const warn = !host ? '<p class="tvwarn">This screen only shows the board. Sign in as host on it so it can run the tournament by itself.</p>' : '';
     render(`<main class="tvwrap">
-      <header class="tvhead"><div><span class="caps gold-t">Kira pool night</span><h1>${esc(t.name)}</h1></div>
+      <header class="tvhead"><div><span class="caps gold-t">Kira pool</span><h1>${esc(t.name)}</h1></div>
         <p>Follow on your phone<br><b>kirabarrestaurant.com/pool</b></p></header>
+      ${warn}
       <div class="tvgrid"><section class="tvleft">${left}</section>
       <aside class="tvright">${right}
         <div class="tvcard cream"><strong class="card-title">Kira Ladder</strong>
           <ol class="mini">${ladder.filter(p => (p.played ?? 0) >= LADDER_MIN).slice(0, 5).map(p => `<li><span>${esc(p.name)}</span><b>${p.rating ?? START_RATING}</b></li>`).join('') || '<li>First games tonight</li>'}</ol></div>
-      </aside></div></main>`);
+      </aside></div></main>${arm}`);
   };
   paint();
-  offs.push(D.watchTournament(tid, x => { t = x; paint(); if (host) autoApply(tid, t, reports); }));
-  offs.push(D.watchEntries(tid, x => { entries = x; paint(); }));
-  offs.push(D.watchReports(tid, x => { reports = x; if (host) autoApply(tid, t, reports); }));
+  offs.push(D.watchTournament(tid, x => { t = x; callOut(); paint(); autoStart(); if (host) autoApply(tid, t, reports); }));
+  offs.push(D.watchEntries(tid, x => { entries = x; paint(); autoStart(); }));
+  offs.push(D.watchReports(tid, x => { reports = x; paint(); if (host) autoApply(tid, t, reports); }));
   offs.push(D.watchLadder(x => { ladder = x; paint(); }));
+  root.onclick = e => {
+    if ((e.target as HTMLElement).closest('[data-act="arm"]')) {
+      try { actx ??= new (window.AudioContext || (window as any).webkitAudioContext)(); actx.resume(); } catch { /* ingen lyd */ }
+      ui.armed = true; ping(1); paint();
+      document.documentElement.requestFullscreen?.().catch(() => null);
+    }
+  };
 }
 
 // ---------- Kira Ladder ----------

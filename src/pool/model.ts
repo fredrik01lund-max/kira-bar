@@ -23,6 +23,8 @@ export type Tournament = {
   min?: number;
   /** Antall bord i bruk (Kira har to). */
   tables?: number;
+  /** Pris for å spille uten å kjøpe mat eller drikke (baht). 0 = gratis. */
+  fee?: number;
   /** Rangeringen hver spiller gikk inn med (fra nivået de oppga, eller fra tidligere kamper). */
   seeds?: Record<string, number>;
 };
@@ -42,6 +44,38 @@ export const DEFAULT_MIN = 4;
 export const DEFAULT_TABLES = 2;
 /** Så mange dager fram i tid gjestene kan melde seg på. */
 export const AHEAD = 14;
+export const DEFAULT_FEE = 100;
+/** Hvor lenge én resultatmelding står alene før den godtas (den andre siden har ikke sagt imot). */
+export const SOLO_MS = 3 * 60e3;
+
+/** Starttiden som tidspunkt (dag og klokkeslett er Samui-tid, UTC+7). */
+export function startMs(t: Pick<Tournament, 'day' | 'time'>): number {
+  const [h, m] = (t.time ?? '20:00').split(':').map(Number);
+  return Date.parse((t.day ?? '1970-01-01') + 'T00:00:00Z') + ((h || 0) * 60 + (m || 0)) * 60e3 - 7 * 3600e3;
+}
+
+/** En resultatmelding fra en spiller. */
+export type Claim = { match: string; winner: string; by: string; at?: number };
+/**
+ * Hva meldingene for en kamp sier:
+ *  agree   begge sider sier samme vinner
+ *  solo    bare én side har meldt, og det er lenge nok siden til at den godtas
+ *  dispute begge sider sier at de vant (eller tapte) – Pim avgjør
+ *  wait    ingenting å gjøre ennå
+ */
+export function verdict(t: Pick<Tournament, 'matches' | 'entrants'>, m: Match, claims: Claim[], now = Date.now(), soloMs = SOLO_MS):
+  { kind: 'agree' | 'solo'; winner: string } | { kind: 'dispute' | 'wait' } {
+  const [a, b] = sides(t, m);
+  const memA = t.entrants.find(e => e.id === a)?.members ?? [], memB = t.entrants.find(e => e.id === b)?.members ?? [];
+  const rs = claims.filter(r => r.match === m.id && (r.winner === a || r.winner === b));
+  const fromA = rs.filter(r => memA.includes(r.by)), fromB = rs.filter(r => memB.includes(r.by));
+  const pick = (xs: Claim[]) => xs.sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0];
+  const ra = pick(fromA), rb = pick(fromB);
+  if (ra && rb) return ra.winner === rb.winner ? { kind: 'agree', winner: ra.winner } : { kind: 'dispute' };
+  const one = ra ?? rb;
+  if (one && now - (one.at ?? now) >= soloMs) return { kind: 'solo', winner: one.winner };
+  return { kind: 'wait' };
+}
 
 /** Dagen på Samui (UTC+7) som ÅÅÅÅ-MM-DD, med et antall dager lagt til. */
 export function samuiDay(now = Date.now(), add = 0): string { return new Date(now + 7 * 3600e3 + add * 864e5).toISOString().slice(0, 10); }
@@ -58,8 +92,8 @@ export function whenText(t: Pick<Tournament, 'day' | 'time'>, now = Date.now()):
 export const isPast = (t: Pick<Tournament, 'day'>, now = Date.now()) => !!t.day && t.day < samuiDay(now);
 
 /** Ukeplanen Pim setter: hvilke ukedager (0 = søndag) og hvordan kveldene skal være. */
-export type Schedule = { on: boolean; days: number[]; time: string; name: string; format: Format; teams: boolean; max: number; min: number; tables: number };
-export const DEFAULT_SCHEDULE: Schedule = { on: true, days: [0, 1, 2, 3, 4, 5, 6], time: '20:00', name: 'Kira daily pool', format: 'knockout', teams: true, max: DEFAULT_MAX, min: DEFAULT_MIN, tables: DEFAULT_TABLES };
+export type Schedule = { on: boolean; days: number[]; time: string; name: string; format: Format; teams: boolean; max: number; min: number; tables: number; fee: number };
+export const DEFAULT_SCHEDULE: Schedule = { on: true, days: [0, 1, 2, 3, 4, 5, 6], time: '20:00', name: 'Kira daily pool', format: 'knockout', teams: true, max: DEFAULT_MAX, min: DEFAULT_MIN, tables: DEFAULT_TABLES, fee: DEFAULT_FEE };
 /** Ukedagen til en dato (ÅÅÅÅ-MM-DD). */
 export const weekday = (day: string) => new Date(day + 'T00:00:00Z').getUTCDay();
 /** Datoene ukeplanen gir de neste dagene, fra i dag. */

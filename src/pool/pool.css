@@ -214,5 +214,23 @@ details.card.plan summary { cursor: pointer; min-height: 44px; display: flex; al
 .row-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 44px; align-items: center; }
 .day .cal { font-size: 13px; padding: 0 12px; }
 
+/* Pim styrer, TV-en kjører */
+.card.alert { box-shadow: 0 0 0 4px var(--brick); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(185,70,26,.45); } }
+.overlay { position: fixed; inset: 0; z-index: 20; background: rgba(11,16,48,.92); display: grid; place-items: center; padding: 20px; }
+.overlay-in { background: var(--cream); color: var(--ink); border-radius: 24px; padding: 24px; max-width: 420px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.overlay-in img { width: min(300px, 70vw); height: auto; aspect-ratio: 1; }
+.overlay-in strong { font: 700 22px Georgia, serif; color: var(--brown); }
+.overlay-in span { color: var(--soft); }
+body.tv .overlay-in { max-width: 40vw; font-size: 2.4vh; }
+body.tv .overlay-in strong { font-size: 4vh; }
+.baht { display: flex; align-items: center; gap: 8px; }
+.baht input { max-width: 140px; }
+.baht span { color: var(--soft); font-weight: 600; }
+.rule { margin: 0; padding: 10px 12px; border-radius: 12px; background: #fff3d6; color: #5a3b00; font-size: 15px; }
+.tvcard.dispute { box-shadow: 0 0 0 .5vh var(--brick); }
+.tvnote { color: #ffd2bd; font-size: 2.2vh; font-weight: 700; }
+.tvwarn { margin: 0; padding: 1vh 1.5vw; border-radius: 1vh; background: #ffe1d6; color: #8a1f00; font-size: 2vh; }
+
 @media (min-width: 520px) { .formats { grid-template-columns: repeat(3, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
