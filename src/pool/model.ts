@@ -107,16 +107,59 @@ export function needMore(t: Pick<Tournament, 'min'>, signedUp: number): number {
 /** En påmeldt spiller slik trekningen ser den. mate = spilleren de vil på lag med. */
 export type Signup = { id: string; name: string; r: number; mate?: string };
 
+/** mate = '!' + id betyr «ikke med denne»: sagt nei takk, eller gått ut av laget. */
+export const NOT = '!';
+
 /** Hvem som er på lag fordi de har bedt om det: B har valgt A, og A har ikke valgt noen annen. Første som valgte, får plassen. */
 export function friendPairs(ps: { id: string; mate?: string }[]): [string, string][] {
   const byId = new Map(ps.map(p => [p.id, p])), used = new Set<string>(), out: [string, string][] = [];
   for (const b of ps) {
     const a = b.mate ? byId.get(b.mate) : undefined;
     if (!a || a.id === b.id || used.has(a.id) || used.has(b.id)) continue;
-    if (a.mate && a.mate !== b.id) continue;
+    if (a.mate === NOT + b.id) continue; // sa nei til b
+    if (a.mate && !a.mate.startsWith(NOT) && a.mate !== b.id) continue; // har valgt en annen
     used.add(a.id); used.add(b.id); out.push([a.id, b.id]);
   }
   return out;
+}
+
+/**
+ * Lagstatus for én spiller, slik siden viser den.
+ * mate: hvem du spiller med nå (også en forespørsel som ikke er besvart: den gjelder til den andre sier nei).
+ * sure: begge har sagt ja. mine: det var du som spurte. askedBy: andre som har spurt deg.
+ * lost: den du spurte, er ikke med deg likevel ('no' = sa nei, 'other' = valgte en annen, 'gone' = har meldt seg av).
+ */
+export type TeamState = { mate: string; sure: boolean; mine: boolean; askedBy: string[]; lost: '' | 'no' | 'other' | 'gone'; lostId: string };
+export function teamState(ps: { id: string; mate?: string }[], id: string, pairs = friendPairs(ps)): TeamState {
+  const byId = new Map(ps.map(p => [p.id, p])), me = byId.get(id);
+  const pair = pairs.find(p => p.includes(id)), mate = pair ? (pair[0] === id ? pair[1] : pair[0]) : '';
+  const my = me?.mate ?? '', other = mate ? byId.get(mate)?.mate ?? '' : '';
+  const askedBy = ps.filter(p => p.id !== id && p.id !== mate && p.mate === id && my !== NOT + p.id).map(p => p.id);
+  let lost: TeamState['lost'] = '', lostId = '';
+  if (!mate && my && !my.startsWith(NOT)) {
+    lostId = my; const t = byId.get(my);
+    lost = !t ? 'gone' : t.mate === NOT + id ? 'no' : 'other';
+  }
+  return { mate, sure: !!mate && my === mate && other === id, mine: !!mate && my === mate && other !== id, askedBy, lost, lostId };
+}
+
+/** Hvor lenge TV-en venter etter starttid på dem som er påmeldt men ikke har koden ennå. */
+export const GRACE_MS = 10 * 60e3;
+/** «Siste sjanse» vises så lenge før start. Feltet for spillerkoden åpner seg selv så lenge før. */
+export const LAST_CALL_MS = 15 * 60e3, CODE_OPEN_MS = 90 * 60e3;
+/** Færrest som kan spille: to alene, eller tre på lag (to mot én). */
+export const hardMin = (t: { teams: boolean }) => (t.teams ? 3 : 2);
+/**
+ * Skal TV-en trekke nå?
+ * Før starttid: nei. Har alle påmeldte koden (eller plassene er fulle) og det er nok: start med en gang.
+ * Ellers ventes det i GRACE_MS på dem som er på vei. Etterpå startes det med dem som har koden, om de er nok til å spille.
+ * 'short': ventetiden er ute og for få har koden. Pim kan fortsatt starte selv når flere kommer.
+ */
+export function startPlan(now: number, at: number, o: { signed: number; here: number; need: number; min: number; cap: number }, grace = GRACE_MS): 'early' | 'wait' | 'start' | 'short' {
+  if (now < at) return 'early';
+  if (o.here >= o.need && (o.here >= o.signed || o.here >= o.cap)) return 'start';
+  if (now < at + grace) return 'wait';
+  return o.here >= o.min ? 'start' : 'short';
 }
 
 /**

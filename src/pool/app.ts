@@ -17,6 +17,7 @@ import {
   FORMATS, LEVELS, LADDER_MIN, DEFAULT_MAX, DEFAULT_MIN, DEFAULT_TABLES, type Format, type Match, type Schedule,
   playable, sides, standings, leaders, roundName, winnerOf, atTables, waiting, needMore, isPast,
   START_RATING, whenText, friendPairs, samuiDay, startMs, verdict, SOLO_MS, DEFAULT_FEE,
+  teamState, startPlan, hardMin, NOT, LAST_CALL_MS, CODE_OPEN_MS, GRACE_MS,
 } from './model';
 
 const root = document.getElementById('app')!;
@@ -32,6 +33,13 @@ const remember = (name: string, level: number) => { try { localStorage.setItem(N
 const fmtLine = (t: D.T) => `${FORMATS.find(f => f.id === t.format)?.name ?? ''}${t.teams ? ', teams of two' : ''}`;
 const capOf = (t: D.T) => (t.max ?? DEFAULT_MAX) * (t.teams ? 2 : 1);
 const levelName = (n?: number) => LEVELS.find(l => l.n === n)?.name ?? LEVELS[1].name;
+/** Ventetiden kan settes kortere for testing. */
+const graceMs = () => { try { return Number(localStorage.getItem('kira-pool-grace-ms')) || GRACE_MS; } catch { return GRACE_MS; } };
+/** Skal kvelden trekkes nå? Se startPlan: venter litt på dem som er på vei, men ikke for alltid. */
+const needOf = (t: D.T) => Math.max(hardMin(t), t.min ?? DEFAULT_MIN);
+function planOf(t: D.T, entries: D.Entry[], now = Date.now()) {
+  return startPlan(now, startMs(t), { signed: entries.length, here: arrived(entries).length, need: needOf(t), min: hardMin(t), cap: capOf(t) }, graceMs());
+}
 /** Alle som har sjekket inn, i rekkefølgen de kom. */
 const arrived = (entries: D.Entry[]) => D.seated({ max: 9999, teams: false }, entries);
 const isToday = (t: D.T) => t.day === samuiDay();
@@ -51,6 +59,12 @@ function dayStatus(t: D.T, entries: D.Entry[]): { cls: string; text: string } {
   if (t.status === 'done') return { cls: 'done', text: 'Played' };
   const n = entries.length, need = needMore(t, n);
   if (!n) return { cls: 'need', text: 'Be the first to sign up' };
+  if (isToday(t) && Date.now() >= startMs(t) - CODE_OPEN_MS) {
+    const h = arrived(entries).length, p = planOf(t, entries);
+    if (p === 'short') return { cls: 'need', text: `Waiting for more players, ${h} ready` };
+    if (p !== 'early') return { cls: 'on', text: `Starting soon, ${h} ready` };
+    return { cls: h ? 'on' : 'need', text: `${h} ready to play, ${n - h} on the way` };
+  }
   return need ? { cls: 'need', text: `${n} signed up, ${need} more needed` } : { cls: 'on', text: `Game on, ${n} signed up` };
 }
 
@@ -73,8 +87,10 @@ const calLink = (t: D.T, cls = 'btn small ghost-dark') => `<a class="${cls}" hre
 /** Kort om hvordan kvelden går for seg. */
 const HOW = `<details class="how"><summary>How it works</summary><ol>
   <li>Sign up here for a tournament that suits you. It takes a minute.</li>
-  <li>At the bar, order a drink or food, or pay the small price to play. Pim gives you the player code. Type it here and your spot is safe.</li>
-  <li>At the start time the TV draws the games. Players at the same level meet first. Kira has two tables, so two games run at once.</li>
+  <li>Come to Kira before the start. Busy all day? A few minutes before is fine.</li>
+  <li>At the bar, order a drink or food, or pay the small price to play. Pim gives you the player code. Type it here and you are in the draw.</li>
+  <li>Teams of two: pick a team-mate here, or come alone and we pair you. If your team-mate does not come, you get a new one.</li>
+  <li>At the start time the TV waits a few minutes for players on the way, then draws the games. Players at the same level meet first. Kira has two tables, so two games run at once.</li>
   <li>Watch the TV. It calls your game to a table, and this page shows it too.</li>
   <li>8-ball, one frame per match. The final is best of three. A foul gives the other side ball in hand. Call the pocket on the 8 only.</li>
   <li>When the game ends, both sides tap who won. If only one side taps, it counts after three minutes. If you both say you won, Pim decides.</li>
@@ -160,7 +176,7 @@ async function profile(): Promise<{ name: string; level: number }> {
 let routeGen = 0;
 async function route() {
   const gen = ++routeGen;
-  stopAll(); ui = {}; typed.clear(); paint = () => {}; root.onclick = null; root.onsubmit = null; document.title = baseTitle;
+  stopAll(); ui = {}; typed.clear(); paint = () => {}; root.onclick = null; root.onsubmit = null; root.onchange = null; document.title = baseTitle;
   // Vert som åpner innloggingslenken fra e-posten: fullfør, og gå til vertsiden.
   if (D.isHostLink()) {
     await D.finishHostLink(() => prompt('Type your email again to finish signing in'))
@@ -253,11 +269,12 @@ function player(tid: string, withId: string) {
     if (t.status === 'off') {
       body = `<div class="card"><strong>${isPast(t) ? 'This day is over' : 'Cancelled'}</strong><p class="muted">${isPast(t) ? 'It was not played.' : 'Pim has cancelled this day.'} <a href="#/">See the other days</a></p></div>`;
     } else if (t.status === 'signup') {
-      const cap = capOf(t), here = arrived(entries);
+      const cap = capOf(t), here = arrived(entries), at = startMs(t), now = Date.now();
       const nameById = (id?: string) => entries.find(e => e.id === id)?.name ?? '';
       const pairs = friendPairs(entries);
-      const partnerOf = (id: string) => { const p = pairs.find(x => x.includes(id)); return p ? (p[0] === id ? p[1] : p[0]) : ''; };
+      const time = esc(t.time ?? '');
       const invited = entries.find(e => e.id === ui.withId && e.id !== myId);
+      const invitedFree = !!invited && !teamState(entries, invited.id, pairs).sure;
       if (!mine) {
         body = `
         <form class="card" data-act="join">
@@ -265,55 +282,55 @@ function player(tid: string, withId: string) {
           <input id="nick" maxlength="20" autocomplete="nickname" placeholder="Nickname" value="${esc(ui.name)}" required>
           <span class="label" id="lvl-l">How good are you at pool?</span>
           <div class="levels" role="radiogroup" aria-labelledby="lvl-l">${LEVELS.map(l => `<button type="button" role="radio" aria-checked="${ui.level === l.n}" class="lvl ${ui.level === l.n ? 'on' : ''}" data-act="lvl" data-n="${l.n}"><strong>${l.name}</strong><span>${l.note}</span></button>`).join('')}</div>
-          <p class="rule">${esc(playRule(t))}</p>
           <p class="muted small">Be honest, it only decides who you meet first. After a few games your real level shows.</p>
-          ${t.teams ? (invited && !partnerOf(invited.id)
+          ${t.teams ? (invited && invitedFree
             ? `<p class="mate">You play on a team with <b>${esc(invited.name)}</b>. <button type="button" class="linkish dark" data-act="solo">Match me with someone else</button></p>`
-            : `<p class="muted small">Teams of two. Alone? We pair you with someone so the teams are even. With a friend? Sign up first, then let your friend scan your screen.</p>`) : ''}
-          <p class="muted small">Only your nickname shows on the board. This phone remembers you, so next time it is one tap. Playing here often? Make an account under My games and use it on any phone.</p>
+            : `<p class="muted small">Teams of two. Come alone and we pair you with someone, or pick a team-mate after you sign up.</p>`) : ''}
+          <p class="muted small">Signing up is free. ${esc(playRule(t))} Only your nickname shows on the board.</p>
           ${errBox()}<button class="btn" type="submit">Sign me up</button>
         </form>`;
       } else {
         const pos = here.findIndex(e => e.id === myId) + 1;
         const left = Math.max(0, cap - here.length);
-        body = mine.in ? `
-        <div class="card center ok"><span class="small caps">Ready to play</span>
-          <strong class="big-name">${pos <= cap ? `Your spot is safe, ${esc(mine.name)}` : `Waiting list, number ${pos - cap}`}</strong>
-          <p class="muted">${pos <= cap ? `You are number ${pos} of ${cap}.` : 'You play if someone drops out.'} The TV in the bar draws the games${t.time ? ` at ${esc(t.time)}` : ' soon'} and shows your table when it is your turn. This page shows it too.</p></div>`
-        : today ? `
-        <form class="card" data-act="checkin"><span class="small caps">Signed up as ${esc(mine.name)}</span>
-          <strong class="card-title">Type your player code</strong>
-          <p class="muted">${esc(playRule(t))} Your spot is safe once you have typed it. ${left ? `${left} of ${cap} spots left.` : 'All spots are taken, but you can check in for the waiting list.'}</p>
-          <label class="sr" for="code">Player code</label>
-          <div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Player code" required><button class="btn small" type="submit">OK</button></div>
-          ${errBox()}</form>` : `
-        <div class="card"><span class="small caps">Signed up as ${esc(mine.name)}</span>
-          <strong class="card-title">See you ${esc(when)}</strong>
-          <p class="muted">Come to the bar before the start. ${esc(playRule(t))} Your spot is safe once you have typed the code. ${needMore(t, entries.length) ? `It is on when ${needMore(t, entries.length)} more sign up. Check back here, or under My games.` : 'There are enough players, so it is on.'}</p>
-          ${calLink(t)}${errBox()}</div>`;
-        if (t.teams) {
-          const partner = partnerOf(myId);
-          body += partner ? `
-        <div class="card"><span class="small caps">Your team</span><strong class="big-name">${esc(mine.name)} &amp; ${esc(nameById(partner))}</strong>
-          ${mine.mate ? '<button class="btn quiet" data-act="solo">Match me with someone else</button>' : '<p class="muted small">Not right? Tell Pim at the bar.</p>'}</div>`
-            : invited && !partnerOf(invited.id) ? `
-        <div class="card"><strong>Play on a team with ${esc(invited.name)}?</strong><button class="btn" data-act="mate" data-id="${invited.id}">Yes, team up</button></div>` : `
-        <div class="card qr-card"><img data-qr="${shareUrl()}" alt="QR code for your team-mate" width="140" height="140">
-          <div><strong>Playing with a friend?</strong><p class="muted small">Let your friend scan this and sign up. If not, we pair you with someone so the teams are even.</p>
-          <button class="btn small ghost-dark" data-act="share">${ui.copied ? 'Link copied' : 'Send the link'}</button></div></div>`;
+        const started = now >= at;
+        if (mine.in) {
+          body = `
+        <div class="card center ok"><span class="small caps">You are in</span>
+          <strong class="big-name">${pos <= cap ? `Ready to play, ${esc(mine.name)}` : `Waiting list, number ${pos - cap}`}</strong>
+          <p class="muted">${pos <= cap ? '' : 'You play if someone drops out. '}The TV in the bar draws the games${t.time ? ` at ${time}` : ' soon'} and shows your table. This page shows it too.</p></div>`;
+        } else {
+          const need = needMore(t, entries.length);
+          const onLine = today ? '' : need ? `It is on when ${need} more sign up. Check back here or under My games.` : 'Enough players have signed up, so it is on.';
+          const codeOpen = ui.openCode ?? (today && now >= at - CODE_OPEN_MS);
+          const codeBox = today ? `
+          <details class="codebox" data-k="openCode" ${codeOpen ? 'open' : ''}><summary>At Kira now? Type the player code</summary>
+            <form data-act="checkin">
+              <label class="sr" for="code">Player code</label>
+              <div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Player code" required><button class="btn small" type="submit">OK</button></div>
+              ${left <= 4 ? `<p class="muted small">${left ? `${left} of ${cap} spots left. They go in the order people type the code.` : 'All spots are taken. Type the code anyway and you are first on the waiting list.'}</p>` : ''}
+              ${errBox()}</form></details>` : errBox();
+          body = `
+        <div class="card"><span class="small caps">You are signed up</span>
+          <strong class="card-title">${started ? `It starts now, ${esc(mine.name)}` : `See you ${today ? `today at ${time}` : esc(when)}, ${esc(mine.name)}`}</strong>
+          <p class="muted">${started
+            ? `Get the player code from Pim at the bar in the next few minutes and you are in the draw.`
+            : `Come to Kira before ${time}. ${(t.fee ?? DEFAULT_FEE) > 0 ? `When you order a drink or food, or pay ${t.fee ?? DEFAULT_FEE} baht, Pim gives you the player code.` : 'Pim gives you the player code at the bar.'} Busy until then? Come a few minutes before the start, that is fine.`}</p>
+          ${onLine ? `<p class="muted small">${onLine}</p>` : ''}
+          ${codeBox}
+          ${today && started ? '' : calLink(t)}</div>`;
         }
-        body += `<button class="btn quiet on-dark" data-act="leave">Leave this day</button>`;
+        if (t.teams) body += teamCard(entries, mine, pairs, shareUrl());
+        body += `<button class="btn quiet on-dark" data-act="leave">${mine.in ? 'Leave this day' : 'I cannot come after all'}</button>`;
       }
-      const chip = (e: D.Entry, i: number) => `<span class="chip ${e.in ? '' : 'away'}">${e.in ? ball(i + 1) : '<span class="dot"></span>'}${esc(e.name)}</span>`;
-      const away = entries.filter(e => !e.in);
-      body += `<h2>${today ? `${here.length} ready to play${away.length ? `, ${away.length} on the way` : ''}` : `${entries.length} signed up`}</h2>
-        <div class="chips">${[...here.map(chip), ...away.map(chip)].join('') || '<span class="muted on-dark">No one yet. Be the first.</span>'}</div>${HOW}`;
+      body += `<h2>${t.teams ? 'Teams so far' : today ? `${here.length} ready to play` : `${entries.length} signed up`}</h2>
+        ${lineup(t, entries)}${HOW}`;
     } else {
-      body = myStatus(t, reports, myId) + board(t, false);
+      body = myStatus(t, reports, myId, !!mine) + board(t, false);
     }
     render(`${top('')}<main class="wrap">${head}${body}<div class="two"><a class="btn ghost" href="#/">All days</a><a class="btn ghost" href="#/ladder">Kira Ladder</a></div></main>`);
   };
   paint();
+  const clock = setInterval(() => paint(), 30e3); offs.push(() => clearInterval(clock));
   offs.push(D.watchTournament(tid, x => { t = x; loaded = true; callOut(); paint(); }));
   offs.push(D.watchEntries(tid, x => { entries = x; paint(); }));
   offs.push(D.watchReports(tid, x => { reports = x; paint(); if (host) autoApply(tid, t, reports); }));
@@ -326,7 +343,7 @@ function player(tid: string, withId: string) {
       keepNick(); const name = String(ui.name).trim();
       if (!name) return;
       remember(name, ui.level);
-      const mate = t?.teams && entries.some(x => x.id === ui.withId) ? ui.withId : '';
+      const mate = t?.teams && entries.some(x => x.id === ui.withId) && !teamState(entries, ui.withId).sure ? ui.withId : '';
       await D.join(tid, name, ui.level, mate).catch(fail);
     }
     if (act === 'checkin') await D.checkIn(tid, val('code')).then(() => ping(1), fail);
@@ -336,7 +353,7 @@ function player(tid: string, withId: string) {
     const act = b.dataset.act;
     if (act === 'lvl') { keepNick(); ui.level = Number(b.dataset.n); paint(); }
     if (act === 'solo') { keepNick(); ui.withId = ''; if (entries.some(x => x.id === D.uid())) await D.setMate(tid, '').catch(fail); paint(); }
-    if (act === 'mate') await D.setMate(tid, b.dataset.id!).catch(fail);
+    if (act === 'mate') { ui.withId = ''; await D.setMate(tid, b.dataset.id ?? '').catch(fail); }
     if (act === 'share') {
       const url = shareUrl();
       try { if (navigator.share) await navigator.share({ title: 'Pool at Kira', text: 'Play on my team at Kira', url }); else { await navigator.clipboard.writeText(url); ui.copied = true; paint(); } } catch { /* avbrutt */ }
@@ -346,16 +363,69 @@ function player(tid: string, withId: string) {
   };
 }
 
+/**
+ * Laget ditt: hvem du spiller med, hvem som har spurt deg, og hvem som er ledige.
+ * En forespørsel gjelder til den andre sier nei, så ingen står uten lag fordi noen ikke svarte.
+ */
+function teamCard(entries: D.Entry[], mine: D.Entry, pairs: [string, string][], share: string): string {
+  const s = teamState(entries, mine.id, pairs);
+  const nm = (id: string) => esc(entries.find(e => e.id === id)?.name ?? '');
+  const also = s.mate && s.askedBy.length ? `<p class="muted small">${s.askedBy.map(nm).join(' and ')} also asked you. ${s.askedBy.map(id => `<button class="linkish dark" data-act="mate" data-id="${id}">Team up with ${nm(id)}</button>`).join(' ')}</p>` : '';
+  const late = (id: string) => `If ${nm(id)} does not come, you get a new team-mate at the start.`;
+  if (s.mate && s.sure) return `
+        <div class="card"><span class="small caps">Your team</span><strong class="big-name">${esc(mine.name)} &amp; ${nm(s.mate)}</strong>
+          <p class="muted small">${late(s.mate)}</p>${also}
+          <button class="btn quiet" data-act="mate" data-id="${NOT + s.mate}">Change team-mate</button></div>`;
+  if (s.mate && s.mine) return `
+        <div class="card"><span class="small caps">Your team</span><strong class="big-name">${esc(mine.name)} &amp; ${nm(s.mate)}</strong>
+          <p class="muted small">You asked ${nm(s.mate)}. You play together unless ${nm(s.mate)} says no. ${late(s.mate)}</p>${also}
+          <button class="btn quiet" data-act="mate" data-id="">Pick someone else</button></div>`;
+  if (s.mate) return `
+        <div class="card"><span class="small caps">Your team</span><strong class="card-title">${nm(s.mate)} wants to team up with you</strong>
+          <p class="muted small">If you do nothing, you play together.</p>
+          <div class="two"><button class="btn" data-act="mate" data-id="${s.mate}">Yes, team up</button><button class="btn ghost-dark" data-act="mate" data-id="${NOT + s.mate}">No thanks</button></div>${also}</div>`;
+  const lost = s.lost === 'gone' ? 'Your team-mate has left this day.' : s.lost === 'other' ? `${nm(s.lostId)} is playing with someone else.` : s.lost === 'no' ? `${nm(s.lostId)} is not on your team any more.` : '';
+  const free = entries.filter(e => e.id !== mine.id && !e.id.startsWith('g_') && e.mate !== NOT + mine.id && !pairs.some(p => p.includes(e.id)));
+  const asked = (id: string) => s.askedBy.includes(id);
+  return `
+        <div class="card"><span class="small caps">Your team</span><strong class="card-title">Pick a team-mate, or come alone</strong>
+          ${lost ? `<p class="mate">${lost}</p>` : ''}
+          <p class="muted small">Alone at the start? We pair you with someone, so the teams are even.</p>
+          ${free.length ? `<span class="label">Looking for a team-mate</span><ul class="roster pick">${free.map(e => `<li><span>${esc(e.name)}<small>${levelName(e.level)}${asked(e.id) ? ', asked you' : ''}</small></span><button class="pill" data-act="mate" data-id="${e.id}">${asked(e.id) ? 'Team up' : 'Ask'}</button></li>`).join('')}</ul>` : ''}</div>
+        <div class="card qr-card"><img data-qr="${share}" alt="QR code for your team-mate" width="140" height="140">
+          <div><strong>Playing with a friend?</strong><p class="muted small">Let your friend scan this and sign up. Then you are on a team together.</p>
+          <button class="btn small ghost-dark" data-act="share">${ui.copied ? 'Link copied' : 'Send the link'}</button></div></div>`;
+}
+
+/** Hvem som er påmeldt. På lag vises parene sammen og de som er alene for seg. Fylt prikk = har spillerkoden. */
+function lineup(t: D.T, entries: D.Entry[], cls = ''): string {
+  if (!entries.length) return '<div class="chips"><span class="muted on-dark">No one yet. Be the first.</span></div>';
+  if (!t.teams) {
+    const here = arrived(entries), away = entries.filter(e => !e.in);
+    return `<div class="chips ${cls}">${[...here.map((e, i) => `<span class="chip">${ball(i + 1)}${esc(e.name)}</span>`), ...away.map(e => `<span class="chip away"><span class="dot"></span>${esc(e.name)}</span>`)].join('')}</div>`;
+  }
+  const byId = new Map(entries.map(e => [e.id, e]));
+  const mark = (e: D.Entry) => `<span class="dot ${e.in ? 'in' : ''}"></span>`;
+  const pairs = friendPairs(entries), taken = new Set(pairs.flat());
+  const pc = pairs.map(([a, b]) => { const A = byId.get(a)!, B = byId.get(b)!; return `<span class="chip pair ${A.in && B.in ? '' : 'away'}">${mark(A)}${esc(A.name)} &amp; ${mark(B)}${esc(B.name)}</span>`; });
+  const solo = entries.filter(e => !taken.has(e.id)).map(e => `<span class="chip ${e.in ? '' : 'away'}">${mark(e)}${esc(e.name)}</span>`);
+  return `${pc.length ? `<div class="chips ${cls}">${pc.join('')}</div>` : ''}
+    ${solo.length ? `<p class="muted on-dark small">${pc.length ? 'Alone so far, paired at the start.' : 'Everyone is alone so far. Teams are made at the start.'}</p><div class="chips ${cls}">${solo.join('')}</div>` : ''}
+    <p class="muted on-dark small">A filled dot means they have the player code.</p>`;
+}
+
 const nameOf = (t: D.T, id: string) => (id === 'bye' ? 'Free pass' : t.entrants.find(e => e.id === id)?.name ?? '');
 
 /** Spillerens egen boks: spiller du nå (og ved hvilket bord), når er du neste, eller er du ute? */
-function myStatus(t: D.T, reports: D.Report[], myId: string): string {
+function myStatus(t: D.T, reports: D.Report[], myId: string, signedUp = false): string {
   const me = t.entrants.find(e => e.members.includes(myId));
   if (t.status === 'done') {
     const champ = nameOf(t, t.champion ?? '');
     return `<div class="card gold center"><span class="small caps">Champion of the night</span><strong class="big-name">${esc(champ)}</strong>${me && me.id === t.champion ? '<p>That is you. Well played!</p>' : ''}</div>`;
   }
-  if (!me) return `<div class="card"><strong>Sign-up is closed</strong><p class="muted">Follow the games below.</p></div>`;
+  if (!me) return signedUp
+    ? `<div class="card"><strong>The games started without you</strong><p class="muted">You had signed up, but did not have the player code when the TV drew the games${t.time ? ` at ${esc(t.time)}` : ''}. Talk to Pim at the bar, and sign up for the next one.</p><a class="btn small ghost-dark" href="#/">See the next days</a></div>`
+    : `<div class="card"><strong>Sign-up is closed</strong><p class="muted">Follow the games below.</p></div>`;
   const on = atTables(t).find(m => sides(t, m).includes(me.id));
   if (on) {
     const [a, b] = sides(t, on); const opp = a === me.id ? b : a;
@@ -753,11 +823,15 @@ async function hostTournament(tid: string) {
       const cap = capOf(t), here = arrived(entries), playing = D.seated(t, entries);
       const n = t.teams ? Math.ceil(playing.length / 2) : playing.length;
       const pairs = friendPairs(entries);
-      const mateOf = (id: string) => { const p = pairs.find(x => x.includes(id)); const o = p ? (p[0] === id ? p[1] : p[0]) : ''; return entries.find(e => e.id === o)?.name ?? ''; };
+      const mateId = (id: string) => { const p = pairs.find(x => x.includes(id)); return p ? (p[0] === id ? p[1] : p[0]) : ''; };
+      /** Pim kan sette hvem som helst på lag med hvem som helst, også gjester uten telefon. */
+      const pick = (e: D.Entry) => { const m = mateId(e.id); return `<select class="pill team" data-act="pair" data-id="${e.id}" aria-label="Team-mate for ${esc(e.name)}">
+          <option value="" ${m ? '' : 'selected'}>${m ? 'Make alone' : 'Paired at start'}</option>${entries.filter(x => x.id !== e.id).map(x => `<option value="${x.id}" ${x.id === m ? 'selected' : ''}>With ${esc(x.name)}</option>`).join('')}</select>`; };
       const row = (e: D.Entry) => {
-        const pos = here.findIndex(x => x.id === e.id) + 1, mate = t!.teams ? mateOf(e.id) : '';
+        const pos = here.findIndex(x => x.id === e.id) + 1;
         return `<li class="${e.in ? 'here' : ''}">${pos ? ball(pos) : '<span class="dot"></span>'}
-          <span>${esc(e.name)}<small>${mate ? `with ${esc(mate)}` : e.id.startsWith('g_') ? 'added by you' : ''}${pos > cap ? ' waiting list' : ''}</small></span>
+          <span>${esc(e.name)}<small>${e.id.startsWith('g_') ? 'added by you' : ''}${pos > cap ? ' waiting list' : ''}</small></span>
+          ${t!.teams ? pick(e) : ''}
           <button class="pill" data-act="lvl" data-id="${e.id}" data-n="${e.level ?? 2}" aria-label="Level ${e.level ?? 2} for ${esc(e.name)}. Tap to change.">Level ${e.level ?? 2}</button>
           <button class="pill ${e.in ? 'on' : ''}" data-act="arr" data-id="${e.id}" aria-pressed="${!!e.in}">${e.in ? 'Has code' : 'No code'}</button>
           <button class="x" data-act="rm" data-id="${e.id}" aria-label="Remove ${esc(e.name)}">Remove</button></li>`;
@@ -766,9 +840,9 @@ async function hostTournament(tid: string) {
       body = `<p class="muted on-dark">${esc(whenText(t))}. ${fmtLine(t)}. ${t.tables === 1 ? 'One table' : 'Two tables'}. Room for ${cap} players.</p>
         <p class="status ${st.cls}">${st.text}</p>
         <div class="card center"><span class="small caps">Player code${today ? '' : ` for ${esc(whenText(t))}`}</span><strong class="code">${esc(code) || 'None'}</strong>
-          <p class="muted small">Give it to players when they order${(t.fee ?? DEFAULT_FEE) > 0 ? ` or pay ${t.fee ?? DEFAULT_FEE} baht` : ''}. They type it on their phone and their spot is safe.</p>
+          <p class="muted small">Give it to players when they order${(t.fee ?? DEFAULT_FEE) > 0 ? ` or pay ${t.fee ?? DEFAULT_FEE} baht` : ''}. They type it on their phone and they are in the draw. Players can come right before the start.</p>
           <button class="btn quiet" data-act="newcode">New code</button></div>
-        <div class="card"><strong>The TV board runs it</strong><p class="muted small">At ${esc(t.time ?? '')} the TV board draws the games by itself when ${Math.max(t.teams ? 3 : 2, t.min ?? DEFAULT_MIN)} players have the code, and calls each game to a table. You only get an alert if both sides say they won.</p>
+        <div class="card"><strong>The TV board runs it</strong><p class="muted small">From ${esc(t.time ?? '')} the TV board waits up to ${GRACE_MS / 60e3} minutes for players on the way, then draws the games with everyone who has the code. Players whose team-mate did not come get a new one. It calls each game to a table. You only get an alert if both sides say they won.</p>
           <a class="btn small ghost-dark" href="#/tv/${t.id}" target="_blank" rel="noopener">Open the TV board</a></div>
         ${editBox(t)}
         <h2>${entries.length} signed up, ${here.length} with the code</h2>
@@ -801,9 +875,14 @@ async function hostTournament(tid: string) {
       try { await D.editDay(tid, { name: x.name.trim().slice(0, 40) || t!.name, time: x.time || '20:00', format: x.format, teams: x.teams, max: x.max, min: x.min, tables: x.tables, fee: x.fee }); ui.savedEdit = true; paint(); setTimeout(() => { ui.savedEdit = false; paint(); }, 1500); } catch (y) { fail(y); }
     }
   };
+  root.onchange = async e => {
+    const el = e.target as HTMLSelectElement;
+    if (el.dataset.act === 'pair') await D.pairUp(tid, el.dataset.id!, el.value).catch(fail);
+  };
   root.onclick = async e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
     const act = b.dataset.act; ui.err = '';
+    if (b.tagName === 'SELECT') return;
     if (act === 'efmt') { readEdit(); ui.e.format = b.dataset.f; paint(); }
     if (act === 'etab') { readEdit(); ui.e.tables = Number(b.dataset.n); paint(); }
     if (act === 'cancelday' && confirm(`Cancel ${whenText(t!)}? The ${entries.length} who signed up see that it is cancelled.`)) await D.setCancelled(tid, true).catch(fail);
@@ -837,11 +916,10 @@ function tv(tid: string) {
   let t: D.T | null = null, entries: D.Entry[] = [], ladder: D.Player[] = [], reports: D.Report[] = [], host = false, starting = false, called = '';
   ui.armed = false;
   D.isHost().then(h => { host = h; if (h) { autoApply(tid, t, reports); D.ensureUpcoming().catch(e => console.warn(e)); } paint(); });
-  const need = () => Math.max(t?.teams ? 3 : 2, t?.min ?? DEFAULT_MIN);
-  /** Starter kvelden når klokka er passert og nok spillere har koden. */
+  /** Starter kvelden ved starttid. Venter noen minutter på dem som er på vei, så starter den med dem som har koden. */
   const autoStart = () => {
     if (!host || !t || t.status !== 'signup' || starting) return;
-    if (Date.now() < startMs(t) || arrived(entries).length < need()) return;
+    if (planOf(t, entries) !== 'start') return;
     starting = true; D.start(tid).catch(e => console.warn(e)).finally(() => { starting = false; });
   };
   /** Lyd når en ny kamp kalles til et bord. */
@@ -857,17 +935,22 @@ function tv(tid: string) {
     if (!t) return render('<main class="tvwrap"><p>Loading</p></main>');
     const on = atTables(t), next = waiting(t)[0], dis = disputes(t, reports);
     const vs = (m?: Match) => (m ? sides(t!, m).map(x => esc(nameOf(t!, x))).join(' v ') : '');
-    const mins = Math.ceil((startMs(t) - Date.now()) / 60e3), have = arrived(entries).length, missing = Math.max(0, need() - have);
-    const countdown = mins > 0 ? (mins > 90 ? `Starts ${esc(whenText(t))}` : `Starts in ${mins} min`) : missing ? `Starts when ${missing} more ${missing === 1 ? 'player has' : 'players have'} the code` : 'Drawing the games';
+    const at = startMs(t), now = Date.now(), mins = Math.ceil((at - now) / 60e3), have = arrived(entries).length, plan = planOf(t, entries);
+    const graceLeft = Math.max(1, Math.ceil((at + graceMs() - now) / 60e3)), missing = Math.max(0, hardMin(t) - have);
+    const lastCall = plan === 'early' && at - now <= LAST_CALL_MS;
+    const countdown = plan === 'early' ? (mins > 90 ? `Starts ${esc(whenText(t))}` : `Starts in ${mins} min`)
+      : plan === 'wait' ? `Starts in ${graceLeft} min`
+      : plan === 'short' ? `Starts when ${missing} more ${missing === 1 ? 'player has' : 'players have'} the code` : 'Drawing the games';
+    const sub = lastCall || plan === 'wait' ? `<span class="tvnote">Last call. Get your player code at the bar${plan === 'wait' ? ', we wait a few minutes for players on the way' : ''}.</span>` : '';
     const right = t.status === 'signup' ? `
-      <div class="tvcard now"><span class="caps">${esc(t.time ?? '')}</span><strong class="tvmid">${countdown}</strong></div>
+      <div class="tvcard now ${sub ? 'lastcall' : ''}"><span class="caps">${esc(t.time ?? '')}</span><strong class="tvmid">${countdown}</strong>${sub}</div>
       <div class="tvcard qr"><img data-qr="${joinUrl(t.id)}" alt="" width="260" height="260"><strong>Scan to sign up</strong><span>${esc(playRule(t))}</span></div>`
       : t.status === 'done' ? `<div class="tvcard gold"><span class="caps">Champion</span><strong class="tvbig">${esc(nameOf(t, t.champion ?? ''))}</strong></div>`
       : `${on.map(m => `<div class="tvcard now ${dis.includes(m) ? 'dispute' : ''}"><span class="caps">Table ${m.table}</span><strong class="tvmid">${vs(m)}</strong>${dis.includes(m) ? '<span class="tvnote">Both sides say they won. Pim decides.</span>' : ''}</div>`).join('') || `<div class="tvcard now"><strong class="tvmid">${t.format === 'roundrobin' ? 'Deciding the champion' : 'Waiting'}</strong></div>`}
          ${next ? `<div class="tvcard"><span class="caps">Next up</span><strong class="tvmid">${vs(next)}</strong></div>` : ''}
          <div class="tvcard follow"><img data-qr="${joinUrl(t.id)}" alt="" width="120" height="120"><span>When your game ends, both sides tap who won on the phone. Scan to follow.</span></div>`;
     const left = t.status === 'signup'
-      ? `<h2>${have} ready to play, ${entries.length - have} signed up without the code yet</h2><div class="chips tvchips">${[...arrived(entries), ...entries.filter(e => !e.in)].map((e, i) => `<span class="chip ${e.in ? '' : 'away'}">${e.in ? ball(i + 1) : '<span class="dot"></span>'}${esc(e.name)}</span>`).join('')}</div>`
+      ? `<h2>${have} ready to play${entries.length > have ? `, ${entries.length - have} on the way` : ''}</h2>${lineup(t, entries, 'tvchips')}`
       : board(t, false);
     const arm = host && !ui.armed ? `<div class="overlay" data-act="arm"><div class="overlay-in"><strong>Start the TV board</strong><span>Tap once so the board can play a sound when a game is called. Then leave it on.</span><button class="btn" data-act="arm">Start</button></div></div>` : '';
     const warn = !host ? '<p class="tvwarn">This screen only shows the board. Sign in as host on it so it can run the tournament by itself.</p>' : '';

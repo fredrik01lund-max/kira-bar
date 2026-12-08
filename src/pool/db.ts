@@ -15,7 +15,7 @@ import {
 import {
   type Entrant, type Format, type Tournament, type Signup, draw, balancedTeams, byStrength, shuffle, setWinner, sides, finished,
   eloDelta, seedOf, samuiDay, START_RATING, DEFAULT_MAX, DEFAULT_MIN, DEFAULT_TABLES, DEFAULT_FEE, monthKey, assignTables, planDays,
-  type Schedule, DEFAULT_SCHEDULE,
+  type Schedule, DEFAULT_SCHEDULE, NOT,
 } from './model';
 
 const app = initializeApp({
@@ -151,13 +151,28 @@ export async function join(tid: string, name: string, level: number, mate = '') 
 /** Velg (eller slipp) makker. Tom streng = sett meg sammen med noen. */
 export async function setMate(tid: string, mate: string) { const u = await me(); await updateDoc(doc(db, 'tournaments', tid, 'entries', u.uid), { mate }); }
 /**
+ * Pim setter to på lag. b = '' gjør a ledig, så trekningen gir a en makker.
+ * Alle andre som hadde spurt en av dem, eller sagt nei til en av dem, blir ledige igjen.
+ */
+export async function pairUp(tid: string, a: string, b: string) {
+  const ds = (await getDocs(collection(db, 'tournaments', tid, 'entries'))).docs;
+  const touch = new Set([a, b].filter(Boolean).flatMap(x => [x, NOT + x]));
+  const batch = writeBatch(db);
+  for (const d of ds) {
+    if (d.id === a) batch.update(d.ref, { mate: b });
+    else if (b && d.id === b) batch.update(d.ref, { mate: a });
+    else if (touch.has(d.data().mate ?? '')) batch.update(d.ref, { mate: '' });
+  }
+  await batch.commit();
+}
+/**
  * Sjekk inn i baren med dagens kode fra Pim. Koden ligger et sted gjestene ikke kan lese;
  * reglene sammenligner, og først når den stemmer, får spilleren merke påmeldingen sin som møtt opp.
  */
 export async function checkIn(tid: string, code: string) {
   const u = await me();
   try { await setDoc(doc(db, 'tournaments', tid, 'checkins', u.uid), { code: code.trim(), at: Date.now() }); }
-  catch { throw new Error('That code is not right. Ask Pim for tonight\'s code.'); }
+  catch { throw new Error('That code did not work. Check it with Pim at the bar.'); }
   await updateDoc(doc(db, 'tournaments', tid, 'entries', u.uid), { in: true, inAt: serverTimestamp() });
 }
 /** Navn og nivå på profilen (huskes til neste påmelding, også på en ny telefon med konto). */
