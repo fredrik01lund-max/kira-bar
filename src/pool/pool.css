@@ -179,5 +179,40 @@ ol.mini li span { display: inline-block; min-width: 60%; }
 .how ol { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
 .tvcard.qr span { font-size: 2.2vh; color: var(--pale); }
 
+/* Dagene framover, adminside */
+.top .sub { text-decoration: none; }
+a.sub { color: var(--sky); font-weight: 600; font-size: 15px; }
+ul.days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.day { display: flex; align-items: center; gap: 10px; background: var(--cream); color: var(--ink); border-radius: 16px; padding: 10px 12px 10px 16px; min-height: 64px; border-left: 6px solid var(--line); }
+.day a { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--ink); text-decoration: none; }
+.day a strong { font: 700 17px Georgia, serif; color: var(--brown); }
+.day a span { font-size: 14px; color: var(--soft); }
+.day .st { font-weight: 700; }
+.day.on { border-left-color: #1f9d55; } .day.on .st { color: #14713c; }
+.day.need { border-left-color: var(--gold); } .day.need .st { color: #7a4a00; }
+.day.off { opacity: .7; } .day.off .st { color: var(--brick); }
+.day.live { border-left-color: var(--brick); }
+.day .btn.small { flex: none; }
+.tag.in { flex: none; background: #dff3e6; color: #14713c; align-self: center; }
+.status { margin: 0; align-self: flex-start; font-weight: 700; font-size: 14px; padding: 4px 12px; border-radius: 99px; background: #ffe9c2; color: #7a4a00; }
+.status.on { background: #dff3e6; color: #14713c; }
+.table-no { font: 700 34px/1 'Segoe UI', system-ui, sans-serif !important; color: var(--brick); }
+.back { color: var(--pale); font-size: 14px; }
+.stack { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+details.card.plan summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.weekdays.two-only { grid-template-columns: 1fr 1fr; gap: 8px; }
+.wd { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--cream); color: var(--soft); font-weight: 700; font-size: 14px; padding: 0; }
+.wd.on { background: var(--brick); border-color: var(--brick); color: #fff; }
+.three { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 6px; }
+.three input { padding: 10px 8px; font-size: 16px; }
+.two > div, .three > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.card.today { gap: 6px; }
+.card.today .btn { align-self: flex-start; margin-top: 6px; }
+.code-line { font-size: 15px; color: var(--soft); }
+.code-line b { font: 700 28px/1 'Segoe UI', system-ui, sans-serif; color: var(--brown); letter-spacing: .1em; margin-left: 6px; font-variant-numeric: lining-nums tabular-nums; }
+.row-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 44px; align-items: center; }
+.day .cal { font-size: 13px; padding: 0 12px; }
+
 @media (min-width: 520px) { .formats { grid-template-columns: repeat(3, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

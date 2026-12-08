@@ -7,16 +7,22 @@ export type Format = 'knockout' | 'roundrobin' | 'king';
 export type Entrant = { id: string; name: string; members: string[]; r?: number };
 /** En side i en kamp: enten en deltaker, eller vinneren av en tidligere kamp. */
 export type Slot = { e?: string; from?: string; bye?: boolean };
-export type Match = { id: string; round: number; a: Slot; b: Slot; winner?: string; at?: number };
+/** table = bordet kampen spilles på (1 eller 2). Settes når kampen blir kalt opp, og står til den er avgjort. */
+export type Match = { id: string; round: number; a: Slot; b: Slot; winner?: string; at?: number; table?: number };
 export type Tournament = {
   name: string; format: Format; teams: boolean;
-  status: 'signup' | 'live' | 'done';
+  /** off = avlyst av verten, eller en dag som gikk uten at den ble spilt. */
+  status: 'signup' | 'live' | 'done' | 'off';
   createdAt: number; entrants: Entrant[]; matches: Match[];
   queue?: string[]; champion?: string; applied?: string[];
   /** Daglig turnering: dagen (ÅÅÅÅ-MM-DD, klokka på Samui) og starttid. Når den trekkes, åpnes påmeldingen til neste dag. */
   daily?: boolean; day?: string; time?: string;
   /** Høyeste antall lag (eller spillere når det ikke er lag). */
   max?: number;
+  /** Så mange spillere må være påmeldt før kvelden blir noe av. */
+  min?: number;
+  /** Antall bord i bruk (Kira har to). */
+  tables?: number;
   /** Rangeringen hver spiller gikk inn med (fra nivået de oppga, eller fra tidligere kamper). */
   seeds?: Record<string, number>;
 };
@@ -32,6 +38,10 @@ export const seedOf = (level?: number) => LEVELS.find(l => l.n === level)?.seed 
 /** Hvor mange kamper som må til før en spiller vises på Kira Ladder. */
 export const LADDER_MIN = 3;
 export const DEFAULT_MAX = 8;
+export const DEFAULT_MIN = 4;
+export const DEFAULT_TABLES = 2;
+/** Så mange dager fram i tid gjestene kan melde seg på. */
+export const AHEAD = 14;
 
 /** Dagen på Samui (UTC+7) som ÅÅÅÅ-MM-DD, med et antall dager lagt til. */
 export function samuiDay(now = Date.now(), add = 0): string { return new Date(now + 7 * 3600e3 + add * 864e5).toISOString().slice(0, 10); }
@@ -39,10 +49,26 @@ export function samuiDay(now = Date.now(), add = 0): string { return new Date(no
 export function whenText(t: Pick<Tournament, 'day' | 'time'>, now = Date.now()): string {
   if (!t.day) return '';
   const time = t.time ? ' ' + t.time : '';
-  if (t.day <= samuiDay(now)) return 'Today' + time;
+  if (t.day === samuiDay(now)) return 'Today' + time;
   if (t.day === samuiDay(now, 1)) return 'Tomorrow' + time;
   return new Date(t.day + 'T00:00:00Z').toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }) + time;
 }
+
+/** Er dagen passert? En påmelding fra i går skal aldri telle i kveld. */
+export const isPast = (t: Pick<Tournament, 'day'>, now = Date.now()) => !!t.day && t.day < samuiDay(now);
+
+/** Ukeplanen Pim setter: hvilke ukedager (0 = søndag) og hvordan kveldene skal være. */
+export type Schedule = { on: boolean; days: number[]; time: string; name: string; format: Format; teams: boolean; max: number; min: number; tables: number };
+export const DEFAULT_SCHEDULE: Schedule = { on: true, days: [0, 1, 2, 3, 4, 5, 6], time: '20:00', name: 'Kira daily pool', format: 'knockout', teams: true, max: DEFAULT_MAX, min: DEFAULT_MIN, tables: DEFAULT_TABLES };
+/** Ukedagen til en dato (ÅÅÅÅ-MM-DD). */
+export const weekday = (day: string) => new Date(day + 'T00:00:00Z').getUTCDay();
+/** Datoene ukeplanen gir de neste dagene, fra i dag. */
+export function planDays(sc: Pick<Schedule, 'on' | 'days'>, now = Date.now(), ahead = AHEAD): string[] {
+  if (!sc.on) return [];
+  return Array.from({ length: ahead }, (_, i) => samuiDay(now, i)).filter(d => sc.days.includes(weekday(d)));
+}
+/** Blir det noe av? Teller alle som er påmeldt (ikke bare de som har sjekket inn). */
+export function needMore(t: Pick<Tournament, 'min'>, signedUp: number): number { return Math.max(0, (t.min ?? DEFAULT_MIN) - signedUp); }
 
 /** En påmeldt spiller slik trekningen ser den. mate = spilleren de vil på lag med. */
 export type Signup = { id: string; name: string; r: number; mate?: string };
@@ -163,6 +189,35 @@ export function playable(t: Pick<Tournament, 'matches'>): Match[] {
     const [a, b] = sides(t, m);
     return !!a && !!b && a !== 'bye' && b !== 'bye';
   });
+}
+
+/** Kampene som spilles ved bordene nå, sortert på bordnummer. */
+export function atTables(t: Pick<Tournament, 'matches'>): Match[] {
+  return playable(t).filter(m => m.table).sort((a, b) => a.table! - b.table!);
+}
+/** Kampene som venter på et ledig bord, i rekkefølge. */
+export function waiting(t: Pick<Tournament, 'matches'>): Match[] { return playable(t).filter(m => !m.table); }
+
+/**
+ * Setter kamper på ledige bord. Et lag kan bare stå ved ett bord om gangen (viktig i alle mot alle).
+ * En kamp som er i gang, beholder bordet sitt til den er avgjort.
+ */
+export function assignTables(t: Pick<Tournament, 'matches' | 'tables'>): Match[] {
+  const n = Math.max(1, t.tables ?? 1);
+  const matches = t.matches.map(m => ({ ...m }));
+  const byId = new Map(matches.map(m => [m.id, m]));
+  const q = playable({ matches });
+  const used = new Set<number>(), busy = new Set<string>();
+  for (const m of q) if (m.table) { used.add(m.table); sides({ matches }, m).forEach(x => busy.add(x)); }
+  for (const m of q) {
+    if (m.table) continue;
+    const [a, b] = sides({ matches }, m);
+    if (busy.has(a) || busy.has(b)) continue;
+    let k = 1; while (used.has(k)) k++;
+    if (k > n) break;
+    byId.get(m.id)!.table = k; used.add(k); busy.add(a); busy.add(b);
+  }
+  return matches;
 }
 
 /** Registrerer en vinner og gir tilbake ny tilstand (King of the table legger til neste kamp). */

@@ -6,15 +6,16 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth, onAuthStateChanged, signInAnonymously, sendSignInLinkToEmail, isSignInWithEmailLink,
-  signInWithEmailLink, signOut, type User,
+  signInWithEmailLink, signOut, linkWithCredential, EmailAuthProvider, signInWithEmailAndPassword, sendPasswordResetEmail, type User,
 } from 'firebase/auth';
 import {
   getFirestore, doc, collection, getDoc, getDocs, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot,
-  query, orderBy, limit, runTransaction, increment, serverTimestamp, writeBatch,
+  query, orderBy, limit, where, runTransaction, increment, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
 import {
   type Entrant, type Format, type Tournament, type Signup, draw, balancedTeams, byStrength, shuffle, setWinner, sides, finished,
-  eloDelta, seedOf, samuiDay, START_RATING, DEFAULT_MAX, monthKey,
+  eloDelta, seedOf, samuiDay, START_RATING, DEFAULT_MAX, DEFAULT_MIN, DEFAULT_TABLES, monthKey, assignTables, planDays,
+  type Schedule, DEFAULT_SCHEDULE,
 } from './model';
 
 const app = initializeApp({
@@ -31,9 +32,9 @@ const db = getFirestore(app);
 export type T = Tournament & { id: string };
 /** En påmelding. in = sjekket inn i baren (plassen er sikret), inAt = når. mate = spilleren de vil på lag med. */
 export type Entry = { id: string; name: string; at: number; level?: number; mate?: string; in?: boolean; inAt?: number };
-export type NightOptions = { daily?: boolean; day?: string; time?: string; max?: number };
+export type NightOptions = { daily?: boolean; day?: string; time?: string; max?: number; min?: number; tables?: number };
 export type Report = { id: string; match: string; winner: string; by: string };
-export type Player = { id: string; name: string; rating?: number; wins?: number; losses?: number; titles?: number; played?: number };
+export type Player = { id: string; name: string; level?: number; rating?: number; wins?: number; losses?: number; titles?: number; played?: number };
 export type MonthRow = { id: string; name: string; wins: number; losses: number };
 
 let user: User | null = null;
@@ -50,6 +51,35 @@ export function me(): Promise<User> {
 }
 export const uid = () => user?.uid ?? '';
 export const hostEmail = () => (user && !user.isAnonymous ? user.email ?? '' : '');
+/** Kontoen til en stamgjest (e-post og passord). Tom når telefonen bare husker spilleren. */
+export const accountEmail = hostEmail;
+
+// ---------- konto for stamgjester ----------
+// E-post og passord, ikke innloggingslenke: Firebase sender bare fem lenker om dagen på gratisplanen.
+// E-posten ligger bare i Firebase-innloggingen, aldri i databasen (spillerlista kan leses av alle).
+const authMsg = (e: unknown) => {
+  const c = (e as { code?: string })?.code ?? '';
+  if (/email-already-in-use|credential-already-in-use/.test(c)) return 'That email already has an account. Sign in instead.';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong email or password.';
+  if (/weak-password/.test(c)) return 'Use at least 6 characters for the password.';
+  if (/invalid-email/.test(c)) return 'That email does not look right.';
+  if (/too-many-requests/.test(c)) return 'Too many tries. Wait a little and try again.';
+  return 'Something went wrong. Try again.';
+};
+/** Lagrer spilleren denne telefonen husker, som en konto. Rangering og påmeldinger følger med. */
+export async function createAccount(email: string, password: string) {
+  const u = await me();
+  try { const c = await linkWithCredential(u, EmailAuthProvider.credential(email.trim(), password)); user = c.user; ready = Promise.resolve(c.user); }
+  catch (e) { throw new Error(authMsg(e)); }
+}
+/** Logger inn på en konto (for eksempel på en ny telefon). Det denne telefonen husket fra før, blir liggende igjen. */
+export async function signInAccount(email: string, password: string) {
+  try { const c = await signInWithEmailAndPassword(auth, email.trim(), password); user = c.user; ready = Promise.resolve(c.user); hostCache.clear(); }
+  catch (e) { throw new Error(authMsg(e)); }
+}
+export async function resetPassword(email: string) {
+  try { await sendPasswordResetEmail(auth, email.trim()); } catch (e) { throw new Error(authMsg(e)); }
+}
 
 const hostCache = new Map<string, Promise<boolean>>();
 export async function isHost(): Promise<boolean> {
@@ -94,9 +124,12 @@ export const watchReports = (id: string, cb: (r: Report[]) => void) =>
   onSnapshot(collection(db, 'tournaments', id, 'reports'), s => cb(s.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Report, 'id'>) }))));
 export const watchRecent = (cb: (t: T[]) => void) =>
   onSnapshot(query(collection(db, 'tournaments'), orderBy('createdAt', 'desc'), limit(30)), s => cb(s.docs.map(d => ({ id: d.id, ...(d.data() as Tournament) }))));
-/** De siste turneringene, hentet én gang (skiltet på gata bruker den til å finne påmeldingen som er åpen). */
-export const recent = async (): Promise<T[]> =>
-  (await getDocs(query(collection(db, 'tournaments'), orderBy('createdAt', 'desc'), limit(30)))).docs.map(d => ({ id: d.id, ...(d.data() as Tournament) }));
+/** Dagene fra i dag og framover (også avlyste), sortert på dato. */
+export const watchUpcoming = (cb: (t: T[]) => void) =>
+  onSnapshot(query(collection(db, 'tournaments'), where('day', '>=', samuiDay()), orderBy('day'), limit(40)), s => cb(s.docs.map(d => ({ id: d.id, ...(d.data() as Tournament) }))));
+/** Ukeplanen. Finnes den ikke, er den av. */
+export const watchSchedule = (cb: (s: Schedule) => void) =>
+  onSnapshot(doc(db, 'config', 'schedule'), s => cb(s.exists() ? { ...DEFAULT_SCHEDULE, ...(s.data() as Partial<Schedule>) } : { ...DEFAULT_SCHEDULE, on: false }), () => cb({ ...DEFAULT_SCHEDULE, on: false }));
 export const watchLadder = (cb: (p: Player[]) => void) =>
   onSnapshot(query(collection(db, 'players'), orderBy('rating', 'desc'), limit(50)), s => cb(s.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Player, 'id'>) }))));
 export const watchMonth = (cb: (p: MonthRow[]) => void) =>
@@ -112,7 +145,7 @@ export async function join(tid: string, name: string, level: number, mate = '') 
   const u = await me(); name = name.trim().slice(0, 20);
   const p = doc(db, 'players', u.uid);
   const has = (await getDoc(p)).exists();
-  if (has) await updateDoc(p, { name }); else await setDoc(p, { name, createdAt: Date.now() });
+  if (has) await updateDoc(p, { name, level }); else await setDoc(p, { name, level, createdAt: Date.now() });
   await setDoc(doc(db, 'tournaments', tid, 'entries', u.uid), { name, at: Date.now(), level, mate: mate === u.uid ? '' : mate });
 }
 /** Velg (eller slipp) makker. Tom streng = sett meg sammen med noen. */
@@ -126,6 +159,17 @@ export async function checkIn(tid: string, code: string) {
   try { await setDoc(doc(db, 'tournaments', tid, 'checkins', u.uid), { code: code.trim(), at: Date.now() }); }
   catch { throw new Error('That code is not right. Ask Pim for tonight\'s code.'); }
   await updateDoc(doc(db, 'tournaments', tid, 'entries', u.uid), { in: true, inAt: serverTimestamp() });
+}
+/** Navn og nivå på profilen (huskes til neste påmelding, også på en ny telefon med konto). */
+export async function saveProfile(name: string, level: number) {
+  const u = await me(); name = name.trim().slice(0, 20); if (!name) return;
+  const p = doc(db, 'players', u.uid);
+  if ((await getDoc(p)).exists()) await updateDoc(p, { name, level }); else await setDoc(p, { name, level, createdAt: Date.now() });
+}
+/** Er jeg påmeldt denne dagen? */
+export async function myEntry(tid: string): Promise<Entry | null> {
+  const u = await me(); const s = await getDoc(doc(db, 'tournaments', tid, 'entries', u.uid));
+  return s.exists() ? toEntry(s) : null;
 }
 export async function leave(tid: string) { const u = await me(); await deleteDoc(doc(db, 'tournaments', tid, 'entries', u.uid)); }
 export async function report(tid: string, match: string, winner: string) {
@@ -141,14 +185,15 @@ export async function deleteMe() {
 
 // ---------- vert ----------
 const newCode = () => String(Math.floor(1000 + Math.random() * 9000));
+const dayId = (day: string) => 'd' + day.replace(/-/g, '');
 /** Lager en turnering med åpen påmelding og en innsjekkingskode. En daglig turnering får fast adresse per dag, så det aldri blir to for samme kveld. */
 export async function createTournament(name: string, format: Format, teams: boolean, o: NightOptions = {}): Promise<string> {
   const t: Tournament = {
     name: name.trim().slice(0, 40) || 'Pool night', format, teams, status: 'signup', createdAt: Date.now(), entrants: [], matches: [],
-    max: o.max ?? DEFAULT_MAX, ...(o.daily ? { daily: true, day: o.day ?? samuiDay(), time: o.time ?? '20:00' } : {}),
+    max: o.max ?? DEFAULT_MAX, min: o.min ?? DEFAULT_MIN, tables: o.tables ?? DEFAULT_TABLES, day: o.day ?? samuiDay(), time: o.time ?? '20:00', ...(o.daily ? { daily: true } : {}),
   };
   let ref = doc(collection(db, 'tournaments'));
-  if (t.daily) { const fixed = doc(db, 'tournaments', 'd' + t.day!.replace(/-/g, '')); if (!(await getDoc(fixed)).exists()) ref = fixed; }
+  if (t.daily) { const fixed = doc(db, 'tournaments', dayId(t.day!)); if (!(await getDoc(fixed)).exists()) ref = fixed; }
   const b = writeBatch(db);
   b.set(ref, t); b.set(doc(db, 'tournaments', ref.id, 'secret', 'code'), { code: newCode() });
   await b.commit();
@@ -177,7 +222,60 @@ export async function addGuest(tid: string, name: string, level = 2) {
   await setDoc(doc(db, 'tournaments', tid, 'entries', id), { name, at: Date.now(), level, in: true, inAt: serverTimestamp() });
 }
 export const removeEntry = (tid: string, id: string) => deleteDoc(doc(db, 'tournaments', tid, 'entries', id));
-export const deleteTournament = (tid: string) => deleteDoc(tRef(tid));
+/** Sletter en turnering med alt under den (påmeldinger, kode, innsjekk, resultatmeldinger). */
+export async function deleteTournament(tid: string) {
+  for (const sub of ['entries', 'checkins', 'reports', 'secret']) {
+    const ds = (await getDocs(collection(db, 'tournaments', tid, sub))).docs;
+    for (let i = 0; i < ds.length; i += 400) { const b = writeBatch(db); ds.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+  }
+  await deleteDoc(tRef(tid));
+}
+/** Pim endrer en dag: tid, navn, format, lag, tak, minimum, bord. Bare før trekningen. */
+export type DayEdit = Partial<Pick<Tournament, 'name' | 'time' | 'format' | 'teams' | 'max' | 'min' | 'tables'>>;
+export const editDay = (tid: string, e: DayEdit) => updateDoc(tRef(tid), e);
+/** Avlys en dag (påmeldingene blir stående, så den kan åpnes igjen). */
+export const setCancelled = (tid: string, off: boolean) => updateDoc(tRef(tid), { status: off ? 'off' : 'signup' });
+
+/** Lagrer ukeplanen. Dager som alt er laget og ikke trukket, følger med; dager som ikke lenger er i planen, fjernes hvis ingen har meldt seg på. */
+export async function saveSchedule(sc: Schedule) {
+  await setDoc(doc(db, 'config', 'schedule'), sc);
+  const plan = new Set(planDays(sc));
+  const up = (await getDocs(query(collection(db, 'tournaments'), where('day', '>=', samuiDay()), orderBy('day'), limit(40)))).docs;
+  for (const d of up) {
+    const t = d.data() as Tournament;
+    if (!t.daily || t.status !== 'signup') continue;
+    if (!plan.has(t.day!)) {
+      const n = (await getDocs(collection(db, 'tournaments', d.id, 'entries'))).size;
+      if (!n) await deleteTournament(d.id);
+      continue;
+    }
+    await updateDoc(d.ref, { name: sc.name, time: sc.time, format: sc.format, teams: sc.teams, max: sc.max, min: sc.min, tables: sc.tables });
+  }
+  await ensureUpcoming(true);
+}
+/**
+ * Holder påmeldingen åpen framover: lager dagene ukeplanen gir de neste to ukene, og stenger dager som gikk uten å bli spilt.
+ * Kjører når Pim åpner vertsidene eller TV-tavla (det finnes ingen tjener som kan gjøre det av seg selv).
+ */
+let ensuring: Promise<void> | null = null, lastRun = 0;
+/** force = kjør selv om den nettopp har kjørt (etter at ukeplanen er lagret). */
+export function ensureUpcoming(force = false): Promise<void> {
+  if (ensuring) return force ? ensuring.then(() => ensureUpcoming(true)) : ensuring;
+  if (!force && Date.now() - lastRun < 60000) return Promise.resolve();
+  return (ensuring = (async () => {
+    const today = samuiDay();
+    const old = (await getDocs(query(collection(db, 'tournaments'), where('day', '<', today), orderBy('day', 'desc'), limit(30)))).docs;
+    for (const d of old) if ((d.data() as Tournament).status === 'signup') await updateDoc(d.ref, { status: 'off' });
+    const sc = await getDoc(doc(db, 'config', 'schedule'));
+    if (!sc.exists()) return;
+    const plan = { ...DEFAULT_SCHEDULE, ...(sc.data() as Partial<Schedule>) };
+    for (const day of planDays(plan)) {
+      const ref = doc(db, 'tournaments', dayId(day));
+      if ((await getDoc(ref)).exists()) continue;
+      await createTournament(plan.name, plan.format, plan.teams, { daily: true, day, time: plan.time, max: plan.max, min: plan.min, tables: plan.tables });
+    }
+  })().finally(() => { ensuring = null; lastRun = Date.now(); }));
+}
 
 /** Hvem som får spille: de som har sjekket inn, i den rekkefølgen de sjekket inn, opp til taket. */
 export function seated(t: Pick<Tournament, 'max' | 'teams'>, entries: Entry[]): Entry[] {
@@ -188,7 +286,7 @@ export function seated(t: Pick<Tournament, 'max' | 'teams'>, entries: Entry[]): 
 /**
  * Trekk og start. Bare de som har sjekket inn, er med. Rangeringen hentes fra tidligere kamper, ellers fra nivået de oppga.
  * Lag settes sammen jevnt (venner holdes sammen), og første runde i utslag går mellom dem som er nærmest hverandre.
- * En daglig turnering åpner påmeldingen til neste dag i samme operasjon.
+ * Kampene settes på de ledige bordene, og påmeldingen holdes åpen de neste dagene etter ukeplanen.
  */
 export async function start(tid: string) {
   const snap = await getDoc(tRef(tid)); const t = snap.data() as Tournament;
@@ -202,18 +300,9 @@ export async function start(tid: string) {
   let entrants: Entrant[] = t.teams ? balancedTeams(su) : su.map(s => ({ id: s.id, name: s.name, members: [s.id], r: s.r }));
   entrants = t.format === 'knockout' ? byStrength(entrants) : shuffle(entrants);
   if (entrants.length < 2) throw new Error(t.teams ? 'Need at least three checked in to make two teams' : 'Need at least two checked in to play');
-  const b = writeBatch(db);
-  b.update(tRef(tid), { status: 'live', entrants, seeds, ...draw(t.format, entrants), startedAt: Date.now() });
-  if (t.daily) {
-    const today = samuiDay(), from = t.day && t.day > today ? t.day : today;
-    const next = samuiDay(Date.parse(from + 'T00:00:00Z') - 7 * 3600e3, 1);
-    const ref = doc(db, 'tournaments', 'd' + next.replace(/-/g, ''));
-    if (!(await getDoc(ref)).exists()) {
-      const n: Tournament = { name: t.name, format: t.format, teams: t.teams, status: 'signup', createdAt: Date.now() + 1, entrants: [], matches: [], max: t.max ?? DEFAULT_MAX, daily: true, day: next, time: t.time ?? '20:00' };
-      b.set(ref, n); b.set(doc(db, 'tournaments', ref.id, 'secret', 'code'), { code: newCode() });
-    }
-  }
-  await b.commit();
+  const drawn = draw(t.format, entrants);
+  await updateDoc(tRef(tid), { status: 'live', entrants, seeds, ...drawn, matches: assignTables({ matches: drawn.matches, tables: t.tables ?? DEFAULT_TABLES }), startedAt: Date.now() });
+  await ensureUpcoming().catch(e => console.warn(e));
 }
 
 /** Avgjør en kamp: oppdaterer kampoppsettet, rangering og månedstabell i én transaksjon. */
@@ -236,6 +325,7 @@ export async function decide(tid: string, matchId: string, winner: string) {
     let next = setWinner(t, matchId, winner);
     const champ = finished(next);
     if (champ) next = { ...next, status: 'done', champion: champ };
+    else next = { ...next, matches: assignTables({ matches: next.matches, tables: t.tables ?? 1 }) };
     const month = monthKey();
     ps.forEach((p, i) => {
       if (!p.exists()) return;

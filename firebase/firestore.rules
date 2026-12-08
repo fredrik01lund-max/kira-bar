@@ -8,6 +8,13 @@ service cloud.firestore {
     function me(uid) { return signedIn() && request.auth.uid == uid; }
     function host() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
     function okName(n) { return n is string && n.size() >= 1 && n.size() <= 20; }
+    function okLevel(d) { return d.get('level', 2) is int && d.get('level', 2) >= 1 && d.get('level', 2) <= 4; }
+
+    // Ukeplanen til Pim. Alle kan lese den (gjestene ser hvilke dager det spilles).
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if host();
+    }
 
     match /admins/{uid} {
       allow read: if me(uid);
@@ -17,11 +24,11 @@ service cloud.firestore {
     match /players/{uid} {
       allow read: if true;
       allow create: if host() || (me(uid)
-        && request.resource.data.keys().hasOnly(['name', 'createdAt'])
-        && okName(request.resource.data.name));
+        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'level'])
+        && okName(request.resource.data.name) && okLevel(request.resource.data));
       allow update: if host() || (me(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
-        && okName(request.resource.data.name));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'level'])
+        && okName(request.resource.data.name) && okLevel(request.resource.data));
       allow delete: if host() || me(uid);
     }
 
@@ -38,8 +45,7 @@ service cloud.firestore {
       function open() { return get(/databases/$(db)/documents/tournaments/$(tid)).data.status == 'signup'; }
       // Nivået spilleren oppgir selv (1 til 4) og hvem de vil på lag med.
       function okEntry(d) {
-        return okName(d.name)
-          && d.get('level', 2) is int && d.get('level', 2) >= 1 && d.get('level', 2) <= 4
+        return okName(d.name) && okLevel(d)
           && d.get('mate', '') is string && d.get('mate', '').size() <= 40;
       }
 
