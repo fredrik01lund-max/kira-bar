@@ -656,18 +656,53 @@ async function hostHome() {
   const isHost = await D.isHost();
   if (gen !== routeGen) return;
   if (!isHost) {
-    paint = () => render(`${top('Host')}<main class="wrap">
-      ${D.hostEmail() ? `<div class="card"><strong>This account is not a host</strong><p class="muted">Signed in as ${esc(D.hostEmail())}. Only the owner can make an account a host.</p><button class="btn quiet" data-act="out">Sign out</button></div>` : ui.sent ? `
-        <div class="card"><strong>Check your email</strong><p class="muted">We sent a sign-in link to ${esc(ui.sent)}. Open it on this phone.</p></div>` : `
-        <form class="card" data-act="link"><h1 class="card-title">Host sign-in</h1>
+    ui.htab = 'in';
+    paint = () => {
+      const email = D.hostEmail();
+      const body = email && !D.emailVerified() ? `
+        <div class="card"><strong>Confirm your email</strong>
+          <p class="muted">We sent a link to ${esc(email)}. Open it, then come back here and tap Continue. Check spam if it does not show up.</p>
+          ${errBox()}${ui.resent ? '<p class="muted small">Sent again.</p>' : ''}
+          <button class="btn" data-act="cont">Continue</button>
+          <div class="row-links"><button type="button" class="linkish dark" data-act="resend">Send the link again</button><button type="button" class="linkish dark" data-act="out">Sign out</button></div></div>`
+        : email ? `<div class="card"><strong>This account is not a host</strong><p class="muted">Signed in as ${esc(email)}. Only the owner can make an account a host.</p>${errBox()}<button class="btn quiet" data-act="cont">Check again</button><button class="btn quiet" data-act="out">Sign out</button></div>`
+        : `<form class="card" data-act="${ui.htab}"><h1 class="card-title">${ui.htab === 'make' ? 'Make your host account' : 'Host sign-in'}</h1>
           <label class="label" for="email">Email</label>
           <input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-          <p class="muted small">You get a link by email. No password.</p>${errBox()}
-          <button class="btn" type="submit">Send link</button></form>`}
-      </main>`);
+          <label class="label" for="hpw">Password</label>
+          <input id="hpw" type="password" minlength="6" autocomplete="${ui.htab === 'make' ? 'new-password' : 'current-password'}" required>
+          <p class="muted small">${ui.htab === 'make' ? 'First time only. Use the email the owner put on the host list, and a password of at least 6 characters. You get one email to confirm it.' : 'This phone remembers you until you sign out.'}</p>
+          ${ui.sentReset ? '<p class="muted small">If there is an account with that email, a link to set the password is on its way. Check spam too.</p>' : ''}
+          ${errBox()}<button class="btn" type="submit">${ui.htab === 'make' ? 'Make my account' : 'Sign in'}</button>
+          <div class="row-links"><button type="button" class="linkish dark" data-act="htab">${ui.htab === 'make' ? 'I already have an account' : 'First time here? Make your account'}</button>
+          ${ui.htab === 'in' ? '<button type="button" class="linkish dark" data-act="reset">Set or forgot password</button>' : ''}</div></form>`;
+      render(`${top('Host')}<main class="wrap">${body}</main>`);
+    };
     paint();
-    root.onsubmit = async e => { e.preventDefault(); const v = val('email').trim(); ui.err = ''; try { await D.sendHostLink(v); ui.sent = v; } catch (x) { return fail(x); } paint(); };
-    root.onclick = async e => { if ((e.target as HTMLElement).closest('[data-act="out"]')) { await D.hostSignOut(); route(); } };
+    root.onsubmit = async e => {
+      e.preventDefault(); ui.err = ''; ui.sentReset = false;
+      const act = (e.target as HTMLElement).dataset.act, m = val('email').trim(), pw = val('hpw');
+      const btn = (e.target as HTMLElement).querySelector<HTMLButtonElement>('button[type=submit]');
+      if (btn) { btn.disabled = true; btn.textContent = 'One moment'; }
+      try { if (act === 'make') await D.makeHostAccount(m, pw); else await D.signInAccount(m, pw); } catch (x) { return fail(x); }
+      route();
+    };
+    root.onclick = async e => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'htab') { ui.err = ''; ui.sentReset = false; ui.htab = ui.htab === 'make' ? 'in' : 'make'; paint(); }
+      if (act === 'reset') {
+        const m = val('email').trim(); if (!m) { ui.err = 'Type your email first.'; return paint(); }
+        try { await D.resetPassword(m); ui.err = ''; ui.sentReset = true; paint(); } catch (x) { fail(x); }
+      }
+      if (act === 'resend') { try { await D.resendVerify(); ui.err = ''; ui.resent = true; paint(); } catch (x) { fail(x); } }
+      if (act === 'cont') {
+        try { await D.refreshAccount(); } catch (x) { return fail(x); }
+        if (!D.emailVerified()) { ui.err = 'The email is not confirmed yet. Open the link in the email first.'; return paint(); }
+        route();
+      }
+      if (act === 'out') { await D.hostSignOut(); route(); }
+    };
     return;
   }
   D.ensureUpcoming().catch(e => console.warn(e));

@@ -1,12 +1,12 @@
 /**
  * Kira Pool Nights mot Firebase-prosjektet kira-pool-samui.
- * Spillere logges inn anonymt (telefonen husker dem). Verten (Pim) logger inn med en lenke på e-post
+ * Spillere logges inn anonymt (telefonen husker dem). Verten (Pim) logger inn med e-post og passord
  * og står i /admins/{uid}. Rangering og statistikk skrives bare fra vertens telefon (reglene krever det).
  */
 import { initializeApp } from 'firebase/app';
 import {
   getAuth, onAuthStateChanged, signInAnonymously, sendSignInLinkToEmail, isSignInWithEmailLink,
-  signInWithEmailLink, signOut, linkWithCredential, EmailAuthProvider, signInWithEmailAndPassword, sendPasswordResetEmail, type User,
+  signInWithEmailLink, signOut, linkWithCredential, EmailAuthProvider, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, type User,
 } from 'firebase/auth';
 import {
   getFirestore, doc, collection, getDoc, getDocs, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot,
@@ -93,6 +93,28 @@ export async function isHost(): Promise<boolean> {
   }, () => false));
   return hostCache.get(u.uid)!;
 }
+
+// ---------- vert med e-post og passord ----------
+// Pim og eieren logger inn med passord, så de slipper innloggingslenker (bare fem om dagen på gratisplanen).
+// En ny vertskonto må bekrefte e-posten først; reglene slipper bare bekreftede e-poster på vertslista inn.
+const hostBack = () => ({ url: location.origin + '/pool/#/host' });
+/** Lager vertskonto og sender en lenke for å bekrefte e-posten. */
+export async function makeHostAccount(email: string, password: string) {
+  await createAccount(email, password);
+  const u = await me();
+  try { await sendEmailVerification(u, hostBack()); } catch (e) { throw new Error(authMsg(e)); }
+}
+export async function resendVerify() {
+  const u = await me();
+  try { await sendEmailVerification(u, hostBack()); } catch (e) { throw new Error(authMsg(e)); }
+}
+/** Henter kontoen på nytt etter at e-posten er bekreftet, så reglene ser det. */
+export async function refreshAccount() {
+  const u = await me();
+  await u.reload(); await u.getIdToken(true);
+  user = auth.currentUser ?? u; ready = Promise.resolve(user); hostCache.clear();
+}
+export const emailVerified = () => !!user && !user.isAnonymous && !!user.emailVerified;
 
 const EMAIL_KEY = 'kira-pool-host-email';
 export async function sendHostLink(email: string) {
