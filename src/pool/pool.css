@@ -246,3 +246,9 @@ body.tv .overlay-in strong { font-size: 4vh; }
 .codebox form { display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
 select.pill.team { max-width: 46%; padding-right: 8px; }
 .tvcard.lastcall { box-shadow: inset 0 0 0 3px #e6b422; }
+
+/* Påminnelse i kalenderen rett etter påmelding */
+.remind{display:grid;gap:10px;margin-top:10px}
+.remind .btn{width:100%;text-align:center}
+.remind .linkish{justify-self:center}
+.remind p{margin:0}

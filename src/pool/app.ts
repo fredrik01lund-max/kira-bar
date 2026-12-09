@@ -68,21 +68,45 @@ function dayStatus(t: D.T, entries: D.Entry[]): { cls: string; text: string } {
   return need ? { cls: 'need', text: `${n} signed up, ${need} more needed` } : { cls: 'on', text: `Game on, ${n} signed up` };
 }
 
-/** Kalenderfil for kvelden, med påminnelse en time før. Gir en ekte varsling på telefonen uten at vi trenger en tjener. */
-function icsHref(t: D.T): string {
-  const [h, m] = (t.time ?? '20:00').split(':').map(Number);
-  const start = Date.parse(t.day + 'T00:00:00Z') + ((h || 20) * 60 + (m || 0)) * 60e3 - 7 * 3600e3;
-  const f = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const txt = (s: string) => s.replace(/[\\,;]/g, c => '\\' + c);
-  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kira Bar//Pool Nights//EN', 'BEGIN:VEVENT',
-    `UID:${t.id}@kirabarrestaurant.com`, `DTSTAMP:${f(Date.now())}`, `DTSTART:${f(start)}`, `DTEND:${f(start + 3 * 3600e3)}`,
-    `SUMMARY:${txt('Pool at Kira: ' + t.name)}`, `LOCATION:${txt('Kira Bar & Restaurant, Bophut, Koh Samui')}`,
-    `DESCRIPTION:${txt('Check in at the bar with the code from Pim. ' + joinUrl(t.id))}`,
+/**
+ * Påminnelse uten konto: kvelden legges i telefonens egen kalender med varsel en time før.
+ * iPhone får kalenderfilen (Safari tilbyr å legge den til). Android får Google Kalender først, fordi
+ * Google Kalender-appen ikke åpner kalenderfiler; filen ligger der som reserve.
+ */
+const startUtc = (t: D.T) => { const [h, m] = (t.time ?? '20:00').split(':').map(Number); return Date.parse(t.day + 'T00:00:00Z') + ((h || 20) * 60 + (m || 0)) * 60e3 - 7 * 3600e3; };
+const calStamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const CAL_PLACE = 'Kira Bar & Restaurant, Bophut, Koh Samui';
+function icsText(t: D.T): string {
+  const start = startUtc(t), txt = (s: string) => s.replace(/[\\,;]/g, c => '\\' + c);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kira Bar//Pool Nights//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:${t.id}@kirabarrestaurant.com`, `DTSTAMP:${calStamp(Date.now())}`, `DTSTART:${calStamp(start)}`, `DTEND:${calStamp(start + 3 * 3600e3)}`,
+    `SUMMARY:${txt('Pool at Kira: ' + t.name)}`, `LOCATION:${txt(CAL_PLACE)}`,
+    `DESCRIPTION:${txt('Get the player code from Pim at the bar. ' + joinUrl(t.id))}`, `URL:${joinUrl(t.id)}`,
     'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${txt('Pool at Kira in one hour')}`, 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(body);
 }
-const calLink = (t: D.T, cls = 'btn small ghost-dark') => `<a class="${cls}" href="${icsHref(t)}" download="kira-pool-${t.day}.ics">Add to calendar</a>`;
+const googleCal = (t: D.T) => { const st = startUtc(t); return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+  action: 'TEMPLATE', text: 'Pool at Kira: ' + t.name, dates: `${calStamp(st)}/${calStamp(st + 3 * 3600e3)}`,
+  details: 'Get the player code from Pim at the bar. ' + joinUrl(t.id), location: CAL_PLACE }).toString(); };
+const isAndroid = /Android/i.test(navigator.userAgent);
+/** Kveldene knappene gjelder, så klikket finner riktig dag. */
+const calDays = new Map<string, D.T>();
+/** Stor påminnelsesknapp rett etter påmelding, eller en liten lenke i lister. */
+function calLink(t: D.T, cls = 'btn small ghost-dark', big = false): string {
+  calDays.set(t.id, t);
+  const file = `<button type="button" class="${big && !isAndroid ? 'btn' : cls}" data-cal="${t.id}">${big ? 'Remind me 1 hour before' : 'Add to calendar'}</button>`;
+  const google = `<a class="${big && isAndroid ? 'btn' : big ? 'linkish dark' : cls}" href="${esc(googleCal(t))}" target="_blank" rel="noopener">${big && isAndroid ? 'Remind me in Google Calendar' : 'Google Calendar'}</a>`;
+  if (!big) return isAndroid ? google : file;
+  return `<div class="remind">${isAndroid ? google + `<button type="button" class="linkish dark" data-cal="${t.id}">Other calendar app</button>` : file + google}
+    <p class="muted small">Your phone reminds you, even if you never open this page again. No account needed.</p></div>`;
+}
+/** Lager kalenderfilen ved trykk. En fil fra en ekte adresse (blob) virker bedre enn en data-lenke i Safari og Chrome. */
+root.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cal]'); const t = b && calDays.get(b.dataset.cal!); if (!t) return;
+  const url = URL.createObjectURL(new Blob([icsText(t)], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = `kira-pool-${t.day}.ics`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60e3);
+});
 
 /** Kort om hvordan kvelden går for seg. */
 const HOW = `<details class="how"><summary>How it works</summary><ol>
@@ -244,7 +268,8 @@ function home() {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return;
     if (b.dataset.act === 'quick') {
       ui.err = ''; b.setAttribute('disabled', '');
-      await D.join(b.dataset.id!, me.name, me.level).catch(fail);
+      // Til dagen etterpå, så gjesten ser påminnelsesknappen og laget sitt.
+      await D.join(b.dataset.id!, me.name, me.level).then(() => { location.hash = `#/t/${b.dataset.id}`; }, fail);
     }
   };
 }
@@ -326,7 +351,8 @@ function player(tid: string, withId: string) {
             : `Come to Kira before ${time}. ${(t.fee ?? DEFAULT_FEE) > 0 ? `When you order a drink or food, or pay ${t.fee ?? DEFAULT_FEE} baht, Pim gives you the player code.` : 'Pim gives you the player code at the bar.'} Busy until then? Come a few minutes before the start, that is fine.`}</p>
           ${onLine ? `<p class="muted small">${onLine}</p>` : ''}
           ${codeBox}
-          ${today && started ? '' : calLink(t)}</div>`;
+          </div>
+          ${today && started ? '' : `<div class="card"><strong class="card-title">Don't forget ${esc(today ? 'tonight' : when)}</strong>${calLink(t, '', true)}</div>`}`;
         }
         if (t.teams) body += teamCard(entries, mine, pairs, shareUrl());
         body += `<button class="btn quiet on-dark" data-act="leave">${mine.in ? 'Leave this day' : 'I cannot come after all'}</button>`;
