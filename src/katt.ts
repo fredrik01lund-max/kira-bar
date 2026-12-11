@@ -14,7 +14,7 @@ const CW = 220, CH = 200, ABOVE = 120; // lerretet: 120 px over kanten, 80 px un
 const INK = '#5a3828', WHITE = '#ffffff', SHADE = '#f8e1d8', EAR = '#f5a9a1', BLUSH = 'rgba(244,150,150,.55)';
 const PATCH = '#f2d2b6', TONGUE = '#ee8279', LW = 2.6;
 
-type Style = 'peek' | 'pop' | 'paws' | 'walk' | 'wave';
+type Style = 'peek' | 'pop' | 'paws' | 'walk' | 'wave' | 'hang';
 const STYLES: Style[] = ['peek', 'pop', 'paws', 'walk', 'wave'];
 
 interface Pose { rise: number; grab: number; grabR: number; slide: number; tilt: number; squash: number; open: number; wave: number; walk: number }
@@ -24,6 +24,7 @@ let target: Element | null = null, leaving = 0, shownAt = 0, catX = 0, anchorX =
 let rect: DOMRect | null = null, rad = 0, edge = 0, E = ABOVE;
 let down = false, round = false, ballR = 0, ballX = 0, ballY = 0, raf = 0, tapAt = -9;
 let style: Style = 'peek', lastStyle: Style | '' = '', side = 1, walkW = 85, only: Style | null = null;
+let queued: { el: Element; x: number; y: number } | null = null;
 let nextBlink = 0, nextMeow = 0, nextTwitch = 0, lookX = 0, lookY = 0;
 
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
@@ -89,9 +90,15 @@ function entrance(t: number): Pose {
       p.rise = easeBack(t / .32);
       p.grab = easeBack((t - .2) / .2);
       p.wave = ease((t - .3) / .15) * (1 - ease((t - 1.35) / .2));
-      p.grabR = easeBack((t - 1.5) / .25);
+      p.grabR = p.grab;
       p.open = bump(t, .85, .45);
       break;
+    case 'hang': { // Under toppknappene: holder i underkanten og slipper seg ned. Faller til armene er strake, fjærer litt opp, og gynger.
+      const tf = .32;
+      p.rise = t < tf ? (t / tf) * (t / tf) : 1 - .1 * Math.abs(Math.sin((t - tf) * 17)) * Math.exp(-(t - tf) * 7);
+      p.open = bump(t, .55, .35) * .8;
+      break;
+    }
   }
   return p;
 }
@@ -163,9 +170,10 @@ function drawBody() {
   for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * 8, 44, 6.5, 4, 0, 0, Math.PI * 2); inkFill(WHITE); }
 }
 
-function drawArm(x0: number, y0: number, x1: number, y1: number) {
+function drawArm(x0: number, y0: number, x1: number, y1: number, cx?: number, cy?: number) {
   ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+  ctx.beginPath(); ctx.moveTo(x0, y0);
+  if (cx === undefined || cy === undefined) ctx.lineTo(x1, y1); else ctx.quadraticCurveTo(cx, cy, x1, y1);
   ctx.strokeStyle = INK; ctx.lineWidth = 9 + 2 * LW; ctx.stroke();
   ctx.strokeStyle = WHITE; ctx.lineWidth = 9; ctx.stroke();
 }
@@ -185,10 +193,26 @@ function drawWavePaw(x: number, y: number, rot: number) {
   ctx.restore();
 }
 
+/** Et punkt i hodets egne koordinater (midt i hodet = 0, 0) gjort om til lerretets, med samme vipp og skalering som hodet. */
+function headPoint(lx: number, ly: number, hx: number, hy: number, tilt: number, sx: number, sy: number) {
+  const x = lx * sx, y = (ly - 26) * sy, c = Math.cos(tilt), s = Math.sin(tilt);
+  return { x: hx + x * c - y * s, y: hy + 26 + x * s + y * c };
+}
+
+/**
+ * Hvor en pote er på vei fra bak kanten, over den og ned på den. u 0: gjemt bak kanten, .5: over kanten, 1: ligger på kanten.
+ * Positiv avstand er inn bak knappen (nedover når katten er over, oppover når den henger under).
+ */
+function pawPath(px: number, u: number, dir: number) {
+  u = clamp01(u);
+  const off = (1 - u) * (1 - u) * 12 + 2 * u * (1 - u) * -30;
+  return { x: px, y: edgeY(px) + dir * (1 + off), behind: u < .5 };
+}
+
 function frame(now: number) {
   raf = 0;
   const t = (now - shownAt) / 1000;
-  if (target && !target.isConnected) target = null;
+  if (target && !target.isConnected) { target = null; queued = null; }
   if (target) {
     const r = target.getBoundingClientRect(); rect = r;
     rad = radiusOf(target, r.width);
@@ -202,18 +226,27 @@ function frame(now: number) {
     canvas.style.translate = `${catX - CW / 2}px ${edge - E}px`;
   }
   if (!rect) return;
+  const dir = down ? -1 : 1; // 1: katten er over kanten, -1: henger under
 
   const p = entrance(t);
   const gone = leaving ? (now - leaving) / 1000 : 0;
+  let pawsOn = true;
   if (leaving) {
-    const let_go = 1 - ease(gone / .1);
-    p.grab = Math.min(p.grab, let_go); p.grabR = Math.min(p.grabR, let_go); p.wave = 0;
-    if (style === 'walk') { p.slide = side * walkW * ease((gone - .05) / .3); p.walk = 1; }
-    else p.rise = Math.min(p.rise, 1 - ease((gone - .05) / .2));
+    p.wave = 0;
+    if (style === 'hang') {
+      // Klatrer opp bak knappen igjen; potene slipper først når kroppen er borte.
+      p.rise = Math.min(p.rise, 1 - ease(gone / .22));
+      pawsOn = gone < .22;
+    } else {
+      // Slipper kanten (potene går tilbake over kanten), og faller ned bak med tyngdekraft.
+      const letGo = 1 - ease(gone / .12);
+      p.grab = Math.min(p.grab, letGo); p.grabR = Math.min(p.grabR, letGo);
+      if (style === 'walk') { p.slide = side * walkW * ease((gone - .08) / .3); p.walk = 1; }
+      else { const f = clamp01((gone - .08) / .24); p.rise = Math.min(p.rise, 1 - f * f); }
+    }
   }
 
   // Øynene følger pekeren.
-  const dir = down ? -1 : 1; // 1: katten er over kanten
   const headPageY = edge - dir * 22;
   lookX += (clamp((mouseX - catX - p.slide) / 140, -1, 1) - lookX) * .15;
   lookY += (clamp((mouseY - headPageY) / 140, -1, 1) - lookY) * .15;
@@ -226,15 +259,43 @@ function frame(now: number) {
   const happy = bump((now - tapAt) / 1000, .3, .3);
   const open = Math.max(p.open, meow * .7, happy);
 
-  // Hvor hodet er: gjemt langt bak kanten, eller framme. Pluss pust, vagging og et lite hopp ved klikk.
-  const shown = down ? 33 : -22, hidden = down ? -66 : 64;
+  // Hodet: gjemt bak kanten eller framme, pluss vagging når den går og et lite hopp ved klikk.
+  const shown = down ? 31 : -22, hidden = down ? -66 : 64;
   const step = Math.sin(t * 15);
   let hy = hidden + (shown - hidden) * p.rise;
-  hy -= dir * (happy * 4 + Math.abs(step) * 3 * p.walk);
-  const hx = p.slide;
+  hy -= dir * (happy * (down ? 2 : 4) + Math.abs(step) * 3 * p.walk);
+  let hx = p.slide;
   const breathe = Math.sin(now / 520);
   const sy = 1 + p.squash + .02 * breathe, sx = 1 - p.squash * .6 - .015 * breathe;
-  const tilt = p.tilt + step * .09 * p.walk + happy * .06;
+  let tilt = p.tilt + step * .09 * p.walk + happy * .06 * dir;
+  if (down) {
+    // Henger i potene: svinger som en pendel rundt grepet, svinget dør ut, og den gynger svakt etterpå.
+    const a = .1 * Math.sin((t - .32) * 6.2) * Math.exp(-Math.max(0, t - .32) * 1.6) * (t > .32 ? 1 : 0) + .03 * Math.sin(now / 1100);
+    hx = -hy * Math.sin(a); hy = hy * Math.cos(a); tilt += a;
+  }
+
+  // Potene: venstre og høyre. Holder i kanten, er på vei over den, eller (høyre) vinker.
+  const paws: { x: number; y: number; behind: boolean; rot: number; k: number; wave: boolean }[] = [];
+  const arms: { x0: number; y0: number; x1: number; y1: number; c?: { x: number; y: number } }[] = [];
+  for (const s of [-1, 1]) {
+    const g = s < 0 ? p.grab : p.grabR;
+    // Skuldrene sitter der hodet møter kroppen. Henger den, går armene ut rundt kinnene og opp til kanten.
+    const shoulder = headPoint(s * (down || (s > 0 && p.wave > .01) ? 17 : 13), down ? 24 : 22, hx, hy, tilt, sx, sy);
+    const reach = down ? 33 : 18.5;
+    let pos = pawPath(hx * (down ? 0 : 1) + s * reach, down ? 1 : g, dir);
+    if (!pawsOn || (!down && g < .02)) continue;
+    let wave = false;
+    if (s > 0 && p.wave > .01 && !down) {
+      // Vinker: armen dreier rundt skuldra, og poten går jevnt mellom kanten og vinkestillingen.
+      const th = .95 + Math.sin(t * 15) * .3, L = 34, w = p.wave;
+      const wx = shoulder.x + L * Math.sin(th), wy = shoulder.y - L * Math.cos(th);
+      pos = { x: pos.x + (wx - pos.x) * w, y: pos.y + (wy - pos.y) * w, behind: false };
+      wave = w > .5;
+    }
+    const rot = round && !wave ? Math.atan2(pos.x - ballX, Math.sqrt(Math.max(1, ballR * ballR - (pos.x - ballX) ** 2))) : 0;
+    paws.push({ ...pos, rot, k: .75 + .25 * clamp01(down ? 1 : g), wave });
+    arms.push({ x0: shoulder.x, y0: shoulder.y, x1: pos.x, y1: pos.y + dir * 4, c: down ? headPoint(s * 41, 4, hx, hy, tilt, sx, sy) : undefined });
+  }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, CW, CH);
@@ -250,59 +311,59 @@ function frame(now: number) {
   if (round) ctx.arc(ballX, ballY, ballR, 0, Math.PI * 2);
   else ctx.roundRect(rect.left - catX, rect.top - edge, rect.width, rect.height, Math.min(rad, rect.width / 2, rect.height / 2));
   ctx.clip('evenodd');
-  ctx.translate(hx, hy + 26); ctx.rotate(tilt); ctx.scale(sx, sy); ctx.translate(0, -26);
-  drawBody();
-  drawHead(happy, blink, open, twitch);
+  const headTransform = () => { ctx.translate(hx, hy + 26); ctx.rotate(tilt); ctx.scale(sx, sy); ctx.translate(0, -26); };
+  ctx.save(); headTransform(); drawBody(); ctx.restore();
+  // Armene går fra skuldrene, bak hodet, til potene.
+  for (const a of arms) drawArm(a.x0, a.y0, a.x1, a.y1, a.c?.x, a.c?.y);
+  for (const q of paws) if (q.behind) drawPaw(q.x, q.y, q.rot, q.k, down);
+  ctx.save(); headTransform(); drawHead(happy, blink, open, twitch); ctx.restore();
   ctx.restore();
 
-  // Foran: armer og poter på kanten.
-  for (const s of [-1, 1]) {
-    const g = s < 0 ? p.grab : p.grabR;
-    if (s > 0 && p.wave > .02 && !down) {
-      const w = p.wave, osc = Math.sin(t * 16) * .45;
-      const px = hx + 27 + 6 * w + osc * 3 * w, py = hy + 18 - 20 * w;
-      drawArm(hx + 22, hy + 16, px, py + 3);
-      drawWavePaw(px, py, osc * w);
-      continue;
-    }
-    if (g < .05) continue;
-    const px = hx + s * 18.5;
-    const ey = edgeY(px);
-    const py = ey + dir * (1 - 12 * (1 - g));
-    // Henger den under knappen, går armene fra hodet opp til potene.
-    if (down) drawArm(hx + s * 16 * sx, hy - 18 * sy, px, py + 5);
-    const rot = round ? Math.atan2(px - ballX, Math.sqrt(Math.max(1, ballR * ballR - (px - ballX) ** 2))) : 0;
-    drawPaw(px, py, rot, .6 + .4 * clamp01(g), down);
+  // Foran: potene som ligger på kanten eller vinker.
+  for (const q of paws) {
+    if (q.behind) continue;
+    if (q.wave) drawWavePaw(q.x, q.y, Math.sin(t * 15) * .3); else drawPaw(q.x, q.y, q.rot, q.k, down);
   }
 
-  if (leaving && gone > .42) { canvas.style.visibility = 'hidden'; leaving = 0; target = null; rect = null; return; }
+  if (leaving && gone > .4) {
+    canvas.style.visibility = 'hidden'; leaving = 0; target = null; rect = null;
+    if (queued) { const n = queued; queued = null; start(n.el, n.x, n.y); }
+    return;
+  }
   raf = requestAnimationFrame(frame);
 }
 
 function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
-export function show(el: Element, x: number, y: number) {
-  if (!canvas) build();
-  mouseX = x; mouseY = y;
-  if (el === target && !leaving) return;
+function start(el: Element, x: number, y: number) {
   target = el; leaving = 0;
   const r = el.getBoundingClientRect();
   const rd = radiusOf(el, r.width);
   const isRound = rd >= r.width * .45 && Math.abs(r.width - r.height) < 4;
   const isDown = !isRound && r.top < 70;
-  // Inn fra siden bare bak brede knapper (ellers ville den gå i lufta), og ikke vinke når den henger under en knapp.
+  // Inn fra siden bare bak brede knapper (ellers ville den gå i lufta). Under toppknappene henger den alltid.
   const wide = !isRound && r.width >= 150;
   walkW = Math.min(85, r.width / 2 - 14);
-  const pick = only ? [only] : STYLES.filter(s => s !== lastStyle && (s !== 'walk' || wide) && (s !== 'wave' || !isDown));
-  style = pick[Math.floor(Math.random() * pick.length)] || 'pop';
-  lastStyle = style;
+  const pick = only ? [only] : STYLES.filter(s => s !== lastStyle && (s !== 'walk' || wide));
+  style = isDown ? 'hang' : pick[Math.floor(Math.random() * pick.length)] || 'pop';
+  if (!isDown) lastStyle = style;
   side = x < r.left + r.width / 2 ? -1 : 1;
-  shownAt = performance.now(); anchorX = x; lookX = 0; lookY = 0;
+  shownAt = performance.now(); anchorX = x; mouseX = x; mouseY = y; lookX = 0; lookY = 0;
   canvas.style.visibility = 'visible';
   kick();
 }
 
+export function show(el: Element, x: number, y: number) {
+  if (!canvas) build();
+  mouseX = x; mouseY = y;
+  if (el === target && !leaving) return;
+  // Er katten framme et annet sted, går den først bort derfra, så kommer den fram her.
+  if (target && el !== target) { queued = { el, x, y }; if (!leaving) leaving = performance.now(); kick(); return; }
+  start(el, x, y);
+}
+
 export function hide() {
+  queued = null;
   if (!target || leaving) return;
   leaving = performance.now();
   kick();
