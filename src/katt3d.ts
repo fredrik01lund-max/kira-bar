@@ -13,19 +13,25 @@ import {
  * Det som ligger bak, gjemmes av en usynlig kopi av knappen eller kula (skriver bare dybde, ingen farge) i samme plan som siden.
  * Enheter: CSS-piksler. Kanten katten holder i ligger på y = 0; bak siden er z < 0, foran er z > 0.
  *
- * Pelsen er et mykt materiale med «sheen» (fløyelsglans) og et svakt bakgrunnslys rundt kanten, så den ser myk ut og ikke flat.
+ * Katten kommer fram på en av fem måter (titter, spretter, potene først, sniker seg inn fra siden, våkner), aldri samme to
+ * ganger på rad. Øynene følger pekeren; hodet snur seg bare litt, så den aldri ser nedover og sur ut.
  */
 
 const CW = 220, ABOVE = 120, CH = 200; // lerretet: 120 px over kanten, 80 px under
-const LINE = 0xb3bdcb;
+const LINE = 0xb3bdcb, HEAD_Y = 27;
+
+type Style = 'peek' | 'pop' | 'paws' | 'slide' | 'sleepy';
+const STYLES: Style[] = ['peek', 'pop', 'paws', 'slide', 'sleepy'];
 
 let renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera, canvas: HTMLCanvasElement;
-let cat: Group, head: Group, eyes: Group, ears: Group[], tail: Group;
+let cat: Group, head: Group, eyes: Group, happyEyes: Group, pupils: Group[] = [], ears: Group[], tail: Group;
 let arms: { arm: Mesh; paw: Group; shadow: Mesh; side: number }[] = [];
 let occluder: Mesh | null = null, occKey = '';
 const back = new Plane(new Vector3(0, 1, 0), 0); // gjemmer det av katten som er under kanten bak siden
 let target: Element | null = null, leaving = 0, shownAt = 0, catX = 0, anchorX = 0, mouseX = 0, mouseY = 0;
-let down = false, round = false, ballR = 0, raf = 0, tapAt = -9, nextBlink = 0, nextTwitch = 0;
+let down = false, round = false, ballR = 0, anchorBallX = 0, raf = 0, tapAt = -9;
+let style: Style = 'peek', lastStyle: Style | '' = '', side = 1, slideW = 85;
+let nextBlink = 0, nextTwitch = 0, nextTilt = 0, tiltDir = 1, slowBlinkAt = -9;
 let lookX = 0, lookY = 0;
 
 const planes = (clip: boolean) => (clip ? [back] : []);
@@ -34,6 +40,7 @@ function fur(clip: boolean, color = 0xfdfdff) {
   return new MeshPhysicalMaterial({ color, roughness: .92, metalness: 0, sheen: 1, sheenRoughness: .55, sheenColor: 0xffffff, clippingPlanes: planes(clip) });
 }
 function soft(color: number, clip: boolean, roughness = .7) { return new MeshStandardMaterial({ color, roughness, clippingPlanes: planes(clip) }); }
+function flat(color: number, clip = true) { return new MeshBasicMaterial({ color, clippingPlanes: planes(clip) }); }
 function outline(clip: boolean) { return new MeshBasicMaterial({ color: LINE, side: BackSide, clippingPlanes: planes(clip) }); }
 
 /** En del med tynn grå kant rundt (en litt større kopi med baksida ut), så katten synes også mot lys bakgrunn. */
@@ -45,6 +52,8 @@ function part(geo: BufferGeometry, mat: Material, clip: boolean, line = 1.035) {
   return g;
 }
 const ball = (r: number, w = 40, h = 28) => new SphereGeometry(r, w, h);
+const tube = (pts: number[][], r: number, mat: Material) =>
+  new Mesh(new TubeGeometry(new CatmullRomCurve3(pts.map(p => new Vector3(p[0], p[1], p[2]))), 32, r, 8), mat);
 
 function build() {
   canvas = document.createElement('canvas');
@@ -68,67 +77,61 @@ function build() {
 
   // Kropp og svans står bak siden.
   const body = part(ball(21, 32, 24), fur(true), true);
-  body.scale.set(1.25, 1, 1); body.position.set(0, -4, -40); cat.add(body);
-  tail = new Group(); tail.position.set(16, -2, -46); cat.add(tail);
+  body.scale.set(1.2, 1.05, 1); body.position.set(0, 0, -40); cat.add(body);
+  tail = new Group(); tail.position.set(15, 2, -46); cat.add(tail);
   const tailCurve = new CatmullRomCurve3([
     new Vector3(0, 0, 0), new Vector3(12, 8, -2), new Vector3(19, 22, -3), new Vector3(16, 34, -3), new Vector3(9, 39, -3),
   ]);
-  tail.add(part(new TubeGeometry(tailCurve, 48, 3.6, 14), fur(true), true, 0));
+  tail.add(new Mesh(new TubeGeometry(tailCurve, 48, 3.6, 14), fur(true)));
   const tip = new Mesh(ball(3.6, 16, 12), fur(true)); tip.position.copy(tailCurve.getPoint(1)); tail.add(tip);
 
-  head = new Group(); head.position.set(0, 22, -28); cat.add(head);
+  // Hodet: rundt og litt bredere enn høyt. Øyne store og lavt i ansiktet, liten nese og liten munn rett under.
+  head = new Group(); head.position.set(0, HEAD_Y, -28); cat.add(head);
   const skull = part(ball(24, 56, 40), fur(true), true, 1.03);
-  skull.scale.set(1.13, .95, .9); head.add(skull);
-  // Lubne kinn og snute gir et rundere, søtere ansikt.
-  for (const s of [-1, 1]) {
-    const cheek = part(ball(11, 32, 24), fur(true), true, 0);
-    cheek.scale.set(1.15, .8, .8); cheek.position.set(s * 15.5, -7.5, 7); head.add(cheek);
-    const pad = part(ball(4.8, 24, 18), fur(true), true, 0);
-    pad.scale.set(1, .8, .75); pad.position.set(s * 3.9, -6.4, 18.6); head.add(pad);
-  }
-  // Tre små dotter på hodet.
-  for (const [x, r, h] of [[-3.5, .32, 4.5], [0, 0, 5.5], [3.5, -.32, 4.5]] as const) {
-    const tuft = new Mesh(new ConeGeometry(2.2, h, 16), fur(true)); tuft.position.set(x, 23, 4); tuft.rotation.set(-.35, 0, r); head.add(tuft);
-  }
+  skull.scale.set(1.12, .96, .9); head.add(skull);
+  const muzzle = part(ball(6.2, 32, 24), fur(true), true, 0);
+  muzzle.scale.set(1.35, .78, .62); muzzle.position.set(0, -7.4, 18.2); head.add(muzzle);
 
   ears = [-1, 1].map(s => {
-    const e = new Group(); e.position.set(s * 15.5, 17, -2); e.rotation.z = -s * .38;
+    const e = new Group(); e.position.set(s * 15, 17.5, -2); e.rotation.z = -s * .36;
     const outer = part(new ConeGeometry(9.5, 17, 40), fur(true), true, 1.06);
     const inner = new Mesh(new ConeGeometry(5.8, 11.5, 32), soft(0xffb3c7, true, .55)); inner.position.set(0, -1.4, 3.6); inner.scale.z = .45;
-    const fluff = new Mesh(new ConeGeometry(2.2, 7, 12), fur(true)); fluff.position.set(-s * 1.2, -3.5, 5.6); fluff.rotation.z = s * .5;
-    e.add(outer, inner, fluff); head.add(e);
+    e.add(outer, inner); head.add(e);
     return e;
   });
 
-  // Store blå øyne: blå iris, mørk pupill, to lysprikker. Blanke, så nøkkellyset gir en glans.
+  // Øyne: stor mørk pupill med smal blå ring og to lysprikker. Pupillen flytter seg mot pekeren, lysprikkene står stille.
   eyes = new Group(); head.add(eyes);
   for (const s of [-1, 1]) {
-    const eye = new Group(); eye.position.set(s * 9.8, 2.6, 18.6); eyes.add(eye);
-    const iris = new Mesh(ball(4.7, 40, 30), new MeshPhysicalMaterial({ color: 0x4f8fd8, roughness: .25, clearcoat: 1, clearcoatRoughness: .08, clippingPlanes: [back] }));
-    iris.scale.set(1, 1.2, .55);
-    const pupil = new Mesh(ball(3.3, 32, 24), new MeshPhysicalMaterial({ color: 0x141824, roughness: .3, clearcoat: 1, clearcoatRoughness: .05, clippingPlanes: [back] }));
-    pupil.scale.set(.95, 1.18, .55); pupil.position.set(0, -.2, .9);
-    const big = new Mesh(ball(1.45, 16, 12), new MeshBasicMaterial({ color: 0xffffff, clippingPlanes: [back] })); big.position.set(1.5, 2, 3.1);
-    const small = new Mesh(ball(.7, 12, 10), new MeshBasicMaterial({ color: 0xffffff, clippingPlanes: [back] })); small.position.set(-1.3, -1.8, 3);
+    const eye = new Group(); eye.position.set(s * 8.4, .6, 19.2); eyes.add(eye);
+    const iris = new Mesh(ball(5.3, 40, 30), new MeshPhysicalMaterial({ color: 0x5c9fe6, roughness: .3, clearcoat: 1, clearcoatRoughness: .06, clippingPlanes: [back] }));
+    iris.scale.set(1, 1.12, .5);
+    const pupil = new Group();
+    const dark = new Mesh(ball(4.2, 32, 24), new MeshPhysicalMaterial({ color: 0x131722, roughness: .3, clearcoat: 1, clearcoatRoughness: .05, clippingPlanes: [back] }));
+    dark.scale.set(.95, 1.08, .5); dark.position.z = .9; pupil.add(dark);
+    pupils.push(pupil);
+    const big = new Mesh(ball(1.75, 16, 12), flat(0xffffff)); big.position.set(1.7, 2.2, 3.2);
+    const small = new Mesh(ball(.8, 12, 10), flat(0xffffff)); small.position.set(-1.6, -2.1, 3.1);
     eye.add(iris, pupil, big, small);
   }
-  const nose = new Mesh(ball(2.1, 24, 16), soft(0xff8fab, true, .35));
-  nose.scale.set(1.4, .85, .75); nose.position.set(0, -3.2, 21.4); head.add(nose);
-  const mouth = new Mesh(new TubeGeometry(new CatmullRomCurve3([
-    new Vector3(-4, -7.2, 21.3), new Vector3(-2, -8.6, 21.9), new Vector3(0, -7.1, 22.2), new Vector3(2, -8.6, 21.9), new Vector3(4, -7.2, 21.3),
-  ]), 32, .42, 8), new MeshBasicMaterial({ color: 0x8a6472, clippingPlanes: [back] }));
-  head.add(mouth);
+  // Fornøyde øyne (^ ^) når man klikker.
+  happyEyes = new Group(); happyEyes.visible = false; head.add(happyEyes);
+  for (const s of [-1, 1]) happyEyes.add(tube([[s * 8.4 - 4.2, -.4, 21], [s * 8.4, 3.4, 21.8], [s * 8.4 + 4.2, -.4, 21]], .9, flat(0x2a2f3c)));
+
+  const nose = new Mesh(ball(1.8, 24, 16), soft(0xff8fab, true, .35));
+  nose.scale.set(1.35, .85, .75); nose.position.set(0, -4.6, 22); head.add(nose);
+  head.add(tube([[-3.3, -6.9, 21.7], [-1.6, -8.1, 22.1], [0, -6.8, 22.3], [1.6, -8.1, 22.1], [3.3, -6.9, 21.7]], .4, flat(0x8a6472)));
   for (const s of [-1, 1]) {
-    const blush = new Mesh(new CircleGeometry(3.6, 32), new MeshBasicMaterial({ color: 0xff9fb8, transparent: true, opacity: .45, depthWrite: false, clippingPlanes: [back] }));
-    blush.scale.set(1.25, .7, 1); blush.position.set(s * 16, -5, 15.6); blush.rotation.y = s * .55; head.add(blush);
+    const blush = new Mesh(new CircleGeometry(3.4, 32), new MeshBasicMaterial({ color: 0xff9fb8, transparent: true, opacity: .42, depthWrite: false, clippingPlanes: [back] }));
+    blush.scale.set(1.3, .7, 1); blush.position.set(s * 14.6, -4.2, 16.8); blush.rotation.y = s * .5; head.add(blush);
   }
   const w = new BufferGeometry();
   w.setAttribute('position', new Float32BufferAttribute([
-    -8, -6, 20, -30, -3, 15, -8, -7.5, 20, -30, -10, 15, 8, -6, 20, 30, -3, 15, 8, -7.5, 20, 30, -10, 15,
+    -9, -6, 19.5, -29, -3.5, 15, -9, -7.6, 19.5, -28, -10, 15, 9, -6, 19.5, 29, -3.5, 15, 9, -7.6, 19.5, 28, -10, 15,
   ], 3));
-  head.add(new LineSegments(w, new LineBasicMaterial({ color: 0xc3cbd6, transparent: true, opacity: .9, clippingPlanes: [back] })));
+  head.add(new LineSegments(w, new LineBasicMaterial({ color: 0xc3cbd6, transparent: true, opacity: .85, clippingPlanes: [back] })));
 
-  // Armer og poter: armen går fra skuldra bak siden, over kanten, og poten ligger foran på kanten med tærne over.
+  // Armer og poter ligger rett i scenen (ikke i katten), så potene kan holde i kanten mens kroppen beveger seg.
   for (const s of [-1, 1]) {
     const arm = new Mesh(new CapsuleGeometry(5.4, 20, 12, 24), fur(false));
     const armLine = new Mesh(arm.geometry, outline(false)); armLine.scale.setScalar(1.06); arm.add(armLine);
@@ -144,7 +147,7 @@ function build() {
     // Myk skygge på knappen rett under poten.
     const shadow = new Mesh(new CircleGeometry(8, 32), new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
     shadow.scale.set(1.25, .42, 1); shadow.renderOrder = 1;
-    cat.add(arm, paw, shadow);
+    scene.add(arm, paw, shadow);
     arms.push({ arm, paw, shadow, side: s });
   }
 }
@@ -171,17 +174,48 @@ function shapeOccluder(r: DOMRect, rad: number) {
   scene.add(occluder);
 }
 
-const easeBack = (t: number) => { const c = 1.9; t = Math.min(Math.max(t, 0), 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
-const ease = (t: number) => { t = Math.min(Math.max(t, 0), 1); return t * t * (3 - 2 * t); };
-const up = new Vector3(0, 1, 0), q = new Quaternion(), a = new Vector3(), b = new Vector3();
+const clamp01 = (t: number) => Math.min(Math.max(t, 0), 1);
+const easeBack = (t: number, c = 1.9) => { t = clamp01(t) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
+const ease = (t: number) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
+const bump = (t: number, at: number, w: number) => Math.max(0, 1 - Math.abs(t - at) / w);
+const up = new Vector3(0, 1, 0), q = new Quaternion(), a = new Vector3(), b = new Vector3(), d = new Vector3();
 
 /** Høyden på kanten rett under x: flat på knapper, buet på kuler. */
 function edgeY(x: number) {
   if (!round) return 0;
-  const dx = x - (anchorBallX);
+  const dx = x - anchorBallX;
   return dx * dx >= ballR * ballR ? -ballR : -(ballR - Math.sqrt(ballR * ballR - dx * dx));
 }
-let anchorBallX = 0;
+
+/**
+ * Hvor langt katten har kommet i inngangen, for hver av de fem måtene.
+ * rise: 0 = gjemt bak kanten, 1 = framme. grab: potene på kanten. slide: forskyvning sidelengs. open: hvor åpne øynene er.
+ * tilt: hodet på skrå. squash: litt sammentrykt/strukket i hoppet.
+ */
+function entrance(t: number) {
+  switch (style) {
+    case 'peek': // Ørene og øynene først, en liten pause med hodet på skrå, så helt opp og tak med potene.
+      return {
+        rise: t < .45 ? easeOut(t / .45) * .52 : .52 + .48 * easeBack((t - .8) / .32),
+        grab: easeBack((t - .98) / .28), slide: 0, open: 1, tilt: .22 * ease(t / .4) * (1 - ease((t - .85) / .3)), squash: 0,
+      };
+    case 'pop': // Spretter opp med fart, strekker seg og lander.
+      return {
+        rise: easeBack(t / .28, 2.4), grab: easeBack((t - .14) / .22), slide: 0, open: 1, tilt: 0,
+        squash: .16 * bump(t, .14, .12) - .1 * bump(t, .32, .12),
+      };
+    case 'paws': // Potene kommer over kanten først, så titter hodet opp mellom dem.
+      return { rise: easeBack((t - .42) / .34), grab: easeBack(t / .32), slide: 0, open: 1, tilt: -.16 * bump(t, .85, .35), squash: 0 };
+    case 'slide': // Sniker seg inn bak fra siden, stopper og ser på deg, så tak med potene.
+      return { rise: ease(t / .12), grab: easeBack((t - .6) / .28), slide: side * slideW * (1 - easeOut(t / .55)), open: 1, tilt: side * .12 * (1 - ease(t / .7)), squash: 0 };
+    case 'sleepy': // Kommer sakte opp med halvlukkede øyne, gjesper litt, og våkner med store øyne.
+      return {
+        rise: easeOut(t / .9), grab: easeBack((t - .55) / .35), slide: 0, open: t < 1.05 ? .3 : .3 + .7 * easeBack((t - 1.05) / .2),
+        tilt: .1 * Math.sin(Math.min(t, 1) * 3), squash: 0,
+      };
+  }
+}
 
 function frame(now: number) {
   raf = 0;
@@ -189,8 +223,7 @@ function frame(now: number) {
   if (target && !target.isConnected) target = null;
   if (target) {
     const r = target.getBoundingClientRect();
-    const cs = getComputedStyle(target);
-    const br = cs.borderTopLeftRadius, rad = /%$/.test(br) ? parseFloat(br) / 100 * r.width : parseFloat(br) || 0;
+    const br = getComputedStyle(target).borderTopLeftRadius, rad = /%$/.test(br) ? parseFloat(br) / 100 * r.width : parseFloat(br) || 0;
     round = rad >= r.width * .45 && Math.abs(r.width - r.height) < 4;
     ballR = r.width / 2;
     catX = r.width < 240 ? r.left + r.width / 2 : Math.min(Math.max(anchorX, r.left + 40), r.right - 40);
@@ -203,48 +236,61 @@ function frame(now: number) {
     shapeOccluder(r, rad);
   }
 
-  // Opp bak kanten, så griper potene tak. Når den går: potene slipper, og katten synker ned igjen.
+  // Inngang, eller utgang: potene slipper, og katten synker ned (eller sniker seg ut samme vei som den kom).
   const gone = leaving ? (now - leaving) / 1000 : 0;
-  const rise = leaving ? 1 - ease(gone / .22) : easeBack(t / .38);
-  cat.position.y = -62 * (1 - rise) + Math.sin(now / 600) * .5;
-  const grab = leaving ? 1 - ease(gone / .1) : easeBack((t - .16) / .3);
-  for (const { arm, paw, shadow, side } of arms) {
-    const px = side * 14.5;
+  const e = entrance(t);
+  let rise = e.rise, grab = e.grab, slide = e.slide;
+  if (leaving) {
+    grab = Math.min(grab, 1 - ease(gone / .1));
+    if (style === 'slide') slide = side * slideW * ease((gone - .05) / .25);
+    else rise = Math.min(rise, 1 - ease((gone - .04) / .2));
+  }
+  const breathe = Math.sin(now / 650) * .5;
+  cat.position.set(slide, -64 * (1 - rise) + breathe, 0);
+  cat.scale.set(1 - e.squash * .5, 1 + e.squash, 1);
+
+  for (const { arm, paw, shadow, side: s } of arms) {
+    const px = s * 14.5 + slide;
     const ey = edgeY(px);
-    const pawPos = new Vector3(px, ey + 3 + 16 * (1 - grab), 7 - 18 * (1 - grab));
-    paw.position.copy(pawPos);
+    paw.position.set(px, ey + 3 + 16 * (1 - grab), 7 - 18 * (1 - grab));
     paw.rotation.z = round ? Math.atan2(px - anchorBallX, ballR) * -.9 : 0;
-    paw.visible = rise > .55;
+    paw.visible = grab > .02;
     arm.visible = paw.visible;
     shadow.position.set(px, ey - 3.2, .8);
-    (shadow.material as MeshBasicMaterial).opacity = .22 * Math.max(0, grab);
+    (shadow.material as MeshBasicMaterial).opacity = .22 * clamp01(grab);
     shadow.visible = paw.visible;
-    a.set(side * 13, 6, -26); b.copy(pawPos).add(new Vector3(0, 2, -4));
-    const dir = b.clone().sub(a);
+    a.set(s * 13 + slide, cat.position.y + 8, -26); b.copy(paw.position).add(d.set(0, 2, -4));
+    const dir = b.sub(a);
     arm.position.copy(a).addScaledVector(dir, .5);
     arm.quaternion.copy(q.setFromUnitVectors(up, dir.normalize()));
   }
 
-  // Hodet ser mot pekeren; blunker, rister på ørene, og myser fornøyd når man klikker.
-  const wantX = Math.max(-.4, Math.min(.4, (mouseX - catX) / 220));
-  const rel = down ? -1 : 1;
+  // Øynene følger pekeren. Hodet snur seg bare litt til siden og løfter haka en anelse, så ansiktet alltid ses forfra.
+  const dx = Math.max(-1, Math.min(1, (mouseX - catX - slide) / 160));
   const r0 = target ? target.getBoundingClientRect() : null;
-  const headPageY = r0 ? (down ? r0.bottom + 22 : r0.top - 22) : 0;
-  const wantY = Math.max(-.35, Math.min(.3, rel * (mouseY - headPageY) / 260));
-  lookX += (wantX - lookX) * .12; lookY += (wantY - lookY) * .12;
-  head.rotation.y = lookX; head.rotation.x = lookY; head.rotation.z = -lookX * .25;
-  if (now > nextBlink) nextBlink = now + 2400 + Math.random() * 2600;
-  const blink = Math.max(0, 1 - Math.abs(now - (nextBlink - 2400)) / 70);
-  const happy = Math.max(0, 1 - Math.abs((now - tapAt) / 1000 - .18) / .18);
-  eyes.scale.y = Math.max(.12, 1 - blink * .9 - happy * .75);
-  head.position.y = 22 + happy * 3;
+  const headPageY = r0 ? (down ? r0.bottom + HEAD_Y : r0.top - HEAD_Y) : 0;
+  const dy = Math.max(-1, Math.min(1, (down ? -1 : 1) * (mouseY - headPageY) / 160));
+  lookX += (dx - lookX) * .14; lookY += (dy - lookY) * .14;
+  for (const p of pupils) p.position.set(lookX * 1.3, -lookY * 1.1, 0);
+  if (now > nextTilt) { nextTilt = now + 3500 + Math.random() * 4000; tiltDir = Math.random() < .5 ? -1 : 1; }
+  const idleTilt = tiltDir * .16 * bump(now, nextTilt - 3500 + 900, 900);
+  head.rotation.set(-.06 - lookY * .05, lookX * .22, e.tilt + idleTilt - lookX * .05);
+
+  // Blunk (av og til et langsomt «katteblunk»), ørene som rister, svansen som vifter, fornøyd ved klikk.
+  if (now > nextBlink) { nextBlink = now + 2200 + Math.random() * 2800; if (Math.random() < .25) slowBlinkAt = now; }
+  const blink = Math.max(bump(now, nextBlink - 2200, 70), .85 * bump(now, slowBlinkAt + 400, 380));
+  const happy = bump((now - tapAt) / 1000, .3, .3);
+  happyEyes.visible = happy > .35;
+  eyes.visible = !happyEyes.visible;
+  eyes.scale.y = Math.max(.1, Math.min(e.open, 1 - blink * .9));
+  head.position.y = HEAD_Y + happy * 3;
   if (now > nextTwitch) nextTwitch = now + 1800 + Math.random() * 3000;
-  const tw = Math.max(0, 1 - Math.abs(now - (nextTwitch - 1800)) / 120);
-  ears[0].rotation.z = .38 + tw * .25; ears[1].rotation.z = -.38;
-  tail.rotation.z = Math.sin(now / 430) * .22 - .05;
+  const tw = bump(now, nextTwitch - 1800, 120);
+  ears[0].rotation.z = .36 + tw * .28 + happy * .15; ears[1].rotation.z = -.36 - happy * .15;
+  tail.rotation.z = Math.sin(now / 430) * (.18 + happy * .2) - .05;
 
   renderer.render(scene, camera);
-  if (leaving && gone > .26) { canvas.style.visibility = 'hidden'; leaving = 0; return; }
+  if (leaving && gone > .34) { canvas.style.visibility = 'hidden'; leaving = 0; target = null; return; }
   raf = requestAnimationFrame(frame);
 }
 
@@ -255,6 +301,16 @@ export function show(el: Element, x: number, y: number) {
   mouseX = x; mouseY = y;
   if (el === target && !leaving) return;
   target = el; leaving = 0;
+  // Ny inngang hver gang, aldri den samme som sist.
+  // Inn fra siden bare bak brede knapper: bak en rund kule eller en smal knapp ville den sveve i lufta ved siden av.
+  const r = el.getBoundingClientRect();
+  const br = getComputedStyle(el).borderTopLeftRadius, rad = /%$/.test(br) ? parseFloat(br) / 100 * r.width : parseFloat(br) || 0;
+  const wide = r.width >= 140 && rad < r.width * .45;
+  slideW = Math.min(85, r.width / 2 - 12);
+  const pick = STYLES.filter(s => s !== lastStyle && (s !== 'slide' || wide || STYLES.length === 1));
+  style = (pick.length ? pick : STYLES)[Math.floor(Math.random() * (pick.length || STYLES.length))];
+  lastStyle = style;
+  side = x < innerWidth / 2 ? -1 : 1;
   shownAt = performance.now(); anchorX = x; occKey = ''; lookX = 0; lookY = 0;
   canvas.style.visibility = 'visible';
   kick();
@@ -269,5 +325,6 @@ export function hide() {
 export function look(x: number, y: number) { mouseX = x; mouseY = y; }
 export function tap() { tapAt = performance.now(); }
 
-/** Til skjermbilder i testene: settes ikke ellers. */
+/** Bare til testene: velger inngang. */
+export function _style(s: Style) { lastStyle = ''; STYLES.splice(0, STYLES.length, s); }
 export function _debug(): Object3D { return cat; }
