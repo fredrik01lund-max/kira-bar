@@ -53,6 +53,7 @@ const zh = html
   .replace(/(<link rel="canonical" href=")[^"]*/, '$1' + zurl)
   .replace(/(<meta property="og:url" content=")[^"]*/, '$1' + zurl)
   .replace(/<script type="module"[^>]*><\/script>\s*/g, '').replace(/<link rel="modulepreload"[^>]*>\s*/g, '')
+  .replace(/<script src="\/mus.js"[^>]*><\/script>\s*/, '')
   .replace(/<noscript><style>[\s\S]*?<\/noscript>/, '')
   .replace(/<main id="plain"[\s\S]*<\/main>\s*<script>[\s\S]*?<\/script>/, () => '<main id="plain">' + zhHTML() + '</main>');
 if (!zh.includes('lang="zh-Hans"') || zh.includes('data-view') || /<script(?! type="application\/ld\+json")/.test(zh)) throw new Error('feil i /zh/');
