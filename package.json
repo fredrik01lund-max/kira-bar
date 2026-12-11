@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/prerender.mjs && node scripts/football.mjs",
+    "build": "tsc --noEmit && node scripts/katt3d-bygg.mjs && vite build && node scripts/prerender.mjs && node scripts/football.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
