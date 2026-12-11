@@ -24,7 +24,7 @@ let body = plainHTML(true)
 const ROUTER = `(function(){var r=document.getElementById('plain'),A={s7:'s6',s5:'s6'};function f(e){var h=location.hash.slice(1);r.setAttribute('data-view',/^s[123468]$/.test(h)?h:A[h]||'home');if(e&&!window.__kiraViews){var t=A[h]&&document.getElementById(h);if(t)t.scrollIntoView();else window.scrollTo(0,0)}}window.addEventListener('hashchange',f);f();if(window.matchMedia&&matchMedia('(min-width: 900px)').matches){var d=r.querySelectorAll('details.v-grp'),i=0;for(;i<d.length;i++)d[i].open=true}var k=(new Date().getUTCHours()+7)%24,o=k>=14||k<2,b=r.querySelector('[data-open]');if(b){b.className=o?'open':'closed';b.textContent=o?'Open now until 02:00':'Opens at 14:00, Pim is asleep'}})();`;
 
 const url = 'https://kirabarrestaurant.com/all/';
-const title = 'Kira Bar &amp; Restaurant, sports bar in Bophut, Koh Samui: cocktails, pool and football';
+const title = 'Kira Bar &amp; Restaurant, Bophut, Koh Samui: cocktails, pool table, darts, karaoke and football';
 const desc = 'Everything about Kira Bar &amp; Restaurant on Main Road in Bophut, Koh Samui: cocktail and drinks menu with prices in baht, pool table, darts, live football on TV, birthdays, quiz and karaoke. Open 14:00 to 02:00 every day.';
 let html = fs.readFileSync('dist/index.html', 'utf8')
   .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
@@ -48,8 +48,8 @@ console.log('dist/all/index.html', Math.round(html.length / 1024) + ' kB');
 const zurl = 'https://kirabarrestaurant.com/zh/';
 const zh = html
   .replace('<html lang="en" class="plain">', '<html lang="zh-Hans" class="plain">')
-  .replace(/<title>.*?<\/title>/, '<title>Kira Bar &amp; Restaurant 苏梅岛波普运动酒吧：台球、鸡尾酒、足球直播</title>')
-  .replace(/(<meta name="description" content=")[^"]*/, '$1苏梅岛波普（Bophut）主路上的 Kira Bar &amp; Restaurant。台球桌、飞镖、手工鸡尾酒和电视足球直播。每天 14:00 至 02:00 营业。')
+  .replace(/<title>.*?<\/title>/, '<title>Kira Bar &amp; Restaurant 苏梅岛波普运动酒吧：台球、飞镖、卡拉OK、鸡尾酒、足球直播</title>')
+  .replace(/(<meta name="description" content=")[^"]*/, '$1苏梅岛波普（Bophut）主路上的 Kira Bar &amp; Restaurant。台球桌、飞镖、卡拉OK和问答之夜、手工鸡尾酒和电视足球直播。每天 14:00 至 02:00 营业。')
   .replace(/(<link rel="canonical" href=")[^"]*/, '$1' + zurl)
   .replace(/(<meta property="og:url" content=")[^"]*/, '$1' + zurl)
   .replace(/<script type="module"[^>]*><\/script>\s*/g, '').replace(/<link rel="modulepreload"[^>]*>\s*/g, '')

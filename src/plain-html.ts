@@ -132,7 +132,7 @@ export function plainHTML(canTry3D: boolean) {
       ${lanterns('Sections')}
       <div class="v-about">
         <p class="v-big">A local sports bar for family and friends, where visitors and people who live here sit at the same bar.</p>
-        <p>Sports bar and cocktail bar with a pool table, darts and live football.<br>${INFO.address.slice(0, 2).map(esc).join(', ')}.<br>Open ${INFO.hours}.</p>
+        <p>Sports bar and cocktail bar with a pool table, darts, karaoke and quiz nights, and live football.<br>${INFO.address.slice(0, 2).map(esc).join(', ')}.<br>Open ${INFO.hours}.</p>
         ${canTry3D ? '<p><a class="v-3d" href="/">Try the interactive version: walk in and play pool in 3D</a></p>' : ''}
       </div>
     </div>
@@ -169,7 +169,7 @@ export function plainHTML(canTry3D: boolean) {
 
     <section id="s1" class="v-screen">${cap('pool-game', '50% 45%')}
       <div class="v-sheet">${tabs('s1')}
-        <h2 tabindex="-1">Pim &amp; pool</h2>
+        <h2 tabindex="-1">Pool table &amp; darts</h2>
         <p class="v-lead">Pim runs Kira. When the bar is quiet she will ask if you want a game of pool.</p>
         <p>Say yes. She looks sweet and innocent, but she will most likely beat you.</p>
         <ul class="v-list">
@@ -208,8 +208,8 @@ export function plainHTML(canTry3D: boolean) {
             <p class="v-do">${out(INFO.messenger, 'Message Pim', 'v-btn')}${tel('Call Pim', 'v-btn ghost')}</p>
           </section>
           <section>
-            <h3 id="s7">Quiz &amp; karaoke</h3>
-            <p>Quiz nights and karaoke nights. The days change, so check Facebook or ask Pim what is on this week.</p>
+            <h3 id="s7">Karaoke &amp; quiz nights</h3>
+            <p>Karaoke nights and quiz nights at Kira in Bophut. The days change, so check Facebook or ask Pim what is on this week.</p>
             <p class="v-do">${out(INFO.facebook, 'Facebook', 'v-btn ghost')}</p>
           </section>
           <section>
