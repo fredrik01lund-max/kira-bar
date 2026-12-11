@@ -24,6 +24,23 @@ const LEAGUES = [
 /** Lag som trekker folk. Sammenlignes med lagets fulle navn i små bokstaver. */
 const BIG = ['manchester city', 'manchester united', 'liverpool', 'arsenal', 'chelsea', 'tottenham', 'newcastle', 'real madrid', 'barcelona',
   'atlético madrid', 'atletico madrid', 'bayern', 'dortmund', 'internazionale', 'inter milan', 'ac milan', 'juventus', 'napoli', 'paris saint'];
+/** Toppklubbene. To av dem mot hverandre er en storkamp. */
+const TOP = ['manchester city', 'manchester united', 'liverpool', 'arsenal', 'chelsea', 'tottenham', 'real madrid', 'barcelona',
+  'bayern', 'paris saint', 'juventus', 'internazionale', 'inter milan', 'ac milan'];
+/** Derbyer som er storkamper selv om bare ett av lagene er en toppklubb. */
+const DERBIES = [['liverpool', 'everton'], ['real madrid', 'atl'], ['newcastle', 'sunderland'], ['dortmund', 'bayern'], ['internazionale', 'ac milan']];
+const has = (t, list) => list.some((b) => t.full.toLowerCase().includes(b));
+/**
+ * Storkamp: verdt et eget innlegg på Google. Bevisst strengt, de fleste kvelder har ingen.
+ * VM-kamp, to toppklubber, et kjent derby, eller finale/semifinale/kvartfinale med et stort lag.
+ */
+export function isBig(m) {
+  if (m.league === 'World Cup') return true;
+  if (has(m.home, TOP) && has(m.away, TOP)) return true;
+  const a = m.home.full.toLowerCase(), b = m.away.full.toLowerCase();
+  if (DERBIES.some(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x)))) return true;
+  return /final/i.test(m.stage ?? '') && (has(m.home, BIG) || has(m.away, BIG));
+}
 const PER_NIGHT = 4, WEEK_IMAGE = 6, NIGHTS = 7;
 
 const fmt = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', ...o });
@@ -72,8 +89,14 @@ export async function loadWeek(now = Date.now()) {
       // Avspark mens Kira er åpen, og senest 00:30 så kampen rekker å bli ferdig før 02:00.
       if (t < n.open - 1.75 * HOUR || t > n.close - 1.5 * HOUR) return null;
       const home = team(h), away = team(a);
-      const big = [home, away].filter((x) => BIG.some((b) => x.full.toLowerCase().includes(b))).length;
-      return { id: e.id, t, league, home, away, night: n.ymd, score: weight + big * 30 };
+      const big = [home, away].filter((x) => has(x, BIG)).length;
+      // Kamper uten noen av de store lagene tar vi ikke med (unntatt VM): dem er det få som kommer for å se.
+      if (!big && id !== 'fifa.world') return null;
+      const stage = String(c?.notes?.find((x) => x.headline)?.headline ?? '');
+      const m = { id: e.id, t, league, home, away, night: n.ymd, stage, score: weight + big * 30 };
+      if (isBig(m)) m.score += 100;
+      m.big = isBig(m);
+      return m;
     }).filter(Boolean);
   })));
   const seen = new Set();
@@ -275,6 +298,26 @@ async function main() {
     fs.writeFileSync(`dist/football/week-${tonight.ymd}.jpg`, await render(poster({ bg, logo, title: 'FOOTBALL THIS WEEK', sub: 'ON THE TV AT KIRA', matches: weekPick, showDay: true })));
     pics.week = `/football/week-${tonight.ymd}.jpg`;
   }
+  // Google-innlegget: bare når kvelden har en storkamp. post.json leses av .github/workflows/google-post.yml.
+  for (const f of fs.readdirSync('dist/football')) if (/^post-\d+\.jpg$/.test(f)) fs.rmSync(path.join('dist/football', f));
+  const stars = tonight.matches.filter((m) => m.big);
+  let post = { night: tonight.ymd, none: true };
+  if (stars.length) {
+    const one = stars.length === 1;
+    fs.writeFileSync(`dist/football/post-${tonight.ymd}.jpg`, await render(poster({ bg, logo, title: one ? 'BIG MATCH TONIGHT' : 'BIG MATCHES TONIGHT', sub: dayName.format(tonight.open + HOUR).toUpperCase(), matches: stars, showDay: false })));
+    const vs = (m) => `${m.home.name} v ${m.away.name}`;
+    post = {
+      night: tonight.ymd,
+      image: `${SITE}/football/post-${tonight.ymd}.jpg`,
+      title: one && (vs(stars[0]) + ' on TV at Kira').length <= 58 ? vs(stars[0]) + ' on TV at Kira' : 'Big football tonight at Kira',
+      start: stars[0].t,
+      end: stars[stars.length - 1].t + 2 * HOUR,
+      summary: `${one ? 'Big match' : 'Big matches'} tonight, ${dayName.format(tonight.open + HOUR)}, at Kira Bar & Restaurant in Bophut:\n${stars.map((m) => lineOf(m, false)).join('\n')}\nKick-off in Samui time.\n\n${TAIL}`,
+      url: `${SITE}/football/`,
+    };
+    pics.post = `/football/post-${tonight.ymd}.jpg`;
+  }
+  fs.writeFileSync('dist/football/post.json', JSON.stringify(post, null, 2));
   const texts = {
     tonight: tonight.matches.length ? `Football tonight at Kira:\n${tonight.matches.map((m) => lineOf(m, false)).join('\n')}\n\n${TAIL}\n${SITE}/football/` : '',
     week: weekPick.length ? `Football this week at Kira:\n${weekPick.map((m) => lineOf(m, true)).join('\n')}\n\n${TAIL}\n${SITE}/football/` : '',

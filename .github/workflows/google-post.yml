@@ -1,0 +1,50 @@
+name: Google-innlegg om storkamp
+
+# Etter morgenbyggingen (09:00 Samui) ser denne om kvelden har en storkamp.
+# Har den det, venter innlegget på at Fredrik godkjenner det i GitHub (miljøet google-post).
+# Uten godkjenning går ingenting ut. Kvelder uten storkamp gir ingen forespørsel.
+on:
+  workflow_run:
+    workflows: ["Deploy to GitHub Pages"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-post
+  cancel-in-progress: false
+
+jobs:
+  forslag:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule')
+    runs-on: ubuntu-latest
+    outputs:
+      post: ${{ steps.f.outputs.post }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: f
+        run: node scripts/gbp-post.mjs --forslag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  publiser:
+    needs: forslag
+    if: needs.forslag.outputs.post == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: google-post
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/gbp-post.mjs --publiser
+        env:
+          GBP_CLIENT_ID: ${{ secrets.GBP_CLIENT_ID }}
+          GBP_CLIENT_SECRET: ${{ secrets.GBP_CLIENT_SECRET }}
+          GBP_REFRESH_TOKEN: ${{ secrets.GBP_REFRESH_TOKEN }}
+          GBP_LOCATION: ${{ secrets.GBP_LOCATION }}
