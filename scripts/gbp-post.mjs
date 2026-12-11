@@ -72,7 +72,7 @@ async function guardReview() {
 async function main() {
   const p = await loadPost();
   if (p.none) { say(`Ingen storkamp i kveld (${p.night}). Ingenting å legge ut.`); output('post', 'no'); return; }
-  if (p.start <= Date.now()) { say(`Kampen har allerede startet (${p.title}). Legger ikke ut.`); output('post', 'no'); return; }
+  if ((p.kickoff ?? p.start) <= Date.now()) { say(`Kampen har allerede startet (${p.title}). Legger ikke ut.`); output('post', 'no'); return; }
   const b = body(p);
 
   if (mode === 'forslag') {

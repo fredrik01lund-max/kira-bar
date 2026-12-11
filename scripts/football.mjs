@@ -123,13 +123,13 @@ async function photo(file) {
   return 'data:image/jpeg;base64,' + buf.toString('base64');
 }
 
-function row(m, y, h, showDay) {
+function row(m, y, h, showDay, w = 960, x = 60) {
   const vs = `${m.home.name.toUpperCase()}  v  ${m.away.name.toUpperCase()}`;
-  const size = Math.min(58, 700 / (vs.length * 0.47));
+  const size = Math.min(58, (w - 260) / (vs.length * 0.47));
   const top = showDay ? `${dayShort.format(m.t - 6 * HOUR).toUpperCase()} · ${m.league.toUpperCase()}` : m.league.toUpperCase();
   return `
-  <g transform="translate(60 ${y})">
-    <rect width="960" height="${h}" rx="22" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.14)"/>
+  <g transform="translate(${x} ${y})">
+    <rect width="${w}" height="${h}" rx="22" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.14)"/>
     <rect x="18" y="${(h - 84) / 2}" width="176" height="84" rx="16" fill="${GOLD}"/>
     <text x="106" y="${h / 2 + 22}" text-anchor="middle" font-family="Barlow Condensed" font-weight="800" font-size="64" fill="${NAVY}">${hhmm.format(m.t)}</text>
     <rect x="218" y="${h / 2 - 36}" width="10" height="72" rx="3" fill="${m.home.color}" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
@@ -170,8 +170,40 @@ function poster({ bg, logo, title, sub, matches, showDay }) {
 </svg>`;
 }
 
-function render(svg) {
-  const png = new Resvg(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Barlow Condensed' }, fitTo: { mode: 'width', value: W } }).render().asPng();
+/** Liggende 4:3-bilde til Google-innlegget. Google beskjærer innleggsbilder til omtrent 4:3, så stående plakater mister kampene nederst. */
+const GW = 1200, GH = 900;
+async function photoWide(file) {
+  const buf = await sharp(file).resize(GW, GH, { fit: 'cover', position: 'attention' }).modulate({ brightness: 0.62, saturation: 0.85 }).jpeg({ quality: 82 }).toBuffer();
+  return 'data:image/jpeg;base64,' + buf.toString('base64');
+}
+function posterWide({ bg, logo, title, sub, matches }) {
+  const h = matches.length > 2 ? 104 : 124, gap = 14;
+  const listH = matches.length * (h + gap) - gap;
+  const y0 = 790 - listH;
+  const [vx, vy, vw, vh] = logo.viewBox;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${GW}" height="${GH}" viewBox="0 0 ${GW} ${GH}">
+  <defs>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${NAVY}" stop-opacity="0.8"/><stop offset="0.6" stop-color="${NAVY}" stop-opacity="0.25"/><stop offset="1" stop-color="${NAVY}" stop-opacity="0.1"/></linearGradient>
+    <linearGradient id="low" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-color="${NAVY}" stop-opacity="0"/><stop offset="1" stop-color="${NAVY}" stop-opacity="0.95"/></linearGradient>
+    <filter id="neon" x="-20%" y="-60%" width="140%" height="220%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="b1"/><feFlood flood-color="#4f9dff" flood-opacity="0.95"/><feComposite in2="b1" operator="in" result="g1"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2" result="b2"/><feFlood flood-color="#cfefff"/><feComposite in2="b2" operator="in" result="g2"/>
+      <feMerge><feMergeNode in="g1"/><feMergeNode in="g1"/><feMergeNode in="g2"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <image href="${bg}" x="0" y="0" width="${GW}" height="${GH}" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="${GW}" height="${GH}" fill="url(#side)"/>
+  <rect width="${GW}" height="${GH}" fill="url(#low)"/>
+  <svg x="60" y="50" width="420" height="${(420 * vh / vw).toFixed(1)}" viewBox="${vx} ${vy} ${vw} ${vh}" overflow="visible"><g filter="url(#neon)">${logo.paths}</g></svg>
+  <text x="60" y="${y0 - 84}" font-family="Barlow Condensed" font-weight="800" font-size="112" letter-spacing="2" fill="${GOLD}">${esc(title)}</text>
+  <text x="62" y="${y0 - 28}" font-family="Barlow Condensed" font-weight="600" font-size="40" letter-spacing="5" fill="#fff">${esc(sub)}</text>
+  ${matches.map((m, i) => row(m, y0 + i * (h + gap), h, false, 1080, 60)).join('')}
+  <text x="60" y="856" font-family="Barlow Condensed" font-weight="600" font-size="32" letter-spacing="1.5" fill="#fff">KIRA BAR &amp; RESTAURANT · MAIN ROAD, BOPHUT · <tspan fill="${GOLD}">Kick-off in Samui time</tspan></text>
+</svg>`;
+}
+
+function render(svg, width = W) {
+  const png = new Resvg(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Barlow Condensed' }, fitTo: { mode: 'width', value: width } }).render().asPng();
   return sharp(png).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
 }
 
@@ -375,13 +407,15 @@ async function main() {
   let post = { night: tonight.ymd, none: true };
   if (stars.length) {
     const one = stars.length === 1;
-    fs.writeFileSync(`dist/football/post-${tonight.ymd}.jpg`, await render(poster({ bg, logo, title: one ? 'BIG MATCH TONIGHT' : 'BIG MATCHES TONIGHT', sub: dayName.format(tonight.open + HOUR).toUpperCase(), matches: stars, showDay: false })));
+    const bgWide = await photoWide('public/img/real/ev-match.webp');
+    fs.writeFileSync(`dist/football/post-${tonight.ymd}.jpg`, await render(posterWide({ bg: bgWide, logo, title: one ? 'BIG MATCH TONIGHT' : 'BIG MATCHES TONIGHT', sub: dayName.format(tonight.open + HOUR).toUpperCase(), matches: stars }), GW));
     const vs = (m) => `${m.home.name} v ${m.away.name}`;
     post = {
       night: tonight.ymd,
       image: `${SITE}/football/post-${tonight.ymd}.jpg`,
       title: one && (vs(stars[0]) + ' on TV at Kira').length <= 58 ? vs(stars[0]) + ' on TV at Kira' : 'Big football tonight at Kira',
-      start: stars[0].t,
+      kickoff: stars[0].t,
+      start: Math.max(tonight.open, stars[0].t - HOUR),
       end: stars[stars.length - 1].t + 2 * HOUR,
       summary: `${one ? 'Big match' : 'Big matches'} tonight, ${dayName.format(tonight.open + HOUR)}, at Kira Bar & Restaurant in Bophut:\n${stars.map((m) => lineOf(m, false)).join('\n')}\nKick-off in Samui time.\n\n${TAIL}`,
       url: `${SITE}/football/`,
