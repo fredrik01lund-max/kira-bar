@@ -171,12 +171,12 @@ function poster({ bg, logo, title, sub, matches, showDay }) {
 }
 
 /** Liggende 4:3-bilde til Google-innlegget. Google beskjærer innleggsbilder til omtrent 4:3, så stående plakater mister kampene nederst. */
-const GW = 1200, GH = 900;
-async function photoWide(file) {
+export const GW = 1200, GH = 900;
+export async function photoWide(file) {
   const buf = await sharp(file).resize(GW, GH, { fit: 'cover', position: 'attention' }).modulate({ brightness: 0.62, saturation: 0.85 }).jpeg({ quality: 82 }).toBuffer();
   return 'data:image/jpeg;base64,' + buf.toString('base64');
 }
-function posterWide({ bg, logo, title, sub, matches }) {
+export function posterWide({ bg, logo, title, sub, matches }) {
   const h = matches.length > 2 ? 104 : 124, gap = 14;
   const listH = matches.length * (h + gap) - gap;
   const y0 = 790 - listH;
@@ -202,7 +202,7 @@ function posterWide({ bg, logo, title, sub, matches }) {
 </svg>`;
 }
 
-function render(svg, width = W) {
+export function render(svg, width = W) {
   const png = new Resvg(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Barlow Condensed' }, fitTo: { mode: 'width', value: width } }).render().asPng();
   return sharp(png).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
 }
