@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Hver morgen kl. 09:00 på Samui (02:00 UTC): bygger /football/ på nytt med de neste sju kveldenes kamper.
+  schedule:
+    - cron: "0 2 * * *"
 
 permissions:
   contents: read

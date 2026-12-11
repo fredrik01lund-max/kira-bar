@@ -186,6 +186,7 @@ export function plainHTML(canTry3D: boolean) {
         <h2 tabindex="-1">Sport</h2>
         <p class="v-lead">Today's big matches. Ask Pim to put yours on.</p>
         <div data-matches></div>
+        <p><a class="v-3d" href="/football/">All the big matches this week</a></p>
         <p>Watch the Premier League, Champions League and other football on the TV at Kira in Bophut. Want a match that is not on the list? Tell Pim.</p>
         <figure class="v-hung">
           <div class="v-row v-hung-line">${garland}</div>
@@ -240,7 +241,7 @@ export function plainHTML(canTry3D: boolean) {
 
     <footer class="v-foot">
       <p>${INFO.name}, ${INFO.address.slice(0, 2).join(', ')}. Open ${INFO.hours}</p>
-      <p>${out(INFO.tripadvisor, 'Kira on Tripadvisor')} &nbsp; ${out(INFO.maps, 'Kira on Google Maps')} &nbsp; <a href="/zh/" lang="zh-Hans" hreflang="zh-Hans">中文</a></p>
+      <p>${out(INFO.tripadvisor, 'Kira on Tripadvisor')} &nbsp; ${out(INFO.maps, 'Kira on Google Maps')} &nbsp; <a href="/football/">Football this week</a> &nbsp; <a href="/zh/" lang="zh-Hans" hreflang="zh-Hans">中文</a></p>
       <p><button data-install hidden>Get the Kira app</button></p>
       <p class="v-note">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <a href="${base()}licenses.txt">Credits</a></p>
       <p class="v-note">No cookies, no tracking. Your games against Pim are only saved on your own phone.</p>

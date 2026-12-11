@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/prerender.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/prerender.mjs && node scripts/football.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -14,6 +14,8 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@expo-google-fonts/barlow-condensed": "^0.4.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/qrcode": "^1.5.6",
     "@types/three": "^0.187.0",
     "flag-icons": "^7.6.0",
