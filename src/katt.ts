@@ -14,7 +14,7 @@ const CW = 220, CH = 200, ABOVE = 120; // lerretet: 120 px over kanten, 80 px un
 const INK = '#5a3828', WHITE = '#ffffff', SHADE = '#f8e1d8', EAR = '#f5a9a1', BLUSH = 'rgba(244,150,150,.55)';
 const PATCH = '#f2d2b6', TONGUE = '#ee8279', LW = 2.6;
 
-type Style = 'peek' | 'pop' | 'paws' | 'walk' | 'wave' | 'hang';
+export type Style = 'peek' | 'pop' | 'paws' | 'walk' | 'wave' | 'hang';
 const STYLES: Style[] = ['peek', 'pop', 'paws', 'walk', 'wave'];
 
 interface Pose { rise: number; grab: number; grabR: number; slide: number; tilt: number; squash: number; open: number; wave: number; walk: number }
@@ -24,7 +24,10 @@ let target: Element | null = null, leaving = 0, shownAt = 0, catX = 0, anchorX =
 let rect: DOMRect | null = null, rad = 0, edge = 0, E = ABOVE;
 let down = false, round = false, ballR = 0, ballX = 0, ballY = 0, raf = 0, tapAt = -9;
 let style: Style = 'peek', lastStyle: Style | '' = '', side = 1, walkW = 85, only: Style | null = null;
-let queued: { el: Element; x: number; y: number } | null = null;
+/** Valg for show(): style låser inngangen, pin lar katten stå ved x selv på smale ting (brukes på mobil). */
+export interface ShowOpts { style?: Style; pin?: boolean }
+let queued: { el: Element; x: number; y: number; o?: ShowOpts } | null = null;
+let pinned = false, anchorOff = 0; // anchorOff: hvor på tingen katten står, målt fra venstre kant, så den følger med når tingen flytter seg
 let nextBlink = 0, nextMeow = 0, nextTwitch = 0, lookX = 0, lookY = 0;
 
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
@@ -220,7 +223,9 @@ function frame(now: number) {
     ballR = r.width / 2;
     down = !round && r.top < 70;
     E = down ? CH - ABOVE : ABOVE;
-    catX = Math.round(r.width < 240 ? r.left + r.width / 2 : clamp(anchorX, r.left + 40, r.right - 40));
+    anchorX = r.left + anchorOff;
+    catX = Math.round(r.width < 240 && !pinned ? r.left + r.width / 2 : clamp(anchorX, r.left + 40, r.right - 40));
+    if (pinned) catX = Math.round(clamp(catX, 42, innerWidth - 42)); // aldri delvis utenfor skjermen
     edge = Math.round(down ? r.bottom : r.top);
     ballX = r.left + ballR - catX; ballY = r.top + ballR - edge;
     canvas.style.translate = `${catX - CW / 2}px ${edge - E}px`;
@@ -327,7 +332,7 @@ function frame(now: number) {
 
   if (leaving && gone > .4) {
     canvas.style.visibility = 'hidden'; leaving = 0; target = null; rect = null;
-    if (queued) { const n = queued; queued = null; start(n.el, n.x, n.y); }
+    if (queued) { const n = queued; queued = null; start(n.el, n.x, n.y, n.o); }
     return;
   }
   raf = requestAnimationFrame(frame);
@@ -335,7 +340,7 @@ function frame(now: number) {
 
 function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
-function start(el: Element, x: number, y: number) {
+function start(el: Element, x: number, y: number, o: ShowOpts = {}) {
   target = el; leaving = 0;
   const r = el.getBoundingClientRect();
   const rd = radiusOf(el, r.width);
@@ -344,7 +349,9 @@ function start(el: Element, x: number, y: number) {
   // Inn fra siden bare bak brede knapper (ellers ville den gå i lufta). Under toppknappene henger den alltid.
   const wide = !isRound && r.width >= 150;
   walkW = Math.min(85, r.width / 2 - 14);
-  const pick = only ? [only] : STYLES.filter(s => s !== lastStyle && (s !== 'walk' || wide));
+  pinned = !!o.pin;
+  anchorOff = x - r.left;
+  const pick = o.style ? [o.style] : only ? [only] : STYLES.filter(s => s !== lastStyle && (s !== 'walk' || wide));
   style = isDown ? 'hang' : pick[Math.floor(Math.random() * pick.length)] || 'pop';
   if (!isDown) lastStyle = style;
   side = x < r.left + r.width / 2 ? -1 : 1;
@@ -353,13 +360,13 @@ function start(el: Element, x: number, y: number) {
   kick();
 }
 
-export function show(el: Element, x: number, y: number) {
+export function show(el: Element, x: number, y: number, o?: ShowOpts) {
   if (!canvas) build();
   mouseX = x; mouseY = y;
   if (el === target && !leaving) return;
   // Er katten framme et annet sted, går den først bort derfra, så kommer den fram her.
-  if (target && el !== target) { queued = { el, x, y }; if (!leaving) leaving = performance.now(); kick(); return; }
-  start(el, x, y);
+  if (target && el !== target) { queued = { el, x, y, o }; if (!leaving) leaving = performance.now(); kick(); return; }
+  start(el, x, y, o);
 }
 
 export function hide() {
