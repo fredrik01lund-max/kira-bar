@@ -10,7 +10,7 @@
   var CLICK = 'a[href], button, summary, label, [role="button"], [data-copy], input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"], .v-card, .v-pin, .v-snap, .v-print, .v-pic';
   var TYPE = 'input:not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]';
   var CUE = 'url(/img/cue-32.png) 2 2, auto';
-  var CUE2 = 'image-set(url(/img/cue-32.png) 1x, url(/img/cue-64.png) 2x) 2 2, auto';
+  var CUE2 = 'image-set(url(/img/cue-32.png) 1x, url(/img/cue-64.png) 2x, url(/img/cue-96.png) 3x) 2 2, auto';
 
   var css =
     'html.kc-on.plain, html.kc-on.plain * { cursor: ' + CUE + ' !important; cursor: ' + CUE2 + ' !important; }' +
