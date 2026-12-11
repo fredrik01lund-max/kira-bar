@@ -182,40 +182,67 @@ const TAIL = 'Kira Bar & Restaurant, Main Road, Bophut. Open 14:00 to 02:00. Poo
 
 // ---------- Sidene ----------
 
+const shortDay = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
+
 function matchList(ms) {
-  return `<ul class="matches">${ms.map((m) => `
-          <li><span class="when">${hhmm.format(m.t)}</span><span class="who">${esc(m.home.name)} <i>v</i> ${esc(m.away.name)}<small>${esc(m.league)}</small></span></li>`).join('')}</ul>`;
+  return `<ul class="f-games">${ms.map((m) => `
+            <li${m.big ? ' class="f-big"' : ''}><span class="f-time">${hhmm.format(m.t)}</span><span class="f-bars" aria-hidden="true"><i style="background:${m.home.color}"></i><i style="background:${m.away.color}"></i></span><span class="f-who"><b>${esc(m.home.name)} <i>v</i> ${esc(m.away.name)}</b><small>${esc(m.league)}${m.big ? ' · <em>Big match</em>' : ''}</small></span></li>`).join('')}
+          </ul>`;
 }
 
 function pageBody({ nights, ok }, pics, INFO, out, tel) {
   const withGames = nights.filter((n) => n.matches.length);
   const days = withGames.map((n) => `
-        <h2 class="f-day">${esc(dayName.format(n.open + HOUR))}</h2>
-        ${matchList(n.matches)}`).join('');
+        <section class="f-day" data-night="${n.ymd}">
+          <h2><span class="f-rel"></span>${esc(dayName.format(n.open + HOUR))}</h2>
+          ${matchList(n.matches)}
+        </section>`).join('');
   const none = ok
-    ? '<p class="m-none">No big match during opening hours in the next seven days. Got one in mind? Ask Pim.</p>'
-    : "<p class='m-none'>The match list could not be loaded today. Ask Pim what is on.</p>";
+    ? '<p class="f-none">No big match during opening hours in the next seven days. Got one in mind? Ask Pim.</p>'
+    : "<p class='f-none'>The match list could not be loaded today. Ask Pim what is on.</p>";
+  const next = withGames.flatMap((n) => n.matches).find((m) => m.big);
   return `
     <a class="p-skip" href="#list">Skip to the matches</a>
-    <div class="v-cap">
-      <div class="v-wall" style="--pos:50% 45%"><img src="/img/real/ev-match.webp" alt="Guests in football shirts watching a match on the big screen at Kira" width="1400" height="1050" fetchpriority="high" decoding="async"></div>
+    <header class="f-top">
+      <img class="f-bg" src="/img/real/ev-match.webp" alt="Guests in football shirts watching a match on the big screen at Kira" width="1400" height="1050" fetchpriority="high" decoding="async">
       <a class="v-back" href="/all/#s4">Kira</a>
-    </div>
-    <div class="v-sheet" id="list">
-      <h1 class="f-h1">Football on TV in Bophut this week</h1>
-      <p class="v-lead">The big matches on the TV at Kira Bar &amp; Restaurant on Main Road in Bophut, Koh Samui. Kick-off times are in Samui time. Kira is open 14:00 to 02:00 every day.</p>
-      ${pics.week ? `<p class="f-pic"><img src="${pics.week}" alt="This week's football at Kira: ${esc(withGames.flatMap((n) => n.matches).slice(0, WEEK_IMAGE).map((m) => `${m.home.name} v ${m.away.name}`).join(', '))}" width="1080" height="1350" loading="lazy" decoding="async"></p>` : ''}
-      ${days || none}
-      <p class="v-note">Premier League, Champions League, La Liga, Serie A, Bundesliga and the big cup games. Only matches that start while Kira is open are listed, and a time after midnight belongs to the same night. Want a match that is not here? Tell Pim.</p>
-      <p class="v-do">${out(INFO.messenger, 'Message Pim', 'v-btn')}${tel('Call Pim', 'v-btn ghost')}${out(INFO.maps, 'Map', 'v-btn ghost')}</p>
-      <p class="v-note">Pool table, darts and handmade cocktails while you watch. Family and friends welcome.</p>
+      <div class="f-head">
+        <h1>Football on TV in Bophut this week</h1>
+        <p>The big matches on the TV at Kira Bar &amp; Restaurant, Main Road, Bophut. Times are Samui time. Open 14:00 to 02:00 every day.</p>
+        ${next ? `<p class="f-next">Big match: <b>${esc(next.home.name)} v ${esc(next.away.name)}</b>, ${esc(shortDay.format(next.t - 6 * HOUR))} at ${hhmm.format(next.t)}</p>` : ''}
+      </div>
+    </header>
+    <div class="f-body" id="list">
+      <div class="f-days">${days || none}
+      </div>
+      <div class="f-more">
+        ${pics.week ? `<a class="f-poster" href="${pics.week}" target="_blank" rel="noopener"><img src="${pics.week}" alt="This week's football at Kira as a picture" width="1080" height="1350" loading="lazy" decoding="async"><span>Picture of this week's matches</span></a>` : ''}
+        <div class="f-info">
+          <p>Premier League, Champions League, La Liga, Serie A, Bundesliga and the big cup games. Only matches that start while Kira is open are listed. A time after midnight belongs to the night before.</p>
+          <p>Want a match that is not here? Tell Pim. Pool table, darts and handmade cocktails while you watch.</p>
+          <p class="v-do">${out(INFO.messenger, 'Message Pim', 'v-btn')}${tel('Call Pim', 'v-btn ghost')}${out(INFO.maps, 'Map', 'v-btn ghost')}</p>
+        </div>
+      </div>
     </div>
     <footer class="v-foot">
       <p>${esc(INFO.name)}, ${esc(INFO.address.slice(0, 2).join(', '))}. Open ${esc(INFO.hours)}</p>
       <p><a href="/all/">Kira Bar &amp; Restaurant</a> &nbsp; ${out(INFO.maps, 'Kira on Google Maps')}</p>
       <p class="v-note">Match times from ESPN, updated every morning.</p>
     </footer>
-    <nav class="v-bar" aria-label="Contact">${tel('Call')}${out(INFO.maps, 'Map')}${out(INFO.messenger, 'Message')}</nav>`;
+    <nav class="v-bar" aria-label="Contact">${tel('Call')}${out(INFO.maps, 'Map')}${out(INFO.messenger, 'Message')}</nav>
+    <script>
+      // Merker «Tonight» og «Tomorrow» etter Samui-dato, og skjuler kvelder som er over.
+      (function () {
+        var d = new Date(Date.now() + 5 * 36e5), k = function (t) { return t.toISOString().slice(0, 10).replace(/-/g, ''); };
+        var today = k(d), tomorrow = k(new Date(d.getTime() + 864e5));
+        document.querySelectorAll('.f-day').forEach(function (el) {
+          var n = el.getAttribute('data-night');
+          if (n < today && document.querySelectorAll('.f-day').length > 1) el.hidden = true;
+          var r = el.querySelector('.f-rel');
+          if (n === today) { r.textContent = 'Tonight'; el.classList.add('f-now'); } else if (n === tomorrow) r.textContent = 'Tomorrow';
+        });
+      })();
+    </script>`;
 }
 
 function shareBody(texts, pics) {
@@ -238,11 +265,55 @@ function shareBody(texts, pics) {
 }
 
 const STYLE = `<style>
-#plain .f-h1{font:800 clamp(30px,8vw,44px)/1.08 var(--v-font);letter-spacing:-.01em;text-shadow:none}
-#plain .f-day{margin-top:26px;font:700 21px/1.2 var(--v-font);color:var(--v-gold)}
-#plain .f-pic{margin:20px 0 4px;max-width:420px}
+#plain .f-top{position:relative;min-height:clamp(330px,62vw,440px);display:flex;align-items:flex-end;overflow:hidden;background:#1c4467}
+#plain .f-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
+#plain .f-top::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,30,51,.45) 0,rgba(10,30,51,0) 28%,rgba(10,30,51,.35) 55%,rgba(10,30,51,.85) 82%,var(--v-bg) 100%)}
+#plain .f-head{position:relative;z-index:2;padding:clamp(190px,52vw,260px) 20px 22px;width:100%}
+#plain .f-head h1{font:800 clamp(30px,8.4vw,54px)/1.05 var(--v-font);letter-spacing:-.01em;margin:0;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+#plain .f-head p{margin-top:10px;font-size:16px;line-height:1.45;color:rgba(255,255,255,.88);max-width:640px}
+#plain .f-head .f-next{display:inline-block;margin-top:14px;padding:9px 14px;border-radius:12px;background:rgba(255,217,138,.14);border:1px solid rgba(255,217,138,.45);color:#fff;font-size:15px}
+#plain .f-head .f-next b{color:var(--v-gold)}
+#plain .f-body{padding:6px 14px 24px}
+#plain .f-days{display:grid;gap:14px}
+#plain .f-day{background:var(--v-sheet);border:1px solid var(--v-rule);border-radius:18px;padding:14px 14px 6px}
+#plain .f-day.f-now{border-color:rgba(255,217,138,.6);box-shadow:0 0 0 1px rgba(255,217,138,.25) inset}
+#plain .f-day h2{font:700 18px/1.2 var(--v-font);color:#fff;margin:0 0 6px;letter-spacing:0}
+#plain .f-rel:not(:empty){display:inline-block;margin-right:8px;padding:3px 9px;border-radius:99px;background:var(--v-gold);color:var(--v-dark);font-size:13px;font-weight:800;vertical-align:2px;text-transform:uppercase;letter-spacing:.04em}
+#plain .f-games{list-style:none;margin:0;padding:0}
+#plain .f-games li{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--v-rule)}
+#plain .f-games li:first-child{border-top:0}
+#plain .f-time{min-width:64px;text-align:center;padding:7px 8px;border-radius:9px;background:rgba(255,255,255,.1);font:800 19px/1 var(--v-font);font-variant-numeric:tabular-nums;color:#fff}
+#plain .f-big .f-time{background:var(--v-gold);color:var(--v-dark)}
+#plain .f-bars{display:flex;gap:3px;height:34px}
+#plain .f-bars i{width:5px;border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+#plain .f-who b{display:block;font:700 18px/1.25 var(--v-font);color:#fff}
+#plain .f-who b i{font-style:normal;font-weight:400;color:var(--v-mute);padding:0 2px}
+#plain .f-who small{display:block;margin-top:2px;font-size:14px;color:var(--v-mute)}
+#plain .f-who em{font-style:normal;font-weight:700;color:var(--v-gold)}
+#plain .f-none{padding:18px;border-radius:18px;background:var(--v-sheet);font-size:17px}
+#plain .f-more{margin-top:22px;display:grid;gap:18px}
+#plain .f-poster{display:flex;gap:14px;align-items:center;text-decoration:none;color:#fff;font-weight:600}
+#plain .f-poster img{width:96px;height:auto;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#plain .f-poster span{text-decoration:underline;text-underline-offset:3px}
+#plain .f-info p{font-size:16px;line-height:1.5;color:var(--v-mute);margin-top:10px}
+#plain .f-info .v-do{margin-top:16px}
+@media (min-width:900px){
+  #plain .f-top{min-height:500px}
+  #plain .f-bg{object-position:50% 38%}
+  #plain .f-head,#plain .f-body{max-width:1160px;margin:0 auto;padding-left:40px;padding-right:40px}
+  #plain .f-head{padding-top:200px;padding-bottom:30px}
+  #plain .f-head p{font-size:18px}
+  #plain .v-back{left:26px;top:26px}
+  #plain .f-days{grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:18px;align-items:start}
+  #plain .f-day{padding:18px 20px 8px}
+  #plain .f-day h2{font-size:20px}
+  #plain .f-more{grid-template-columns:200px 1fr;align-items:start;gap:30px;margin-top:34px}
+  #plain .f-poster{flex-direction:column;align-items:flex-start}
+  #plain .f-poster img{width:200px}
+  #plain .f-poster:hover img{transform:translateY(-2px)}
+  #plain .f-info{max-width:680px}
+}
 #plain .f-pic img,#plain .f-share img{height:auto;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-#plain .f-sheet{margin-top:0;border-radius:0}
 #plain .f-share{margin-top:30px;max-width:460px}
 #plain .f-share h2{margin-bottom:12px}
 #plain .f-share .v-do{margin:14px 0 10px;display:flex;flex-wrap:wrap;gap:10px}
