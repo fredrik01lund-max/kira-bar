@@ -1,6 +1,6 @@
 // Musepeker og hover-effekt på den vanlige nettsiden (/all/, /football/), bare på PC med mus eller styreflate.
 // Pekeren er en liten biljardkø (public/img/cue-*.png, tegnet av scripts/peker.mjs). Over noe man kan trykke på
-// kommer en hvit 3D-katt opp bak det og holder seg fast i kanten med potene (src/katt3d.ts, bygget til /katt3d.js).
+// kommer en hvit tegnet katt opp bak det og holder seg fast i kanten med potene (src/katt.ts, bygget til /katt.js).
 // Et klikk gir en liten ring, som når køen treffer kula, og katten myser fornøyd.
 // Mobil, nettbrett, /zh/ og 3D-utgaven får ingenting av dette. Ingenting sendes noe sted.
 (function () {
@@ -29,7 +29,7 @@
     st.textContent = css;
     document.head.appendChild(st);
     // Katten er pynt: kommer den ikke (gammel nettleser, uten WebGL), virker siden akkurat som før.
-    if (!still) import('/katt3d.js').then(function (m) { cat = m; if (over) cat.show(over, mx, my); }).catch(function () {});
+    if (!still) import('/katt.js').then(function (m) { cat = m; if (over) cat.show(over, mx, my); }).catch(function () {});
   }
 
   /** Det man kan trykke på under pekeren. Bildekulene: selve kula, så katten holder i kula og ikke i navnet under. */

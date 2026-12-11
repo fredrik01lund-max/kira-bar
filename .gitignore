@@ -3,4 +3,4 @@ dist
 skjermbilder
 *.log
 .DS_Store
-public/katt3d.js
+public/katt.js
