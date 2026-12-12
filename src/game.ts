@@ -17,12 +17,14 @@ const pick = (a: string | string[]): string => {
  * see: hvor mange støt hun vurderer (de retteste først). wobble: hvor mye hun sikter feil på hvert støt (radianer, standardavvik).
  * plan: regner hun på støtet først (prøver det på en kopi av bordet)? Uten det tar hun bare et av de retteste, slik en nybegynner gjør.
  * check: prøver hun støtet med ørlite feil sikte før hun velger det? miss: hvor ofte hun bommer på et sikkert støt.
+ * run: hvor mange kuler hun høyst senker på én tur før hun «bommer» og slipper deg til igjen.
+ * Tallene er målt med .tmp/pimtest (Pim mot regnede gjester): nivå 1 gir under en halv kule per tur, nivå 4 omtrent tre.
  */
 export const LEVELS = [
-  { see: 2, wobble: 0.05, plan: false, check: false, miss: 0 },
-  { see: 4, wobble: 0.028, plan: true, check: false, miss: 0 },
-  { see: 12, wobble: 0.014, plan: true, check: false, miss: 0 },
-  { see: 36, wobble: 0, plan: true, check: true, miss: 0.06 },
+  { see: 2, wobble: 0.05, plan: false, check: false, miss: 0, run: 1 },
+  { see: 4, wobble: 0.028, plan: true, check: false, miss: 0, run: 2 },
+  { see: 12, wobble: 0.014, plan: true, check: false, miss: 0, run: 3 },
+  { see: 36, wobble: 0, plan: true, check: true, miss: 0.06, run: 99 },
 ];
 const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.732; // omtrent normalfordelt, standardavvik 1
 
@@ -48,6 +50,8 @@ export class Game {
   private pots: number[] = [];
   private live = false;
   private think = 0;
+  /** Kuler Pim har senket på denne turen. */
+  private run = 0;
 
   constructor(private table: Table) {}
 
@@ -102,6 +106,7 @@ export class Game {
     }
     const keep = gained > 0 && !scratch && !early8;
     if (!keep) this.turn = other;
+    this.run = me === 'pim' && keep ? this.run + gained : 0;
     t.locked = this.turn === 'pim';
     if (this.turn === 'pim') this.think = 1.5;
     if (me === 'you') { this.say(scratch ? pick(T.youScratch) : early8 ? T.early8 : keep ? pick(T.youPot) : pick(T.youMiss), 4); if (keep) this.onYouPot(); }
@@ -117,11 +122,12 @@ export class Game {
     this.think -= dt;
     if (this.think > 0) return;
     const s = this.pickShot();
-    let a = s.a;
+    let a = s.a, p = s.p;
     const lv = LEVELS[this.level - 1];
     a += gauss() * lv.wobble;
+    if (this.run >= lv.run) { a += (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.07); p = 0.14; } // hun har senket nok på denne turen: et rolig støt som bommer
     if (s.sure && Math.random() < lv.miss) a += (Math.random() < 0.5 ? -1 : 1) * (0.025 + Math.random() * 0.03);
-    this.table.aimShot(a, s.p, 0.55);
+    this.table.aimShot(a, p, 0.55);
   }
 
   /** Kulene som er lov å senke nå: fargene først, svart til slutt. */

@@ -427,7 +427,7 @@ bubble.addEventListener('click', () => { if (bubble.classList.contains('go') && 
 const spotsEl = $('spots');
 const SPOT_AT: Record<PlaceId, THREE.Vector3> = {
   bar: P(BAR_CX, 2.2, COUNTER_Z - 0.3),
-  tv: P(-1.75, 3.72, BACK_Z + 0.12),
+  tv: P(-9.86, 3.0, -8.2), // TV-en på venstre vegg, den kameraet går bort til
   darts: P(-1.75, 2.5, BACK_Z + 0.1),
   stage: P(KARAOKE[0] + 0.3, 1.9, KARAOKE[1] + 0.2),
 };
