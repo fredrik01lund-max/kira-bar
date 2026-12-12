@@ -96,7 +96,7 @@ const group = (g: Group) => `
           <ul class="v-items">${g.items.map(i => item(i)).join('')}</ul>
         </details>`;
 
-const NAV: [string, string, string][] = [['s2', 'Cocktails', 'd-mojito'], ['s3', 'Food', 'food-5'], ['s1', 'Pool', 'pool-game'], ['s4', 'Sport', 'room-evening'], ['s6', 'Events', 'room-full'], ['s8', 'Find us', 'front-night']];
+const NAV: [string, string, string][] = [['s2', 'Drinks', 'd-mojito'], ['s3', 'Food', 'food-5'], ['s1', 'Pool', 'pool-game'], ['s4', 'Sport', 'room-evening'], ['s6', 'Events', 'room-full'], ['s8', 'Find us', 'front-night']];
 /** Lysslynga bildene henger i: en bue med små lyspærer. */
 const garland = `<svg class="v-line" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 Q50 50 100 0" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><i class="v-bulb" style="left:3%;top:2px"></i><i class="v-bulb" style="left:33.3%;top:21px"></i><i class="v-bulb" style="left:66.7%;top:21px"></i><i class="v-bulb" style="left:97%;top:2px"></i>`;
 const lantern = ([id, label, p]: [string, string, string], n: number, names?: Record<string, string>) =>
