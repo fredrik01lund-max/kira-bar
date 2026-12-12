@@ -74,8 +74,8 @@ function html(list: Match[], reserve = false) {
     <p class="fine">Kick-off in Samui time.${reserve ? '' : ' Scores update by themselves.'}</p>`;
 }
 
-/** Korte linjer til TV-en i baren: «LIVE Chelsea 1–2 Liverpool» eller «19:30 Chelsea v Liverpool». */
-export const tickerLines = (list: Match[]) => list.slice(0, 5).map(m => (m.live ? `LIVE  ${m.home} ${m.hs}-${m.as} ${m.away}` : `${samuiTime.format(m.t)}  ${m.home} v ${m.away}`));
+/** Korte linjer til TV-en i baren: «LIVE Chelsea 1–2 Liverpool» eller «19:30 Chelsea v Liverpool». De fem viktigste, i tidsrekkefølge. */
+export const tickerLines = (list: Match[]) => [...list].sort((a, b) => b.score - a.score || a.t - b.t).slice(0, 5).sort((a, b) => +b.live - +a.live || a.t - b.t).map(m => (m.live ? `LIVE  ${m.home} ${m.hs}-${m.as} ${m.away}` : `${samuiTime.format(m.t)}  ${m.home} v ${m.away}`));
 
 /** Fyller en kampliste og holder den fersk så lenge den står på siden. */
 export function showMatches(el: HTMLElement) {
