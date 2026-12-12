@@ -397,6 +397,16 @@ address { font-style: normal; font-weight: 600; margin: 0 0 10px; }
 #street-info a:active { transform: scale(.97); }
 #street-info a:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
 @media (max-width: 389px) { #street-info { font-size: 10.5px; letter-spacing: .08em; } }
+/* Lav skjerm (liten telefon med nettleserlinjer): adressen og de to knappene på én linje, så teksten over ikke skyves opp på fortauskanten. */
+@media (max-height: 620px) {
+  #street-ui { bottom: max(14px, env(safe-area-inset-bottom)); }
+  .eyebrow { font-size: 12px; letter-spacing: .1em; margin-bottom: 8px; }
+  #open-chip.chip { margin-bottom: 10px; }
+  #enter, #normal { min-height: 60px; }
+  #street-info { flex-wrap: nowrap; gap: 8px; margin-top: 6px; font-size: 10.5px; letter-spacing: .08em; }
+  #street-info span { flex: 0 1 auto; text-align: left; }
+  #street-info a { flex: none; min-width: 0; min-height: 40px; padding: 0 16px; }
+}
 
 /* Melding når Pim-modellen ikke lar seg hente på dårlig nett */
 #pim-late { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 40; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 10px 14px; background: rgba(10, 12, 24, .88); color: #fff; font: 400 15px/1.4 var(--sans); text-align: center; border-radius: 12px; pointer-events: auto; }
