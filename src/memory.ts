@@ -17,6 +17,8 @@ rec.visits++;
 write(rec);
 
 export const record = () => rec;
+/** Pims nivå mot deg: 1 første gang, ett opp for hver seier, til 4 (som på Kira). */
+export const pimLevel = () => Math.min(4, 1 + rec.wins);
 export function addGame(youWon: boolean) {
   if (youWon) rec.wins++; else rec.losses++;
   write(rec);

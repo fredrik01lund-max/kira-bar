@@ -8,7 +8,7 @@ import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound, setRain, dartHit, growl, jingle, soundDemo, soundBank } from './sound';
 import { loadWeather } from './weather';
 import { musicOn, setMusic, setInside, musicPlaying, beat } from './music';
-import { greeting, addGame, verdict, record } from './memory';
+import { greeting, addGame, verdict, record, pimLevel } from './memory';
 import { INFO, SECTIONS, PIM_LINES, GAME_LINES, MENU, LOOKS, SECRET_LINES } from './content';
 import { loadMatches, tickerLines } from './matches';
 import { mixBody, pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
@@ -334,6 +334,7 @@ game.onPimPot = () => { if (game.over) pim.cheer(clock, 4.2); else { pim.wave(cl
 game.onYouPot = () => pim.react('surprise', clock, 1.1); // senker du en kule, blir hun overrasket
 /** Nytt parti: Pim sier at du støter først, og så reglene i én setning. */
 function startGame() {
+  game.level = pimLevel();
   game.start();
   sayNext = { s: GAME_LINES.rules, secs: 7 };
 }

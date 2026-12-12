@@ -175,7 +175,8 @@ export const PIM_LINES = {
 
 /** Pims replikker når dere spiller et parti. */
 export const GAME_LINES = {
-  start: 'OK! You break first na.',
+  /** Åpningsreplikken, én per nivå (1 = første parti, 4 = som på Kira). */
+  start: ['OK! You break first na.', 'You beat me last time. Now I try harder na. You break.', 'OK, no more nice Pim ka. You break.', 'Now I play like at Kira na. You break.'],
   rules: 'First to 5 wins. Black ball last ka, it counts 2.',
   youPot: ['Oh! Good shot na.', 'Wow, you can play!', 'Hmm. Not bad ka.', 'Lucky lucky. Do again?'],
   youMiss: [

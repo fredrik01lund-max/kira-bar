@@ -13,6 +13,20 @@ const pick = (a: string | string[]): string => {
 };
 
 /**
+ * Pims nivåer, fra lett til slik hun spiller på Kira. Nivå 4 er Pim slik hun alltid har vært.
+ * see: hvor mange støt hun vurderer (de retteste først). wobble: hvor mye hun sikter feil på hvert støt (radianer, standardavvik).
+ * plan: regner hun på støtet først (prøver det på en kopi av bordet)? Uten det tar hun bare et av de retteste, slik en nybegynner gjør.
+ * check: prøver hun støtet med ørlite feil sikte før hun velger det? miss: hvor ofte hun bommer på et sikkert støt.
+ */
+export const LEVELS = [
+  { see: 2, wobble: 0.05, plan: false, check: false, miss: 0 },
+  { see: 4, wobble: 0.028, plan: true, check: false, miss: 0 },
+  { see: 12, wobble: 0.014, plan: true, check: false, miss: 0 },
+  { see: 36, wobble: 0, plan: true, check: true, miss: 0.06 },
+];
+const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.732; // omtrent normalfordelt, standardavvik 1
+
+/**
  * Et parti mot Pim. Regler: du støter først. Kule i hull = 1 poeng og nytt støt. Svart 8 skal sist og gir 2.
  * Hvit i hull, bom eller svart for tidlig = turen går over. Først til 5 poeng (av 9) vinner.
  */
@@ -21,8 +35,8 @@ export class Game {
   over = false;
   turn: Side = 'you';
   score = { you: 0, pim: 0 };
-  /** Hvor ofte Pim bommer med vilje-aktig unøyaktighet (0–1). Lavt tall = vanskelig å slå. */
-  missRate = 0.06;
+  /** Hvor god Pim er i dette partiet: 1 (lett) til 4 (som på Kira). */
+  level = 4;
   onChange = () => {};
   say = (_s: string, _secs?: number) => {};
   onPimPot = () => {};
@@ -44,7 +58,7 @@ export class Game {
     t.locked = false;
     this.active = true; this.over = false; this.turn = 'you'; this.live = false;
     this.score = { you: 0, pim: 0 };
-    this.say(T.start, 4);
+    this.say(T.start[this.level - 1], 4.5);
     this.onChange();
   }
   /** Avslutt partiet og legg kulene opp igjen med stengte hull. */
@@ -103,7 +117,9 @@ export class Game {
     if (this.think > 0) return;
     const s = this.pickShot();
     let a = s.a;
-    if (s.sure && Math.random() < this.missRate) a += (Math.random() < 0.5 ? -1 : 1) * (0.025 + Math.random() * 0.03);
+    const lv = LEVELS[this.level - 1];
+    a += gauss() * lv.wobble;
+    if (s.sure && Math.random() < lv.miss) a += (Math.random() < 0.5 ? -1 : 1) * (0.025 + Math.random() * 0.03);
     this.table.aimShot(a, s.p, 0.55);
   }
 
@@ -146,14 +162,16 @@ export class Game {
 
   /** Pim velger støt: det første som går i hull også når hun sikter ørlite feil. Ellers et trygt støt. */
   pickShot(): { a: number; p: number; sure: boolean } {
-    const cands = this.candidates().slice(0, 36);
+    const lv = LEVELS[this.level - 1];
+    const cands = this.candidates().slice(0, lv.see);
+    if (!lv.plan && cands.length) return { a: cands[Math.floor(Math.random() * cands.length)].a, p: 0.45, sure: false };
     let half: { a: number; p: number } | null = null, safe: { a: number; p: number } | null = null;
     for (const c of cands) {
       for (const p of [0.3, 0.5, 0.75]) {
         const mid = this.sim(c.a, p);
         if (!mid.bad && !safe && p === 0.3) safe = { a: c.a, p };
         if (!mid.good) continue;
-        if (this.sim(c.a - 0.006, p).good && this.sim(c.a + 0.006, p).good) return { a: c.a, p, sure: true };
+        if (!lv.check || (this.sim(c.a - 0.006, p).good && this.sim(c.a + 0.006, p).good)) return { a: c.a, p, sure: true };
         half ??= { a: c.a, p };
       }
     }
