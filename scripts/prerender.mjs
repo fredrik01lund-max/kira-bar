@@ -30,6 +30,8 @@ let html = fs.readFileSync('dist/index.html', 'utf8')
   .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
   .replace(/(<meta name="description" content=")[^"]*/, `$1${desc}`)
   .replace(/(<link rel="canonical" href=")[^"]*/, `$1${url}`)
+  // /all/ og /zh/ er samme side på to språk og peker på hverandre. Forsiden (/) har ingen slik lenke.
+  .replace(/(<link rel="canonical" href="[^"]*">)/, `$1\n  <link rel="alternate" hreflang="en" href="${url}">\n  <link rel="alternate" hreflang="zh-Hans" href="https://kirabarrestaurant.com/zh/">`)
   .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
   .replaceAll('="./', '="/')
   // Siden skal virke før (og uten) det store skriptet: riktig utseende med en gang, og 3D-skallet er ikke med i denne fila.
@@ -38,7 +40,7 @@ let html = fs.readFileSync('dist/index.html', 'utf8')
   .replace(/<noscript><p[\s\S]*?<\/noscript>/, '')
   .replace('<main id="plain" hidden></main>', `<noscript><style>#plain[data-view] .v-home,#plain[data-view] .v-screen{display:block!important}</style></noscript><main id="plain" data-view="home">${body}</main>
   <script>${ROUTER}</script>`);
-for (const must of ['class="p-skip"', '<html lang="en" class="plain">', '<body class="plain">', ROUTER]) if (!html.includes(must)) throw new Error('mangler i /all/: ' + must.slice(0, 40));
+for (const must of ['hreflang="zh-Hans"', 'class="p-skip"', '<html lang="en" class="plain">', '<body class="plain">', ROUTER]) if (!html.includes(must)) throw new Error('mangler i /all/: ' + must.slice(0, 40));
 if (html.includes('id="ui"') || html.includes('<canvas')) throw new Error('3D-skallet ble med i /all/');
 fs.mkdirSync('dist/all', { recursive: true });
 fs.writeFileSync('dist/all/index.html', html);
