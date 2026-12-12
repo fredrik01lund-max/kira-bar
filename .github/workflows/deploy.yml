@@ -4,9 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Hver morgen kl. 09:00 på Samui (02:00 UTC): bygger /football/ på nytt med de neste sju kveldenes kamper.
+  # Hver morgen ca. kl. 09:15 på Samui (02:17 UTC): bygger /football/ på nytt med de neste sju kveldenes kamper.
+  # Ikke på hel time: GitHub kan utsette eller hoppe over planlagte kjøringer når mange starter samtidig.
   schedule:
-    - cron: "0 2 * * *"
+    - cron: "17 2 * * *"
 
 permissions:
   contents: read
