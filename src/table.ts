@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeCanvas, tex, clamp, mat } from './util';
 import { Pool, shotSpeed } from './physics';
 import { clack, thud, cueHit, pot } from './sound';
-import { SECTIONS } from './content';
+import { BALL_COLORS } from './content';
 
 export const L = 5, W = 2.5, R = 0.185, FELT_Y = 1.5;
 /** Bordet er modellert stort og skaleres ned i rommet. LEG_DROP forlenger beina så høyden stemmer. */
@@ -19,7 +19,6 @@ function place(m: THREE.Mesh, x1: number, z1: number, x2: number, z2: number) {
   m.rotation.y = -Math.atan2(dz, dx);
 }
 
-export { SECTIONS };
 
 function ballTexture(n: number, color: string) {
   const [c, g] = makeCanvas(256, 128);
@@ -50,7 +49,6 @@ export class Table {
   onRest = () => {};
   onShot = () => {};
   onAim = () => {};
-  onSelect = (_n: number) => {};
   onPot = (_i: number) => {};
   /** Kraften mens du drar (0–1), −1 når du slipper. */
   onPower = (_k: number) => {};
@@ -60,8 +58,6 @@ export class Table {
   spin = new THREE.Vector2();
   /** Skruen er nullstilt etter et støt. */
   onSpin = () => {};
-  /** Parti i gang: kulene er ikke meny, hele skjermen er sikting. */
-  playing = false;
   /** Låst = du kan ikke støte (Pims tur, eller partiet er slutt). */
   locked = false;
 
@@ -81,7 +77,6 @@ export class Table {
   private strikeDur = 0.1;
   private strikeFrom = 0;
   private speed = 0;
-  private candidate = -1;
   private shotSpin = new THREE.Vector2();
   /** Kuler på vei ned i et hull: glir inn mot midten av hullet og synker. */
   private drops: { i: number; t: number; x: number; z: number; hx: number; hz: number }[] = [];
@@ -136,7 +131,7 @@ export class Table {
     const sphere = new THREE.SphereGeometry(R, 40, 28);
     for (let i = 0; i <= 8; i++) {
       const m = new THREE.MeshPhysicalMaterial({
-        map: ballTexture(i, i ? SECTIONS[i - 1].color : '#fff'),
+        map: ballTexture(i, i ? BALL_COLORS[i - 1] : '#fff'),
         roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08,
       });
       const mesh = new THREE.Mesh(sphere, m);
@@ -236,18 +231,7 @@ export class Table {
     if (!this.atRest || this.locked) return false;
     const p = this.hit(ndc, cam);
     if (!p) return false;
-    this.candidate = -1;
-    if (!this.playing) {
-      // utenfor et parti er kulene menyen: trykk på en kule velger den
-      let best = R * 2.4;
-      for (let i = 1; i <= 8; i++) {
-        if (this.pool.balls[i].out) continue;
-        const d = Math.hypot(p.x - this.pool.balls[i].x, p.z - this.pool.balls[i].z);
-        if (d < best) { best = d; this.candidate = i; }
-      }
-      if (this.candidate > 0) return true;
-    }
-    // ellers: dra hvor som helst på skjermen for å sikte, som i et poolspill på telefonen
+    // dra hvor som helst på skjermen for å sikte, som i et poolspill på telefonen
     this.aiming = true;
     this.dragged = false;
     this.power = 0;
@@ -283,10 +267,7 @@ export class Table {
       this.onPower(-1);
       if (this.dragged && this.power > 0.06) this.shoot(this.power, 0.09);
       else { this.aimHolder.visible = false; if (!this.dragged) this.onMiss(); }
-    } else if (this.candidate > 0 && this.atRest) {
-      this.onSelect(this.candidate);
     }
-    this.candidate = -1;
   }
 
   /** Siktelinja: hvor den hvite treffer, og hvor kula den treffer går. */

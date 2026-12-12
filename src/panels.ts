@@ -1,128 +1,34 @@
-import { INFO, MENU, SECTIONS, STARTERS, type Group } from './content';
+import { INFO, MENU, BALL_COLORS } from './content';
 import { samuiHour, isOpen } from './tid';
 import { showMatches } from './matches';
 
+/*
+ * Det lille som trengs av innhold i 3D-baren: kveldens kamper ved TV-en og «Mix me one» ved bardisken.
+ * Menyer, priser, adresse og resten bor på den vanlige siden (src/plain-html.ts).
+ */
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const ext = (href: string, label: string, cls = 'btn ghost dark') => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${label}</a>`;
 const call = (label = 'Call') => `<a class="btn small" href="${INFO.phoneHref}">${label}</a>`;
 const msg = (label = 'Message Pim') => ext(INFO.messenger, label, 'btn small');
-const photo = (file: string, alt: string, cap: string) =>
-  `<figure><img src="${import.meta.env.BASE_URL}img/${file}" alt="${esc(alt)}" loading="lazy" width="675" height="900"><figcaption>${esc(cap)}</figcaption></figure>`;
 
 export const openText = () => (isOpen(samuiHour()) ? 'Open now until 02:00' : 'Opens at 14:00, Pim is asleep');
 export const openClass = () => 'chip ' + (isOpen(samuiHour()) ? 'open' : 'closed');
 
-const rows = (g: Group) => g.items.map(i =>
-    `<li><span class="nm">${esc(i.name)}${i.pick ? ' <em class="fav">House favourite</em>' : ''}${i.note ? `<small>${esc(i.note)}</small>` : ''}</span><span class="pr">${i.p ?? ''}</span></li>`).join('');
-
-function group(g: Group, open: boolean) {
-  return `<details class="grp"${open ? ' open' : ''}><summary>${esc(g.title)}${g.note ? ` <small>${esc(g.note)}</small>` : ''}</summary><ul class="menu">${rows(g)}</ul></details>`;
-}
-
-const BODY: Record<number, () => string> = {
-  1: () => `
-    <p class="lead">Pim runs Kira. She mixes the cocktails and cooks the food, and when the bar is quiet she will ask if you want a game of pool.</p>
-    <p>Say yes. She looks sweet and innocent, but she will most likely beat you.</p>
-    <ul class="facts">
-      <li>Pool table on the terrace</li>
-      <li>Dartboard on the wall</li>
-      <li>Beat Pim and you can brag about it forever</li>
-    </ul>
-    <p class="fine">Before Samui, Pim worked in and ran restaurants in Oslo, Norway.</p>`,
-  2: () => `
-    <p class="lead">Cocktails made by hand with Thai ingredients like lemongrass, chilli, fresh lime and passion fruit.</p>
-    ${photo('cocktails.jpg', 'Two cocktails on the bar at Kira', 'Made at the bar, one at a time.')}
-    <p class="fine">Prices in Thai baht.</p>
-    ${MENU.map((g, i) => group(g, i < 2)).join('')}`,
-  3: () => `
-    <p class="lead">Pim does the cooking herself.</p>
-    <p>She has worked in and run restaurants in Oslo, with food from many different countries. At Kira, food is mostly served in the daytime.</p>
-    <div class="photos">
-      ${photo('food-table.jpg', 'A table set with several dishes at Kira', "From Pim's kitchen.")}
-      ${photo('food-skewers.jpg', 'Grilled skewers with chicken and vegetables', 'Fresh off the grill.')}
-    </div>
-    <p>There is no food menu online yet. <b>Ask Pim what she is cooking today.</b></p>
-    <div class="actions">${call()}</div>`,
-  4: () => `
+/** Kveldens kamper, ved TV-en. */
+export const matchesBody = () => `
     <div data-matches></div>
     <p>Want one of these on the screen, or a match that is not on the list? Tell Pim.</p>
     <div class="actions">${msg()}${call('Call Pim')}</div>
-    <p class="fine">Pool and darts for half-time. Family and friends welcome.</p>`,
-  5: () => `
-    <p class="lead">Kira is the place for the unusual conversations you didn't know you needed.</p>
-    <p>A local sports bar for family and friends, where visitors and people who live here sit at the same bar.</p>
-    <div class="starter">
-      <small>Conversation starter</small>
-      <p data-starter></p>
-      <button class="btn small" data-next-starter>Another one</button>
-    </div>
-    <p class="fine">Try it at the bar.</p>`,
-  6: () => `
-    <p class="lead">You can celebrate your birthday at Kira.</p>
-    <p>Tell Pim the date and how many of you are coming. She answers herself and sorts out the rest.</p>
-    <div class="actions big">${msg('Message Pim on Messenger')}${call('Call Pim')}</div>`,
-  7: () => `
-    <p class="lead">Quiz nights and karaoke nights.</p>
-    <p>The days and times change, so they are not listed here. Check Facebook or ask Pim what is on this week.</p>
-    <ul class="facts">
-      <li>Quiz night</li>
-      <li>Karaoke</li>
-    </ul>
-    <div class="actions">${ext(INFO.facebook, 'Facebook', 'btn small')}${call()}</div>`,
-  8: () => `
-    <p class="${openClass()}" data-open>${openText()}</p>
-    <address>${INFO.address.map(esc).join('<br>')}</address>
-    <p><b>Open ${INFO.hours}</b><br><a href="${INFO.phoneHref}">${INFO.phone}</a></p>
-    <div class="actions">${ext(INFO.maps, 'Google Maps', 'btn small')}${call('Call')}${ext(INFO.facebook, 'Facebook')}</div>
-    <figure class="wide"><img src="${import.meta.env.BASE_URL}img/front-night.jpg" alt="The front of Kira Bar &amp; Restaurant at night" loading="lazy" width="900" height="457"><figcaption>Look for the blue neon sign on Main Road.</figcaption></figure>
-    <p class="fine">Outdoor seating. Kids are welcome.</p>
-    <p class="fine">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <a href="${import.meta.env.BASE_URL}licenses.txt">Credits</a></p>
-    <p class="fine">No cookies, no tracking. Your games against Pim are only saved on your own phone.</p>`,
-};
-
-/** Drikkemenyen som et menykort: hopp-knapper øverst, alle gruppene åpne under. */
-const menuCard = () => `
-    <nav class="cats" aria-label="Menu sections">${MENU.map((g, i) => `<button data-cat="${i}">${esc(g.title)}</button>`).join('')}</nav>
-    <p class="fine">Prices in Thai baht.</p>
-    ${MENU.map((g, i) => `<section class="card-grp" data-grp="${i}"><h3>${esc(g.title)}${g.note ? ` <small>${esc(g.note)}</small>` : ''}</h3><ul class="menu">${rows(g)}</ul></section>`).join('')}
-    ${photo('cocktails.jpg', 'Two cocktails on the bar at Kira', 'Made at the bar, one at a time.')}`;
-
-/**
- * Stoppene i 3D-utgaven: én knapp under tittelen. page = åpner helsiden, link = lenke ut,
- * table = tilbake til poolbordet, starter = bytter linja med en samtalestarter.
- */
-export type Stop = { alt?: string; label: string; kind: 'page' | 'link' | 'table' | 'starter' | 'contact'; href?: string };
-export const STOPS: Record<number, Stop> = {
-  1: { label: 'Play Pim', kind: 'table' },
-  2: { label: 'Menu', kind: 'page', alt: 'Mix me one' },
-  3: { label: 'Food', kind: 'page' },
-  4: { label: 'Matches', kind: 'page' },
-  5: { label: 'Starter', kind: 'starter' },
-  6: { label: 'Message Pim', kind: 'contact', href: INFO.messenger },
-  7: { label: 'Facebook', kind: 'link', href: INFO.facebook },
-  8: { label: 'Map', kind: 'page' },
-};
+    <p class="fine">Pool and darts for half-time. Family and friends welcome.</p>`;
 /** Velg en cocktail som Pim lager mens du ser på (de to cocktailgruppene i menyen). */
 export const mixBody = () => `
     <p class="lead">Pick a drink and watch Pim make it.</p>
     ${MENU.slice(0, 2).map((g, gi) => `<h3 class="mix-h">${esc(g.title)}</h3><div class="mixes">${g.items.map((it, i) =>
       `<button class="mix" data-mix="${gi}:${i}"><span>${esc(it.name)}${it.pick ? ' <em class="fav">House favourite</em>' : ''}</span><span class="pr">฿${it.p}</span></button>`).join('')}</div>`).join('')}
     <p class="fine">This is just for fun, nothing is ordered. The real one is at the bar.</p>`;
-export const pageBody = (n: number) => (n === 2 ? menuCard() : BODY[n]());
-export { STARTERS };
+export const ballChip = (n: number) => `<span class="ball" style="--c:${BALL_COLORS[n - 1]}"><b>${n}</b></span>`;
 
-export const sectionBody = (n: number) => BODY[n]();
-export const ballChip = (n: number) => `<span class="ball" style="--c:${SECTIONS[n - 1].color}"><b>${n}</b></span>`;
-
-/** Kobler på knappene i innholdet (samtalestarter, kampliste). Kan kalles flere ganger. */
+/** Kobler på kamplista. Kan kalles flere ganger. */
 export function wire(root: HTMLElement) {
-  root.querySelectorAll<HTMLElement>('[data-cat]').forEach(b => b.addEventListener('click', () =>
-    root.querySelector(`[data-grp="${b.dataset.cat}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
-  root.querySelectorAll<HTMLElement>('[data-starter]').forEach(el => {
-    let i = Math.floor(Math.random() * STARTERS.length);
-    const show = () => (el.textContent = STARTERS[i % STARTERS.length]);
-    show();
-    el.parentElement!.querySelector('[data-next-starter]')!.addEventListener('click', () => { i++; show(); });
-  });
   root.querySelectorAll<HTMLElement>('[data-matches]').forEach(showMatches);
 }

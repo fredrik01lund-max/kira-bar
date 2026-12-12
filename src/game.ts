@@ -51,9 +51,10 @@ export class Game {
 
   constructor(private table: Table) {}
 
-  start() {
+  /** rack = false: kulene står allerede oppstilt (gjesten begynte å sikte, og partiet starter av seg selv). */
+  start(rack = true) {
     const t = this.table;
-    t.rack();
+    if (rack) t.rack();
     t.pool.pockets = true;
     t.locked = false;
     this.active = true; this.over = false; this.turn = 'you'; this.live = false;

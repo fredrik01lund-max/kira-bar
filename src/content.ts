@@ -18,16 +18,20 @@ export const INFO = {
   geo: [9.560898, 100.0222095] as const,
 };
 
-export const SECTIONS = [
-  { n: 1, short: 'Pim', color: '#f6c81a', title: 'Pim & pool', line: 'Pim runs the bar. Ask her for a game' },
-  { n: 2, short: 'Cocktails', color: '#1f6fd1', title: 'Cocktails', line: 'See the menu and watch Pim mix one' },
-  { n: 3, short: 'Food', color: '#e23b2e', title: 'Food', line: "Food from Pim's kitchen" },
-  { n: 4, short: 'Sport', color: '#7a3fb0', title: 'Sport', line: "Today's big matches. Ask Pim to put yours on" },
-  { n: 5, short: 'Talk', color: '#ff6a2b', title: 'Conversations', line: 'Questions to get a chat going at the bar' },
-  { n: 6, short: 'Birthdays', color: '#1f9d55', title: 'Birthdays', line: 'Celebrate with Pim at Kira' },
-  { n: 7, short: 'Quiz', color: '#8d2b2b', title: 'Quiz & karaoke', line: 'The days change, so check Facebook' },
-  { n: 8, short: 'Find us', color: '#15151a', title: 'Find us', line: 'Main Road in Bophut, look for the blue neon sign' },
-];
+/** Fargene på kulene 1–8 på poolbordet. */
+export const BALL_COLORS = ['#f6c81a', '#1f6fd1', '#e23b2e', '#7a3fb0', '#ff6a2b', '#1f9d55', '#8d2b2b', '#15151a'];
+
+/**
+ * Stedene i 3D-baren du kan gå bort til og gjøre noe ved. Rekkefølgen er runden «Look around» går.
+ * n = kula som står ved tittelen. Menyer, priser og annen informasjon bor på den vanlige siden, ikke her.
+ */
+export const PLACES = [
+  { id: 'bar', n: 2, title: 'The bar', line: 'Pick a drink and watch Pim make it' },
+  { id: 'tv', n: 4, title: 'On the TV', line: "Today's big matches. Ask Pim to put yours on" },
+  { id: 'darts', n: 3, title: 'Darts', line: 'Tap the board to throw a dart' },
+  { id: 'stage', n: 7, title: 'Karaoke corner', line: 'Tap the mic, or turn the music on' },
+] as const;
+export type PlaceId = (typeof PLACES)[number]['id'];
 
 /** p = pris i baht. pick = anbefalt på menyen (tommel opp). */
 export type Item = { name: string; p?: number | string; note?: string; pick?: boolean };
@@ -164,13 +168,14 @@ export const STARTERS = [
 /** Det Pim sier ved bordet. */
 /** Pims replikker i boblen. Hun snakker engelsk slik en thai gjør det: korte setninger, «na» og «ka». Vennlig, aldri harselas. */
 export const PIM_LINES = {
+  /** Invitasjonen når du kommer inn. Boblen er en knapp som starter partiet. */
   hello: 'Sawasdee ka! Play pool with me?',
   how: 'Drag back to aim, let go to shoot na.',
-  back: 'You come back! Play again?',
-  aim: 'No pressure na',
-  shot: 'Oooh!',
-  rest: ['Not bad na!', 'So cute shot!', 'Lucky lucky!', 'Same same, but I win.'],
-  go: (title: string) => `${title} na?`,
+  /** Du gikk ut midt i et parti og kom tilbake. */
+  back: 'You come back! We play on na.',
+  again: 'One more game ka?',
+  /** Etter at hun har våknet (stengt). */
+  sleepy: 'Or we play pool ka?',
 };
 
 /** Pims replikker når dere spiller et parti. */

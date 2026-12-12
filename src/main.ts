@@ -2,16 +2,16 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildStreet, SIGN_STEPS } from './street';
 import { buildGlow } from './glow';
-import { buildRoom, BAR_CX, COUNTER_Z, FOOD_TABLE, BDAY_TABLE, TALK_TABLE, KARAOKE, TV_WALL } from './room';
+import { buildRoom, BAR_CX, COUNTER_Z, BACK_Z, KARAOKE } from './room';
 import { buildPim, BAR_LIFT, BAR_BACK } from './pim';
 import { Table, L, W, R, FELT_Y, TS, LEG_DROP } from './table';
 import { wake, soundOn, setSound, setRain, dartHit, growl, jingle, soundDemo, soundBank } from './sound';
 import { loadWeather } from './weather';
 import { musicOn, setMusic, setInside, musicPlaying, beat } from './music';
 import { greeting, addGame, verdict, record, pimLevel } from './memory';
-import { INFO, SECTIONS, PIM_LINES, GAME_LINES, MENU, LOOKS, SECRET_LINES } from './content';
+import { PLACES, type PlaceId, PIM_LINES, GAME_LINES, MENU, LOOKS, SECRET_LINES } from './content';
 import { loadMatches, tickerLines } from './matches';
-import { mixBody, pageBody, ballChip, wire, openText, openClass, STOPS, STARTERS } from './panels';
+import { mixBody, matchesBody, ballChip, wire, openText, openClass } from './panels';
 import { easeInOut, samuiHour, isOpen, easeOutBack } from './util';
 import { Game } from './game';
 
@@ -117,11 +117,6 @@ for (const s of [-1, 1]) {
   scene.add(p);
   pendants.push(p);
 }
-// Hvit ring på filten under kula som er valgt
-const ring = new THREE.Mesh(new THREE.RingGeometry(R * 1.25, R * 1.8, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, toneMapped: false, depthWrite: false }));
-ring.rotation.x = -Math.PI / 2;
-ring.visible = false;
-table.group.add(ring);
 // Pim står i døråpningen sett fra gata (A) og ved bordet når du er inne (B)
 const pimA = P(0, 0, 0), pimB = P(0, 0, 0), PIM_BAR = P(BAR_CX, BAR_LIFT, COUNTER_Z - BAR_BACK);
 let atBar = false, pimPop = 1;
@@ -131,7 +126,7 @@ let pimRotB = 0, inK = 0, wantIn = false;
 /** sx/sy flytter bildet til venstre/opp (brøkdel av skjermen), så knapper og panel får plass. */
 type Rig = { pos: THREE.Vector3; target: THREE.Vector3; sx: number; sy: number; fov: number };
 const rig = (): Rig => ({ pos: P(0, 0, 0), target: P(0, 0, 0), sx: 0, sy: 0, fov: 42 });
-const rigs = { street: rig(), table: rig(), st: SECTIONS.map(rig) };
+const rigs = { street: rig(), table: rig(), st: PLACES.map(rig) };
 const probe = new THREE.PerspectiveCamera();
 const v = new THREE.Vector3();
 
@@ -188,8 +183,8 @@ function layout() {
   pim.setRail(TZ - ((portrait ? L : W) / 2 + 0.46) * TS, table.group.position.y + (FELT_Y + 0.17) * TS); // ytterkanten av vanten nærmest henne
   pendants.forEach(p => p.position.set(portrait ? 0 : p.userData.side * 0.85, 4.4, TZ + (portrait ? p.userData.side * 0.85 : 0)));
   const pts = [P(-hx, FY, TZ - hz), P(hx, FY, TZ - hz), P(-hx, FY, TZ + hz), P(hx, FY, TZ + hz)];
-  // Kameraet står lavt og ser over bordet inn mot bakveggen og baren. Kulehylla nederst holdes fri.
-  const shelf = ndcY(tableUI.offsetHeight + 6);
+  // Kameraet står lavt og ser over bordet inn mot bakveggen og baren. På stående skjerm holdes de to kuleknappene nederst fri.
+  const shelf = ndcY(tableUI.offsetHeight + (portrait ? 88 : 6));
   if (portrait) fit(58, P(0, 1.7, TZ - 0.55), P(0, 0.485, 0.875), pts, { x: 0.96, y0: shelf, y1: 0.95 }, 0.02, rigs.table);
   else fit(52, P(-0.35, 1.26, TZ - 1.9), P(0.27, 0.39, 0.92), pts, { x: 0.6, y0: Math.max(shelf, -0.7), y1: 0.95 }, 0.03, rigs.table);
   rigs.table.pos.z = Math.min(rigs.table.pos.z, -1.05); // aldri inne i fasaden
@@ -201,22 +196,17 @@ function layout() {
   const bx = 1 - 2 * sx;
   const b = { x: 0.9 * bx, y0: ndcY(below + 10), y1: 1 - 112 / h };
   const fovS = portrait ? 62 : 46;
-  const st = (n: number, target: THREE.Vector3, dir: THREE.Vector3, p: THREE.Vector3[]) => {
-    fit(fovS, target, dir, p, b, sy, rigs.st[n - 1]);
-    rigs.st[n - 1].sx = sx;
+  const st = (id: PlaceId, target: THREE.Vector3, dir: THREE.Vector3, p: THREE.Vector3[]) => {
+    const r = rigs.st[PLACES.findIndex(x => x.id === id)];
+    fit(fovS, target, dir, p, b, sy, r);
+    r.sx = sx;
   };
-  const [fx, fz] = FOOD_TABLE, [gx, gz] = BDAY_TABLE, [tx, tz] = TALK_TABLE, [kx, kz] = KARAOKE;
-  st(1, P(pimB.x, 2.0, pimB.z), P(-0.2, 0.16, 1), [P(pimB.x, 3.35, pimB.z), P(pimB.x - 1.15, 1.0, pimB.z), P(pimB.x + 1.15, 1.0, pimB.z)]);
-  st(2, P(BAR_CX, 2.7, COUNTER_Z - 1.2), P(-0.14, 0.13, 1), [P(BAR_CX - 1.4, 1.7, COUNTER_Z - 0.3), P(BAR_CX + 1.4, 1.7, COUNTER_Z - 0.3), P(BAR_CX, 4.5, COUNTER_Z - 1.5), P(BAR_CX, 4.5, COUNTER_Z - 3.6)]);
-  st(3, P(fx, 1.3, fz), P(-0.5, 0.8, 0.75), [P(fx - 0.95, 1.2, fz - 0.85), P(fx + 0.95, 1.2, fz - 0.85), P(fx - 0.95, 1.2, fz + 0.85), P(fx + 0.95, 1.2, fz + 0.85)]);
-  if (portrait) st(4, P(-9.4, 2.35, -7.8), P(1, 0.13, 0.3), [P(-9.88, 3.75, -7.1), P(-9.88, 3.75, -9.3), P(-9.88, 2.25, -9.3), P(-7.4, 1.25, -6.3), P(-7.4, 1.25, -7.5)]);
-  else st(4, P(-9.88, 2.7, -6.0), P(1, 0.03, 0.12), [P(-9.88, 3.7, -2.7), P(-9.88, 3.7, -9.3), P(-9.88, 1.4, -2.7), P(-9.88, 1.4, -9.3)]);
-  // kameraet må bli stående inne i baren (glassveggen er rett bak bordet)
-  st(5, P(tx, 1.45, tz), P(1, 0.42, 0.25), [P(tx - 0.75, 1.2, tz - 0.75), P(tx + 0.75, 1.2, tz - 0.75), P(tx - 0.75, 1.2, tz + 0.75), P(tx + 0.75, 1.2, tz + 0.75), P(tx, 2.1, tz)]);
-  st(6, P(gx - 0.3, 2.3, gz - 0.3), P(1, 0.2, 0.28), [P(gx - 1.0, 3.8, gz - 0.9), P(gx - 0.6, 3.8, gz - 0.2), P(gx, 1.1, gz + 0.7), P(gx - 0.3, 1.1, gz - 0.9)]);
-  st(7, P(kx + 0.1, 2.0, kz - 0.1), P(0.8, 0.12, 0.6), [P(kx - 1.0, 0.1, kz + 0.9), P(kx + 1.3, 0.1, kz - 1.2), P(kx + 0.2, 4.05, kz), P(kx - 0.9, 1.4, kz - 0.7)]);
-  streetFit(below + 10, rigs.st[7], bx);
-  rigs.st[7].sx = sx;
+  const [kx, kz] = KARAOKE;
+  st('bar', P(BAR_CX, 2.7, COUNTER_Z - 1.2), P(-0.14, 0.13, 1), [P(BAR_CX - 1.4, 1.7, COUNTER_Z - 0.3), P(BAR_CX + 1.4, 1.7, COUNTER_Z - 0.3), P(BAR_CX, 4.5, COUNTER_Z - 1.5), P(BAR_CX, 4.5, COUNTER_Z - 3.6)]);
+  if (portrait) st('tv', P(-9.4, 2.35, -7.8), P(1, 0.13, 0.3), [P(-9.88, 3.75, -7.1), P(-9.88, 3.75, -9.3), P(-9.88, 2.25, -9.3), P(-7.4, 1.25, -6.3), P(-7.4, 1.25, -7.5)]);
+  else st('tv', P(-9.88, 2.7, -6.0), P(1, 0.03, 0.12), [P(-9.88, 3.7, -2.7), P(-9.88, 3.7, -9.3), P(-9.88, 1.4, -2.7), P(-9.88, 1.4, -9.3)]);
+  st('darts', P(-1.75, 2.75, BACK_Z), P(0.1, 0.05, 1), [P(-2.9, 4.25, BACK_Z), P(-0.6, 4.25, BACK_Z), P(-2.9, 1.6, BACK_Z), P(-0.6, 1.6, BACK_Z)]);
+  st('stage', P(kx + 0.1, 2.0, kz - 0.1), P(0.8, 0.12, 0.6), [P(kx - 1.0, 0.1, kz + 0.9), P(kx + 1.3, 0.1, kz - 1.2), P(kx + 0.2, 4.05, kz), P(kx - 0.9, 1.4, kz - 0.7)]);
 
   if (!fly) setCam(curRig);
 }
@@ -235,12 +225,13 @@ function setCam(r: Rig) {
 // ---------- Tilstand ----------
 type Mode = 'street' | 'table' | 'station';
 let mode: Mode = 'street';
-let section = 0;         // åpen seksjon (1–8), 0 = ingen
+let here = 0;            // stedet kameraet står ved (1–4 i PLACES), 0 = ingen
+const placeId = () => (here ? PLACES[here - 1].id : '');
 let outside = true;      // står kameraet ute på gata?
 let fly: { t: number; dur: number; from: Rig; to: Rig; pos: THREE.Curve<THREE.Vector3>; tgt: THREE.Curve<THREE.Vector3>; done: () => void } | null = null;
 
-const streetUI = $('street-ui'), tableUI = $('table-ui'), rackEl = $('balls'), bubble = $<HTMLButtonElement>('pim-bubble');
-const breakBtn = $<HTMLButtonElement>('break'), strip = $('strip'), panel = $('panel'), panelBody = $('panel-body'), shade = $('shade');
+const streetUI = $('street-ui'), tableUI = $('table-ui'), bubble = $<HTMLButtonElement>('pim-bubble');
+const lookBtn = $<HTMLButtonElement>('look'), strip = $('strip'), panel = $('panel'), panelBody = $('panel-body'), shade = $('shade');
 const spinBtn = $<HTMLButtonElement>('spin'), spinPick = $('spin-pick'), spBall = spinPick.querySelector<HTMLElement>('.sp-ball')!;
 const menuBtn = $<HTMLButtonElement>('menu-btn'), menu = $('menu');
 const amp = (s: string) => s.replace('&', '&amp;');
@@ -268,10 +259,11 @@ function goInside() {
     showTable();
     const hi = greeting(); // Pim husker deg fra sist
     if (!isOpen(samuiHour())) { asleep = true; pim.setSleep(true); say('Zzz', 900); setTimeout(wakePim, 2800); return; } // stengt: hun sover litt, så vekker musikken henne
-    setTimeout(() => { if (extraLine && mode === 'table' && !game.active && !sel && clock > bubbleUntil) { say(extraLine, 5.5); extraLine = ''; } }, 9000);
-    if (table.broken) say(PIM_LINES.back, 3);
-    else if (hi) say(hi, 5);
-    else { say(PIM_LINES.hello, 3.2); sayNext = { s: PIM_LINES.how, secs: 6 }; } // første gang: Pim forklarer hvordan du støter
+    setTimeout(() => { if (extraLine && mode === 'table' && !game.active && clock > bubbleUntil) { say(extraLine, 5.5); extraLine = ''; } }, 9000);
+    if (game.active) say(PIM_LINES.back, 3);
+    else if (game.over) invite(PIM_LINES.again, 8);
+    else if (hi) invite(hi, 8);
+    else { invite(PIM_LINES.hello, 8); sayNext = { s: PIM_LINES.how, secs: 6 }; } // første gang: hun inviterer, og forklarer så hvordan du støter
     pim.wave(clock, 2.6);
   });
 }
@@ -281,7 +273,7 @@ function wakePim() {
   if (!asleep || mode !== 'table') return;
   asleep = false;
   pim.setSleep(false);
-  setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na. OK, you look around ka', 5); pim.wave(clock, 2); } }, 50);
+  setTimeout(() => { if (mode === 'table' && !game.active) { say('Hm?! We open 14:00 na. OK, you look around ka', 5); sayNext = { s: PIM_LINES.sleepy, secs: 8, go: true }; pim.wave(clock, 2); } }, 50);
 }
 addEventListener('pointerdown', wakePim, { capture: true });
 function goOutside() {
@@ -306,14 +298,10 @@ function showTable() {
 function hideTable() {
   tableUI.classList.add('off');
   bubble.classList.add('off');
-  select(0);
 }
 function refreshTableUI() {
   const playing = game.active || game.over;
-  breakBtn.textContent = table.broken ? 'Shoot!' : 'Break!';
-  breakBtn.disabled = !table.atRest || table.locked;
-  breakBtn.hidden = playing; // mot Pim sikter og støter du selv
-  table.playing = playing;
+  lookBtn.hidden = game.active; // under et parti er det bare spillet
   playBtn.hidden = game.active;
   playBtn.textContent = game.over ? 'Play again' : 'Play Pim';
   scoreEl.hidden = !playing;
@@ -329,13 +317,13 @@ function refreshTableUI() {
 const game = new Game(table);
 const playBtn = $<HTMLButtonElement>('play'), scoreEl = $('score');
 game.onChange = refreshTableUI;
-game.say = (s, secs) => { select(0); say(s, secs); };
+game.say = (s, secs) => say(s, secs);
 game.onPimPot = () => { if (game.over) pim.cheer(clock, 4.2); else { pim.wave(clock, 1.2); pim.react('smug', clock, 1.6); } }; // vinner hun, jubler hun; ellers et lurt smil
 game.onYouPot = () => pim.react('surprise', clock, 1.1); // senker du en kule, blir hun overrasket
-/** Nytt parti: Pim sier at du støter først, og så reglene i én setning. */
-function startGame() {
+/** Nytt parti: Pim sier at du støter først, og så reglene i én setning. rack = false når kulene alt står oppstilt. */
+function startGame(rack = true) {
   game.level = pimLevel();
-  game.start();
+  game.start(rack);
   sayNext = { s: GAME_LINES.rules, secs: 7 };
 }
 playBtn.addEventListener('click', () => { closeMenu(); startGame(); });
@@ -411,49 +399,63 @@ $('card-share').addEventListener('click', async () => {
   } catch { /* delingen ble avbrutt */ }
 });
 
-// ---------- Pims boble: kort replikk som forsvinner, eller knapp til kula du har valgt ----------
+// ---------- Pims boble: kort replikk som forsvinner, eller en invitasjon du kan trykke på ----------
 let bubbleUntil = 0;
-let sayNext: { s: string; secs: number } | null = null;
+let sayNext: { s: string; secs: number; go?: boolean } | null = null;
 function say(s: string, secs = 2.5) {
   sayNext = null;
-  if (sel) return;
   bubble.textContent = s;
   bubble.classList.remove('off', 'go');
   bubble.removeAttribute('aria-label');
   bubbleUntil = clock + secs;
   if (!asleep) pim.talk(clock, Math.min(3.2, Math.max(0.6, s.length * 0.055))); // munnen går mens hun sier det
 }
-
-// ---------- Kulehylla: åtte store knapper som alltid står på samme sted ----------
-let sel = 0; // kula som er valgt på bordet (1–8), 0 = ingen
-const rackBtns = SECTIONS.map(s => {
-  const b = document.createElement('button');
-  // kula snurrer rundt seg selv (to tallfelt på hver sin side, som en ekte kule); teksten står stille
-  b.innerHTML = `<span class="ball spin" style="--c:${s.color}"><i><b>${s.n}</b><b>${s.n}</b></i></span><span>${s.short}</span>`;
-  b.setAttribute('aria-label', s.title);
-  b.style.setProperty('--i', String(s.n - 1));
-  b.addEventListener('click', () => { triedBalls(); openSection(s.n); });
-  rackEl.appendChild(b);
-  return b;
-});
-/** Kulene hopper i en bølge av og til, helt til du har trykket på én (huskes på telefonen). */
-function triedBalls() { rackEl.classList.remove('hint'); try { localStorage.setItem('kira-balls', '1'); } catch { /* ok */ } }
-try { if (!localStorage.getItem('kira-balls')) rackEl.classList.add('hint'); } catch { rackEl.classList.add('hint'); }
-/** Trykk på en kule på bordet: den lyser opp, og Pim spør om du vil dit. Trykk en gang til (eller på boblen) for å gå. */
-function select(n: number) {
-  sel = n;
-  ring.visible = n > 0;
-  rackBtns.forEach((b, i) => b.classList.toggle('sel', i + 1 === n));
-  if (!n) { if (bubble.classList.contains('go')) bubble.classList.add('off'); return; }
+/** Pim inviterer til et parti: boblen er en knapp som starter spillet. */
+function invite(s: string, secs = 8) {
   sayNext = null;
-  const s = SECTIONS[n - 1];
-  bubble.innerHTML = `<span>${amp(PIM_LINES.go(s.title))}</span><i aria-hidden="true">→</i>`;
-  bubble.setAttribute('aria-label', `Go to ${s.title}`);
+  if (mode !== 'table') return;
+  bubble.innerHTML = `<span>${amp(s)}</span><i aria-hidden="true">→</i>`;
+  bubble.setAttribute('aria-label', `${s} Start a game against Pim`);
   bubble.classList.remove('off');
   bubble.classList.add('go');
-  bubbleUntil = Infinity;
+  bubbleUntil = clock + secs;
+  if (!asleep) pim.talk(clock, Math.min(3.2, Math.max(0.6, s.length * 0.055)));
 }
-bubble.addEventListener('click', () => { if (sel) openSection(sel); });
+bubble.addEventListener('click', () => { if (bubble.classList.contains('go') && mode === 'table' && !game.active) { closeMenu(); startGame(); } });
+
+// ---------- Tingene i baren: lysende punkter du kan trykke på. Rommet er menyen. ----------
+const spotsEl = $('spots');
+const SPOT_AT: Record<PlaceId, THREE.Vector3> = {
+  bar: P(BAR_CX, 2.2, COUNTER_Z - 0.3),
+  tv: P(-1.75, 3.72, BACK_Z + 0.12),
+  darts: P(-1.75, 2.5, BACK_Z + 0.1),
+  stage: P(KARAOKE[0] + 0.3, 1.9, KARAOKE[1] + 0.2),
+};
+const SPOT_NAME: Record<PlaceId, string> = { bar: 'Bar', tv: 'TV', darts: 'Darts', stage: 'Karaoke' };
+const spots = PLACES.map((pl, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<span>${SPOT_NAME[pl.id]}</span>`;
+  b.setAttribute('aria-label', pl.title);
+  b.hidden = true;
+  b.addEventListener('click', () => { closeMenu(); openPlace(i + 1); });
+  spotsEl.appendChild(b);
+  return b;
+});
+/** Punktene følger tingene i bildet. De vises bare ved bordet, utenom partiene, og bare der tingen faktisk er i bildet. */
+function placeSpots() {
+  const show = mode === 'table' && !fly && !game.active && inK > 0.97 && card.hidden && !pageOpen;
+  spots.forEach((b, i) => {
+    let ok = show;
+    if (ok) {
+      v.copy(SPOT_AT[PLACES[i].id]).project(camera);
+      const x = ((v.x + 1) / 2) * innerWidth, y = ((1 - v.y) / 2) * innerHeight;
+      ok = v.z < 1 && x > 34 && x < innerWidth - 34 && y > 76 && y < innerHeight - 130;
+      if (ok && !bubble.classList.contains('off')) ok = !(x + 24 > bubbleBox.x && x - 24 < bubbleBox.z && y + 34 > bubbleBox.y && y - 24 < bubbleBox.w);
+      if (ok) b.style.transform = `translate(${Math.round(x - 24)}px, ${Math.round(y - 24)}px)`;
+    }
+    if (b.hidden === ok) b.hidden = !ok;
+  });
+}
 
 function closeMenu() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
 menuBtn.addEventListener('click', () => {
@@ -462,87 +464,82 @@ menuBtn.addEventListener('click', () => {
 });
 
 // ---------- Stoppene: smal stripe med én knapp, og helside der det trengs ----------
-let starter = -1;
 function fillStrip(n: number) {
-  const s = SECTIONS[n - 1], stop = STOPS[n];
-  const prev = SECTIONS[(n + 6) % 8], next = SECTIONS[n % 8];
-  $('strip-ball').innerHTML = ballChip(n);
+  const s = PLACES[n - 1], k = PLACES.length;
+  $('strip-ball').innerHTML = ballChip(s.n);
   $('strip-title').textContent = s.title;
   $('strip-line').textContent = s.line;
-  $('strip-prev').setAttribute('aria-label', `Previous: ${prev.title}`);
-  $('strip-next').setAttribute('aria-label', `Next: ${next.title}`);
+  $('strip-prev').setAttribute('aria-label', `Previous: ${PLACES[(n + k - 2) % k].title}`);
+  $('strip-next').setAttribute('aria-label', `Next: ${PLACES[n % k].title}`);
   const act = $('strip-act');
-  act.classList.remove('two');
-  if (stop.kind === 'link') {
-    act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label}</a>`;
-    return;
+  const btn = (label: string, fn: () => void, ghost = false) => {
+    const b = document.createElement('button');
+    b.className = 'btn small' + (ghost ? ' ghost dark' : '');
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const link = (label: string, href: string) => {
+    const a = document.createElement('a');
+    a.className = 'btn small ghost dark';
+    a.href = import.meta.env.BASE_URL + href;
+    a.textContent = label;
+    return a;
+  };
+  act.classList.toggle('two', s.id !== 'darts');
+  if (s.id === 'bar') act.replaceChildren(btn('Mix me one', () => openPage('mix')), link('Menu', 'all/#s2'));
+  else if (s.id === 'tv') act.replaceChildren(btn('Matches', () => openPage('matches')), link('This week', 'football/'));
+  else if (s.id === 'darts') act.replaceChildren(btn('Throw a dart', doDart));
+  else {
+    const label = () => (musicOn() ? 'Stop music' : 'Play music');
+    const m = btn(label(), () => { setMusic(!musicOn()); showMusic(); m.textContent = label(); }, true);
+    act.replaceChildren(btn('Sing', doSing), m);
   }
-  act.classList.toggle('two', stop.kind === 'contact');
-  if (stop.kind === 'contact') {
-    act.innerHTML = `<a class="btn small" href="${stop.href}" target="_blank" rel="noopener">${stop.label}</a><a class="btn small ghost dark" href="${INFO.phoneHref}">Call</a>`;
-    return;
-  }
-  act.classList.toggle('two', !!stop.alt);
-  act.innerHTML = `<button class="btn small">${stop.label}</button>` + (stop.alt ? `<button class="btn small ghost dark">${stop.alt}</button>` : '');
-  if (stop.alt) act.lastElementChild!.addEventListener('click', () => openPage('mix'));
-  const btn = act.firstElementChild as HTMLButtonElement;
-  btn.addEventListener('click', () => {
-    if (stop.kind === 'page') openPage();
-    else if (stop.kind === 'table') { wantGame = true; back(); }
-    else {
-      starter = starter < 0 ? Math.floor(Math.random() * STARTERS.length) : (starter + 1) % STARTERS.length;
-      $('strip-line').textContent = STARTERS[starter];
-      btn.textContent = 'Another one';
-    }
-  });
 }
 
 /** Trykk som kommer mens kameraet flyr, utføres når det er framme. */
 let pending: (() => void) | null = null;
 let leaving = false; // på vei fra et stopp tilbake til bordet
-function openSection(n: number) {
+function openPlace(n: number) {
   if (mode === 'street') return;
-  if (fly) { if (mode === 'station') pending = () => openSection(n); return; }
+  if (fly) { if (mode === 'station') pending = () => openPlace(n); return; }
   closeMenu();
   hideTable();
-  section = n;
+  here = n;
   mode = 'station';
   fillStrip(n);
   strip.classList.remove('off');
   document.body.classList.add('stop');
   if (history.state?.kira !== 'stop') history.pushState({ kira: 'stop' }, '');
   pim.setHalo(false);
-  if (n === 1) pim.wave(clock + 1.2, 2);
-  flyTo(rigs.st[n - 1], n === 8 || outside ? 2.2 : 1.5, n === 8, () => {});
+  flyTo(rigs.st[n - 1], outside ? 2.2 : 1.5, false, () => {});
 }
 function closePanel() {
   if (mode !== 'station') return;
   if (fly) { pending = closePanel; return; }
   strip.classList.add('off');
   document.body.classList.remove('stop');
-  section = 0;
+  here = 0;
   leaving = true;
   flyTo(rigs.table, outside ? 2.2 : 1.3, false, showTable);
 }
 
 let pageOpen = false;
-function openPage(kind: 'main' | 'mix' = 'main') {
+function openPage(kind: 'matches' | 'mix') {
   if (mode !== 'station' || pageOpen) return;
-  const s = SECTIONS[section - 1];
-  $('panel-ball').innerHTML = ballChip(section);
-  $('panel-title').textContent = s.title;
-  $('panel-line').textContent = s.line;
-  panelBody.innerHTML = kind === 'mix' ? mixBody() : pageBody(section);
+  const s = PLACES[here - 1];
+  $('panel-ball').innerHTML = ballChip(s.n);
+  $('panel-title').textContent = kind === 'mix' ? 'Mix me one' : "Today's matches";
+  $('panel-line').textContent = kind === 'mix' ? 'You pick, Pim makes it.' : s.line;
+  panelBody.innerHTML = kind === 'mix' ? mixBody() : matchesBody();
   wire(panelBody);
   if (kind === 'mix') {
-    $('panel-title').textContent = 'Mix me one';
-    $('panel-line').textContent = "You pick, Pim makes it.";
     panelBody.querySelectorAll<HTMLElement>('[data-mix]').forEach(b => b.addEventListener('click', () => {
       const [gi, i] = b.dataset.mix!.split(':').map(Number), it = MENU[gi].items[i];
       const [drink, mix, garnish] = LOOKS[it.name] ?? ['#ffb21f', '#ff7a1f', '#b6e04a'];
       back();
       $('strip-line').textContent = `Pim is making a ${it.name}`;
-      pim.order({ drink, mix, garnish }, () => { if (mode === 'station' && section === 2) $('strip-line').textContent = `${it.name}, ฿${it.p}. Come Kira, I make the real one ka.`; });
+      pim.order({ drink, mix, garnish }, () => { if (placeId() === 'bar') $('strip-line').textContent = `${it.name}, ฿${it.p}. Come Kira, I make the real one ka.`; });
     }));
   }
   panel.hidden = false; shade.hidden = false;
@@ -577,16 +574,17 @@ history.replaceState(null, '');
 $('strip-close').addEventListener('click', back);
 $('panel-close').addEventListener('click', back);
 shade.addEventListener('click', back);
-$('strip-prev').addEventListener('click', () => openSection(((section + 6) % 8) + 1));
-$('strip-next').addEventListener('click', () => openSection((section % 8) + 1));
-// sveip på stripa blar til neste/forrige stopp
+const hop = (d: number) => openPlace(((here - 1 + d + PLACES.length) % PLACES.length) + 1);
+$('strip-prev').addEventListener('click', () => hop(-1));
+$('strip-next').addEventListener('click', () => hop(1));
+// sveip på stripa går til neste/forrige sted
 let swipeX: number | null = null;
 strip.addEventListener('pointerdown', e => { swipeX = e.clientX; });
 strip.addEventListener('pointerup', e => {
   if (swipeX === null) return;
   const dx = e.clientX - swipeX;
   swipeX = null;
-  if (Math.abs(dx) > 60) openSection(dx < 0 ? (section % 8) + 1 : ((section + 6) % 8) + 1);
+  if (Math.abs(dx) > 60) hop(dx < 0 ? 1 : -1);
 });
 strip.addEventListener('pointercancel', () => { swipeX = null; });
 addEventListener('keydown', e => {
@@ -595,10 +593,10 @@ addEventListener('keydown', e => {
   if (!menu.hidden) closeMenu(); else if (mode === 'station') back();
 });
 
-table.onAim = () => { howT = -1e9; howDrag = true; select(0); if (!game.active) say(PIM_LINES.aim, 2); };
-table.onShot = () => { if (howDrag && !howSeen) { howSeen = true; try { localStorage.setItem('kira-shot', '1'); } catch { /* ok */ } } select(0); if (game.active) game.shot(); else say(PIM_LINES.shot, 1.5); pim.setHalo(false); refreshTableUI(); };
+// Begynner du å sikte uten at et parti er i gang, starter partiet av seg selv: første støt er åpningsstøtet.
+table.onAim = () => { howT = -1e9; howDrag = true; if (!game.active && !game.over) startGame(table.broken); };
+table.onShot = () => { if (howDrag && !howSeen) { howSeen = true; try { localStorage.setItem('kira-shot', '1'); } catch { /* ok */ } } if (game.active) game.shot(); pim.setHalo(false); refreshTableUI(); };
 table.onPot = i => game.pot(i);
-table.onMiss = () => select(0);
 const powerEl = $('power');
 // ---------- Første gang ved bordet: en hånd (eller musepeker) viser hvordan du drar køen ----------
 const howEl = $('how'), howP = howEl.querySelector('p')!, howV = new THREE.Vector3();
@@ -614,7 +612,7 @@ howKind(matchMedia('(pointer: coarse)').matches);
 addEventListener('pointerdown', e => howKind(e.pointerType !== 'mouse'), { capture: true, passive: true });
 function updateHow(dt: number) {
   const c = table.pool.balls[0];
-  const want = !howSeen && mode === 'table' && !fly && !asleep && !sel && table.atRest && !table.locked && menu.hidden && card.hidden && !c.out;
+  const want = !howSeen && mode === 'table' && !fly && !asleep && table.atRest && !table.locked && menu.hidden && card.hidden && !c.out;
   howT = want ? howT + dt : Math.min(howT, 0);
   const on = howT > 1.8;
   howEl.classList.toggle('on', on);
@@ -648,11 +646,8 @@ spinPick.querySelector('.sp-mid')!.addEventListener('click', () => { table.spin.
 table.onPower = k => { powerEl.hidden = k < 0; if (k >= 0) powerEl.style.setProperty('--k', `${Math.round(k * 100)}%`); };
 table.onRest = () => {
   if (game.active) game.rest();
-  else if (!game.over) { say(PIM_LINES.rest[Math.floor(Math.random() * PIM_LINES.rest.length)]); pim.wave(clock, 1.4); }
   refreshTableUI();
 };
-// under et parti er kulene spillekuler, ikke meny (kulehylla nederst virker som før)
-table.onSelect = n => { if (game.active || game.over) return; if (n === sel) openSection(n); else select(n); };
 
 // TV-ene i baren viser dagens ekte kamper (hvis kamplisten lar seg hente)
 loadMatches().then(list => {
@@ -711,29 +706,39 @@ const showMusic = () => { musicBtn.setAttribute('aria-checked', String(musicOn()
 musicBtn.addEventListener('click', () => { setMusic(!musicOn()); showMusic(); });
 showMusic();
 $('back').addEventListener('click', () => { closeMenu(); back(); });
-breakBtn.addEventListener('click', () => table.breakShot());
-$('rack').addEventListener('click', () => { closeMenu(); select(0); game.stop(); pim.setHalo(false); refreshTableUI(); });
+lookBtn.addEventListener('click', () => { closeMenu(); openPlace(1); });
+$('rack').addEventListener('click', () => { closeMenu(); game.stop(); pim.setHalo(false); refreshTableUI(); invite(PIM_LINES.again, 8); });
 
 // Peker/berøring på bordet
 const ndc = new THREE.Vector2();
 const toNdc = (e: PointerEvent) => ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
 const canPlay = () => mode === 'table' && !fly;
-// Hemmeligheter: trykk på dartskiva, dragen eller mikrofonen
+// Trykk rett på dartskiva, dragen, mikrofonen eller discokula
 const secretRay = new THREE.Raycaster();
 const any = (a: string[]) => a[Math.floor(Math.random() * a.length)];
 let secretAt = -9, partyK = 0;
+/** Pim kommenterer: i boblen ved bordet, på stripa når du står ved et sted. */
+const tell = (s: string) => { if (mode === 'table') say(s, 3.5); else if (mode === 'station') $('strip-line').textContent = s; };
+function doDart() {
+  if (clock - secretAt < 0.5) return;
+  secretAt = clock;
+  const r = room.throwDart();
+  setTimeout(() => { dartHit(); tell(any(r < 0.12 ? SECRET_LINES.bull : r < 0.6 ? SECRET_LINES.dartOk : SECRET_LINES.dartBad)); }, 380);
+}
+function doSing() {
+  secretAt = clock;
+  room.sing(); jingle();
+  tell(any(SECRET_LINES.mic));
+}
 function secret(e: PointerEvent) {
   if (fly || mode === 'street' || game.active || clock - secretAt < 0.5) return false;
   secretRay.setFromCamera(toNdc(e), camera);
   const hit = secretRay.intersectObjects(room.secrets.map(s => s[1]), false)[0];
   if (!hit) return false;
   const kind = room.secrets.find(s => s[1] === hit.object)![0];
-  secretAt = clock;
-  if (kind === 'dart') {
-    const r = room.throwDart();
-    setTimeout(() => { dartHit(); if (mode === 'table') say(any(r < 0.12 ? SECRET_LINES.bull : r < 0.6 ? SECRET_LINES.dartOk : SECRET_LINES.dartBad), 3.5); }, 380);
-  } else if (kind === 'dragon') { room.blink(); growl(); if (mode === 'table') say(any(SECRET_LINES.dragon), 3.5); }
-  else { room.sing(); jingle(); if (mode === 'table') say(any(SECRET_LINES.mic), 3.5); }
+  if (kind === 'dart') doDart();
+  else if (kind === 'dragon') { secretAt = clock; room.blink(); growl(); tell(any(SECRET_LINES.dragon)); }
+  else doSing();
   return true;
 }
 canvas.addEventListener('pointerdown', e => {
@@ -741,7 +746,6 @@ canvas.addEventListener('pointerdown', e => {
   if (mode === 'station') { secret(e); return; }
   if (!canPlay() || secret(e)) return;
   if (table.pointerDown(toNdc(e), camera)) canvas.setPointerCapture(e.pointerId);
-  else select(0); // trykk utenfor kulene fjerner valget
 });
 canvas.addEventListener('pointermove', e => { if (canPlay()) table.pointerMove(toNdc(e), camera); });
 canvas.addEventListener('pointerup', () => { if (canPlay()) table.pointerUp(); howDrag = false; if (!howSeen) howT = 0; });
@@ -781,6 +785,7 @@ let look = 0, decoErr = false;
 let clock = 0, last = performance.now(), signStep = calm ? SIGN_STEPS : 0, signAt = 0.7;
 if (calm) street.setSign(SIGN_STEPS);
 const wp = new THREE.Vector3();
+const bubbleBox = new THREE.Vector4(); // der boblen står nå: venstre, topp, høyre, bunn
 function place(el: HTMLElement, p: THREE.Vector3, keepIn = false) {
   v.copy(p).project(camera);
   let x = ((v.x + 1) / 2) * innerWidth, y = ((1 - v.y) / 2) * innerHeight;
@@ -790,6 +795,7 @@ function place(el: HTMLElement, p: THREE.Vector3, keepIn = false) {
     y = Math.max(el.offsetHeight + (scoreEl.hidden ? 56 : 106), y);
   }
   el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
+  if (el === bubble) { const hw = el.offsetWidth / 2 + 6; bubbleBox.set(x - hw, y - el.offsetHeight - 6, x + hw, y + 14); }
 }
 
 function frame(now: number) {
@@ -831,7 +837,7 @@ function frame(now: number) {
     inK += ((wantIn ? 1 : 0) - inK) * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
     const k2 = easeInOut(Math.min(1, Math.max(0, inK)));
     // På cocktail-stoppet står hun bak baren og shaker: hun «popper» bort og dukker opp der.
-    const wantBar = mode === 'station' && section === 2;
+    const wantBar = placeId() === 'bar';
     pimPop += ((wantBar === atBar ? 1 : -1) * dt) / 0.22;
     if (pimPop <= 0) { atBar = wantBar; pim.setShaking(atBar); pimPop = 0; }
     pimPop = Math.min(1, pimPop);
@@ -875,18 +881,14 @@ function frame(now: number) {
   table.update(dt, camera);
   if (mode === 'table' && !fly) game.update(dt);
 
-  if (sel) {
-    const bp = table.meshes[sel].position;
-    ring.position.set(bp.x, FELT_Y + 0.012, bp.z);
-    ring.scale.setScalar(1 + (calm ? 0 : 0.08 * Math.sin(clock * 6)));
-  }
   if (!bubble.classList.contains('off')) {
     if (mode !== 'table') bubble.classList.add('off');
     else if (clock > bubbleUntil) {
-      if (sayNext) { const n = sayNext; say(n.s, n.secs); } else bubble.classList.add('off');
+      if (sayNext) { const n = sayNext; if (n.go) invite(n.s, n.secs); else say(n.s, n.secs); } else bubble.classList.add('off');
     }
     else place(bubble, wp.copy(pim.headTop).add(pim.group.position), true);
   }
+  placeSpots();
   draw();
 }
 
@@ -895,4 +897,4 @@ fillStrip(1); // så stripa har riktig høyde når kameraet regnes ut
 layout();
 requestAnimationFrame(frame);
 
-if (import.meta.env.DEV) (window as any).__kira = { soundDemo, soundBank, beat, musicPlaying, pim, clock: () => clock, room, table, glow: (on?: boolean) => { if (on !== undefined) glowOn = on; return glowOn; }, goInside, goOutside, openSection, closePanel, openPage, back, select, game, camera, rigs, state: () => ({ mode, section, sel, pageOpen, flying: !!fly }) };
+if (import.meta.env.DEV) (window as any).__kira = { soundDemo, soundBank, beat, musicPlaying, pim, clock: () => clock, room, table, glow: (on?: boolean) => { if (on !== undefined) glowOn = on; return glowOn; }, goInside, goOutside, openPlace, closePanel, openPage, back, startGame, game, camera, rigs, state: () => ({ mode, place: placeId(), pageOpen, flying: !!fly }) };
