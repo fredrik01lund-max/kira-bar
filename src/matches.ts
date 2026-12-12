@@ -1,57 +1,33 @@
 /**
- * Dagens store fotballkamper, hentet direkte fra ESPNs åpne resultattavle (uoffisiell, kan forsvinne –
- * da faller siden tilbake til «spør Pim»). Bare kamper som går mens Kira er åpen (14:00–02:00 Samui-tid).
+ * Dagens fotballkamper, hentet direkte fra ESPNs åpne resultattavle (uoffisiell, kan forsvinne). Bare kamper som
+ * går mens Kira er åpen (14:00–02:00 Samui-tid). Utvalget følger de samme reglene som kampsiden /football/
+ * (src/kampvalg.js), så kveldens storkamp alltid er med. Svarer ikke ESPN, brukes lista kampsiden ble bygget med
+ * samme morgen (/football/tonight.json), og først når den også mangler står det «spør Pim».
  */
-const FEED = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
-/** Viktigst først. Avgjør rekkefølgen når kamper starter samtidig. */
-const LEAGUES: [string, string][] = [
-  ['fifa.world', 'World Cup'],
-  ['uefa.champions', 'Champions League'],
-  ['eng.1', 'Premier League'],
-  ['esp.1', 'La Liga'],
-  ['ita.1', 'Serie A'],
-  ['ger.1', 'Bundesliga'],
-  ['fra.1', 'Ligue 1'],
-  ['uefa.europa', 'Europa League'],
-  ['eng.fa', 'FA Cup'],
-];
-const PER_LEAGUE = 3, TOTAL = 8;
-const HOUR = 3600e3;
+import { FEED, HOUR, LEAGUES, night, readEvent, choose } from './kampvalg.js';
 
-export type Match = { league: string; rank: number; t: number; live: boolean; clock: string; home: string; away: string; hs: string; as: string };
+/** Så mange kamper vises på det meste. Kampsiden viser de 4 viktigste; her er det plass til flere. */
+const TOTAL = 8;
+
+export type Match = { league: string; score: number; t: number; live: boolean; clock: string; home: string; away: string; hs: string; as: string };
 
 /** Åpningskvelden vi er i nå: [åpner, stenger] i UTC-millisekunder, og datoen feeden skal spørres om. */
-export function barNight(now: number) {
-  const d = new Date(now + 5 * HOUR); // Samui er UTC+7; før 02:00 hører natta til dagen før
-  const open = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 7); // 14:00 på Samui
-  const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
-  return { open, close: open + 12 * HOUR, ymd };
-}
+export const barNight = (now: number): { open: number; close: number; ymd: string } => night(now);
 
-/** Plukker kampene som vises, fra rå feed-svar per liga (null = ligaen svarte ikke). */
+/** Plukker kampene som vises, fra rå feed-svar per liga (null = ligaen svarte ikke), i samme rekkefølge som LEAGUES. */
 export function pickMatches(feeds: (any | null)[], now: number): Match[] {
-  const { open, close } = barNight(now);
-  const out: Match[] = [];
-  feeds.forEach((feed, rank) => {
-    let n = 0;
+  const n = barNight(now);
+  const all: any[] = [];
+  feeds.forEach((feed, i) => {
     for (const e of feed?.events ?? []) {
-      const c = e.competitions?.[0], state = e.status?.type?.state, t = Date.parse(e.date);
-      const home = c?.competitors?.find((x: any) => x.homeAway === 'home'), away = c?.competitors?.find((x: any) => x.homeAway === 'away');
-      if (!home || !away || isNaN(t) || state === 'post') continue;
-      const live = state === 'in';
-      // Avspark fra litt før åpning (kampen går fortsatt 14:00) til 00:30, så den rekker å bli ferdig.
-      if (t < open - 1.75 * HOUR || t > close - 1.5 * HOUR) continue;
-      if (!live && t < now - 2.5 * HOUR) continue;
-      if (n++ >= PER_LEAGUE) break;
-      out.push({
-        league: LEAGUES[rank][1], rank, t, live,
-        clock: String(e.status?.type?.shortDetail ?? e.status?.displayClock ?? 'Live'),
-        home: String(home.team?.shortDisplayName ?? home.team?.name ?? '?'), away: String(away.team?.shortDisplayName ?? away.team?.name ?? '?'),
-        hs: String(home.score ?? ''), as: String(away.score ?? ''),
-      });
+      const m = readEvent(e, LEAGUES[i], n);
+      // Kamper som startet for lenge siden og ikke lenger er i gang, er over selv om feeden ikke sier det ennå.
+      if (m && (m.live || m.t >= now - 2.5 * HOUR)) all.push(m);
     }
   });
-  return out.sort((a, b) => +b.live - +a.live || a.t - b.t || a.rank - b.rank).slice(0, TOTAL);
+  return choose(all, TOTAL)
+    .map((m: any): Match => ({ league: m.league, score: m.score, t: m.t, live: m.live, clock: m.clock, home: m.home.name, away: m.away.name, hs: m.hs, as: m.as }))
+    .sort((a, b) => +b.live - +a.live || a.t - b.t || b.score - a.score);
 }
 
 /** Én liga. Gir opp etter 8 sekunder, så et nett som henger ikke lar lista stå og vente for alltid. */
@@ -67,23 +43,35 @@ export async function loadMatches(): Promise<Match[]> {
   if (cache && now - cache.at < 50e3) return cache.list;
   const test = (window as any).__matchFeed as undefined | (() => (any | null)[]); // bare til prøving
   const { ymd } = barNight(now);
-  const feeds = test ? test() : await Promise.all(LEAGUES.map(([id]) => feed(`${FEED}${id}/scoreboard?dates=${ymd}`)));
+  const feeds = test ? test() : await Promise.all(LEAGUES.map(([id]: any[]) => feed(`${FEED}${id}/scoreboard?dates=${ymd}`)));
   if (feeds.every(f => !f)) throw new Error('no feed');
   cache = { at: now, list: pickMatches(feeds, now) };
   return cache.list;
 }
 
+/**
+ * Reserven når ESPN ikke svarer: kveldens liste slik kampsiden ble bygget med den i dag morges.
+ * null = fila mangler eller gjelder en annen kveld. Kamper som må være ferdige, tas ikke med.
+ */
+async function loadReserve(): Promise<Match[] | null> {
+  const now = Date.now();
+  const file = await feed(`${import.meta.env.BASE_URL}football/tonight.json`);
+  if (!file || file.ymd !== barNight(now).ymd || !Array.isArray(file.matches)) return null;
+  return file.matches.filter((m: any) => typeof m?.t === 'number' && m.t >= now - 2.5 * HOUR)
+    .map((m: any): Match => ({ league: String(m.league ?? ''), score: 0, t: m.t, live: false, clock: '', home: String(m.home ?? '?'), away: String(m.away ?? '?'), hs: '', as: '' }));
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const samuiTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false });
 
-function html(list: Match[]) {
+function html(list: Match[], reserve = false) {
   if (!list.length) return '<p class="m-none">No big match during opening hours today. Got another one in mind? Ask Pim.</p>';
   return `<ul class="matches">${list.map(m => `
     <li${m.live ? ' class="live"' : ''}>
       <span class="when">${m.live ? `<b>LIVE</b><small>${esc(m.clock)}</small>` : samuiTime.format(m.t)}</span>
       <span class="who">${esc(m.home)} <i>${m.live ? `${esc(m.hs)}-${esc(m.as)}` : 'v'}</i> ${esc(m.away)}<small>${esc(m.league)}</small></span>
     </li>`).join('')}</ul>
-    <p class="fine">Kick-off in Samui time. Scores update by themselves.</p>`;
+    <p class="fine">Kick-off in Samui time.${reserve ? '' : ' Scores update by themselves.'}</p>`;
 }
 
 /** Korte linjer til TV-en i baren: «LIVE Chelsea 1–2 Liverpool» eller «19:30 Chelsea v Liverpool». */
@@ -99,7 +87,11 @@ export function showMatches(el: HTMLElement) {
       const list = await loadMatches();
       if (el.isConnected) el.innerHTML = html(list);
     } catch {
-      if (el.isConnected && !el.querySelector('.matches')) el.innerHTML = "<p class='m-none'>Can't load today's matches right now. Ask Pim what is on.</p>";
+      // ESPN svarte ikke. Står det en liste med resultater der fra før, blir den stående. Ellers vises morgenens liste fra kampsiden.
+      if (!el.isConnected || el.querySelector('.matches:not(.reserve)')) return;
+      const list = await loadReserve().catch(() => null);
+      if (!el.isConnected || el.querySelector('.matches:not(.reserve)')) return;
+      el.innerHTML = list?.length ? html(list, true).replace('class="matches"', 'class="matches reserve"') : "<p class='m-none'>Can't load today's matches right now. Ask Pim what is on.</p>";
     }
   };
   el.innerHTML = "<p class='m-none'>Checking today's matches</p>";

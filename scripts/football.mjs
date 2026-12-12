@@ -12,35 +12,10 @@ import { Resvg } from '@resvg/resvg-js';
 import { createServer } from 'vite';
 
 const require = createRequire(import.meta.url);
-const HOUR = 3600e3;
 const SITE = 'https://kirabarrestaurant.com';
-const FEED = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
-/** Liga og vekt: jo høyere, jo viktigere. */
-const LEAGUES = [
-  ['fifa.world', 'World Cup', 100], ['uefa.champions', 'Champions League', 90], ['eng.1', 'Premier League', 80],
-  ['uefa.europa', 'Europa League', 55], ['eng.fa', 'FA Cup', 55], ['esp.1', 'La Liga', 60], ['ita.1', 'Serie A', 50],
-  ['ger.1', 'Bundesliga', 50], ['fra.1', 'Ligue 1', 40],
-];
-/** Lag som trekker folk. Sammenlignes med lagets fulle navn i små bokstaver. */
-const BIG = ['manchester city', 'manchester united', 'liverpool', 'arsenal', 'chelsea', 'tottenham', 'newcastle', 'real madrid', 'barcelona',
-  'atlético madrid', 'atletico madrid', 'bayern', 'dortmund', 'internazionale', 'inter milan', 'ac milan', 'juventus', 'napoli', 'paris saint'];
-/** Toppklubbene. To av dem mot hverandre er en storkamp. */
-const TOP = ['manchester city', 'manchester united', 'liverpool', 'arsenal', 'chelsea', 'tottenham', 'real madrid', 'barcelona',
-  'bayern', 'paris saint', 'juventus', 'internazionale', 'inter milan', 'ac milan'];
-/** Derbyer som er storkamper selv om bare ett av lagene er en toppklubb. */
-const DERBIES = [['liverpool', 'everton'], ['real madrid', 'atl'], ['newcastle', 'sunderland'], ['dortmund', 'bayern'], ['internazionale', 'ac milan']];
-const has = (t, list) => list.some((b) => t.full.toLowerCase().includes(b));
-/**
- * Storkamp: verdt et eget innlegg på Google. Bevisst strengt, de fleste kvelder har ingen.
- * VM-kamp, to toppklubber, et kjent derby, eller finale/semifinale/kvartfinale med et stort lag.
- */
-export function isBig(m) {
-  if (m.league === 'World Cup') return true;
-  if (has(m.home, TOP) && has(m.away, TOP)) return true;
-  const a = m.home.full.toLowerCase(), b = m.away.full.toLowerCase();
-  if (DERBIES.some(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x)))) return true;
-  return /final/i.test(m.stage ?? '') && (has(m.home, BIG) || has(m.away, BIG));
-}
+// Reglene for kamputvalget ligger i src/kampvalg.js, som Sport-skjermen også bruker.
+import { HOUR, FEED, LEAGUES, isBig, night, readEvent, choose } from '../src/kampvalg.js';
+export { isBig };
 const PER_NIGHT = 4, WEEK_IMAGE = 6, NIGHTS = 7;
 
 const fmt = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', ...o });
@@ -48,14 +23,6 @@ const hhmm = fmt({ hour: '2-digit', minute: '2-digit', hour12: false });
 const dayName = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 const dayShort = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-/** Åpningskvelden som starter på Samui-datoen til tidspunktet t: [åpner, stenger] og datoen ESPN spørres om. */
-function night(t) {
-  const d = new Date(t + 5 * HOUR); // Samui er UTC+7; før 02:00 hører natta til dagen før
-  const open = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 7);
-  const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
-  return { open, close: open + 12 * HOUR, ymd };
-}
 
 async function get(url) {
   for (let i = 0; i < 3; i++) {
@@ -67,43 +34,22 @@ async function get(url) {
   return null;
 }
 
-const team = (c) => ({
-  name: String(c.team?.shortDisplayName ?? c.team?.name ?? '?'),
-  full: String(c.team?.displayName ?? c.team?.name ?? ''),
-  color: /^[0-9a-f]{6}$/i.test(c.team?.color ?? '') ? '#' + c.team.color : '#8aa4bf',
-  alt: /^[0-9a-f]{6}$/i.test(c.team?.alternateColor ?? '') ? '#' + c.team.alternateColor : '#ffffff',
-});
-
 /** Henter de neste kveldene. Gir lista over kvelder med kampene som vises, og om noen liga svarte i det hele tatt. */
 export async function loadWeek(now = Date.now()) {
   const first = night(now);
   const nights = Array.from({ length: NIGHTS }, (_, i) => night(first.open + i * 24 * HOUR + HOUR));
   let answered = 0;
-  const all = await Promise.all(nights.flatMap((n) => LEAGUES.map(async ([id, league, weight]) => {
-    const feed = await get(`${FEED}${id}/scoreboard?dates=${n.ymd}`);
+  const all = await Promise.all(nights.flatMap((n) => LEAGUES.map(async (lg) => {
+    const feed = await get(`${FEED}${lg[0]}/scoreboard?dates=${n.ymd}`);
     if (feed) answered++;
-    return (feed?.events ?? []).map((e) => {
-      const c = e.competitions?.[0], t = Date.parse(e.date);
-      const h = c?.competitors?.find((x) => x.homeAway === 'home'), a = c?.competitors?.find((x) => x.homeAway === 'away');
-      if (!h || !a || isNaN(t) || e.status?.type?.state === 'post') return null;
-      // Avspark mens Kira er åpen, og senest 00:30 så kampen rekker å bli ferdig før 02:00.
-      if (t < n.open - 1.75 * HOUR || t > n.close - 1.5 * HOUR) return null;
-      const home = team(h), away = team(a);
-      const big = [home, away].filter((x) => has(x, BIG)).length;
-      // Kamper uten noen av de store lagene tar vi ikke med (unntatt VM): dem er det få som kommer for å se.
-      if (!big && id !== 'fifa.world') return null;
-      const stage = String(c?.notes?.find((x) => x.headline)?.headline ?? '');
-      const m = { id: e.id, t, league, home, away, night: n.ymd, stage, score: weight + big * 30 };
-      if (isBig(m)) m.score += 100;
-      m.big = isBig(m);
-      return m;
-    }).filter(Boolean);
+    // Kamper uten noen av de store lagene tar vi ikke med (unntatt VM): dem er det få som kommer for å se.
+    return (feed?.events ?? []).map((e) => readEvent(e, lg, n)).filter((m) => m?.draw);
   })));
   const seen = new Set();
   const list = all.flat().filter((m) => !seen.has(m.id) && seen.add(m.id));
   const out = nights.map((n) => ({
     ...n,
-    matches: list.filter((m) => m.night === n.ymd).sort((x, y) => y.score - x.score || x.t - y.t).slice(0, PER_NIGHT).sort((x, y) => x.t - y.t),
+    matches: choose(list.filter((m) => m.night === n.ymd), PER_NIGHT).sort((x, y) => x.t - y.t),
   }));
   return { nights: out, ok: answered > 0 };
 }
@@ -423,6 +369,9 @@ async function main() {
     pics.post = `/football/post-${tonight.ymd}.jpg`;
   }
   fs.writeFileSync('dist/football/post.json', JSON.stringify(post, null, 2));
+  // Reserven til Sport-skjermen (src/matches.ts): kveldens liste, brukt når gjestens telefon ikke får svar fra ESPN.
+  fs.writeFileSync('dist/football/tonight.json', JSON.stringify({ ymd: tonight.ymd, built: now,
+    matches: tonight.matches.map((m) => ({ t: m.t, league: m.league, home: m.home.name, away: m.away.name })) }));
   const texts = {
     tonight: tonight.matches.length ? `Football tonight at Kira:\n${tonight.matches.map((m) => lineOf(m, false)).join('\n')}\n\n${TAIL}\n${SITE}/football/` : '',
     week: weekPick.length ? `Football this week at Kira:\n${weekPick.map((m) => lineOf(m, true)).join('\n')}\n\n${TAIL}\n${SITE}/football/` : '',
