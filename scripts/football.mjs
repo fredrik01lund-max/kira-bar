@@ -122,7 +122,7 @@ export async function photoWide(file) {
   const buf = await sharp(file).resize(GW, GH, { fit: 'cover', position: 'attention' }).modulate({ brightness: 0.62, saturation: 0.85 }).jpeg({ quality: 82 }).toBuffer();
   return 'data:image/jpeg;base64,' + buf.toString('base64');
 }
-export function posterWide({ bg, logo, title, sub, matches }) {
+export function posterWide({ bg, logo, title, sub, matches, showDay = false }) {
   const h = matches.length > 2 ? 104 : 124, gap = 14;
   const listH = matches.length * (h + gap) - gap;
   const y0 = 790 - listH;
@@ -143,7 +143,7 @@ export function posterWide({ bg, logo, title, sub, matches }) {
   <svg x="60" y="50" width="420" height="${(420 * vh / vw).toFixed(1)}" viewBox="${vx} ${vy} ${vw} ${vh}" overflow="visible"><g filter="url(#neon)">${logo.paths}</g></svg>
   <text x="60" y="${y0 - 84}" font-family="Barlow Condensed" font-weight="800" font-size="112" letter-spacing="2" fill="${GOLD}">${esc(title)}</text>
   <text x="62" y="${y0 - 28}" font-family="Barlow Condensed" font-weight="600" font-size="40" letter-spacing="5" fill="#fff">${esc(sub)}</text>
-  ${matches.map((m, i) => row(m, y0 + i * (h + gap), h, false, 1080, 60)).join('')}
+  ${matches.map((m, i) => row(m, y0 + i * (h + gap), h, showDay, 1080, 60)).join('')}
   <text x="60" y="856" font-family="Barlow Condensed" font-weight="600" font-size="32" letter-spacing="1.5" fill="#fff">KIRA BAR &amp; RESTAURANT · MAIN ROAD, BOPHUT · <tspan fill="${GOLD}">Kick-off in Samui time</tspan></text>
 </svg>`;
 }
