@@ -296,6 +296,12 @@ const STYLE = `<style>
 #plain .f-share h2{margin-bottom:12px}
 #plain .f-share .v-do{margin:14px 0 10px;display:flex;flex-wrap:wrap;gap:10px}
 #plain .f-share button.v-btn{cursor:pointer;background:none;color:#fff;border-color:rgba(255,255,255,.5)}
+#plain .f-top-small{min-height:0}
+#plain .f-top-small .f-head{padding-top:90px}
+#plain .f-text .f-day{padding:16px 18px 10px;max-width:760px}
+#plain .f-text .f-day p{font-size:16px;line-height:1.55;color:rgba(255,255,255,.86);margin:0 0 10px}
+#plain .f-text .f-day h2{margin-bottom:10px}
+#plain .f-text .f-upd{color:var(--v-mute);font-size:14px}
 #plain .f-share textarea{width:100%;font:15px/1.4 var(--v-font);border-radius:10px;padding:10px;background:#0a1e33;color:#fff;border:1px solid var(--v-rule)}
 </style>`;
 
@@ -318,6 +324,48 @@ function shell(base, { url, title, desc, image, body, noindex }) {
     .replace(/(<meta property="og:image:alt" content=")[^"]*/, '$1Football on TV at Kira Bar &amp; Restaurant this week');
   if (noindex) h = h.replace('</title>', '</title>\n  <meta name="robots" content="noindex">').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/, '');
   return h;
+}
+
+// ---------- Personvern (/privacy/) ----------
+// Kort og ærlig: det siden faktisk gjør. Google krever lenken for at appen «Kira Google posts» kan stå i produksjon.
+function privacyBody(INFO, out, tel) {
+  return `
+    <a class="p-skip" href="#list">Skip to the text</a>
+    <header class="f-top f-top-small">
+      <a class="v-back" href="/all/">Kira</a>
+      <div class="f-head">
+        <h1>Privacy</h1>
+        <p>What this website and Kira Bar &amp; Restaurant keep about you. Short version: almost nothing.</p>
+      </div>
+    </header>
+    <div class="f-body f-text" id="list">
+      <section class="f-day">
+        <h2>This website</h2>
+        <p>No cookies, no tracking, no ads and no visitor statistics.</p>
+        <p>A few things are saved only on your own phone or computer, in the browser: your best shot and your games against Pim in Experience Kira, and small settings like whether you have seen a tip. You can delete them by clearing the site data in your browser.</p>
+      </section>
+      <section class="f-day">
+        <h2>Other services the page uses</h2>
+        <p>Your browser fetches the weather from MET Norway and match times from ESPN. No name, email or account is sent, but like any website they can see your IP address.</p>
+        <p>The Map, Message and calendar buttons open Google Maps, Apple Maps, Facebook Messenger or your calendar. Their own privacy rules apply there.</p>
+      </section>
+      <section class="f-day">
+        <h2>Pool tournaments</h2>
+        <p>When you sign up for a tournament at Kira, we keep the name you choose, your level, your team mate and your results, so the draw and the table work. If you make a regular account, your email address and password are handled by Google Firebase. We never see your password.</p>
+        <p>This is only used to run the tournaments at Kira. It is not sold or shared, and we do not send you marketing.</p>
+        <p>Want your name or account deleted? Ask Pim at the bar, by phone or on Messenger, and we will delete it.</p>
+      </section>
+      <section class="f-day">
+        <h2>Football posts on Google</h2>
+        <p>Kira uses a small app, Kira Google posts, to put the big football matches on Kira&#39;s own Google Business Profile. It only manages Kira&#39;s own profile. It does not read or keep anything about guests or other Google users.</p>
+      </section>
+      <section class="f-day">
+        <h2>Contact</h2>
+        <p>${INFO.name}, ${INFO.address.slice(0, 2).join(', ')}. Phone ${INFO.phone}.</p>
+        <p class="v-do">${out(INFO.messenger, 'Message Pim', 'v-btn')}${tel('Call Pim', 'v-btn ghost')}</p>
+        <p class="f-upd">Updated 14 December 2026.</p>
+      </section>
+    </div>`;
 }
 
 async function main() {
@@ -391,11 +439,22 @@ async function main() {
   }
   fs.writeFileSync('dist/football/index.html', page);
   fs.writeFileSync('dist/football/share/index.html', share);
+  const privacy = shell(base, {
+    url: `${SITE}/privacy/`,
+    title: 'Privacy | Kira Bar &amp; Restaurant, Bophut, Koh Samui',
+    desc: 'What the Kira Bar &amp; Restaurant website and pool tournaments keep about you. No cookies, no tracking.',
+    image: null,
+    body: privacyBody(INFO, out, tel),
+  });
+  if (/<script type="module"/.test(privacy) || !privacy.includes('<main id="plain">')) throw new Error('feil i /privacy/');
+  fs.mkdirSync('dist/privacy', { recursive: true });
+  fs.writeFileSync('dist/privacy/index.html', privacy);
 
   const today = new Date(now + 7 * HOUR).toISOString().slice(0, 10);
   const sm = 'dist/sitemap.xml';
   if (fs.existsSync(sm)) {
     let s = fs.readFileSync(sm, 'utf8').replace(/\s*<url><loc>https:\/\/kirabarrestaurant\.com\/football\/<\/loc>.*?<\/url>/, '');
+    if (!s.includes('/privacy/')) s = s.replace('</urlset>', `  <url><loc>${SITE}/privacy/</loc><lastmod>2026-12-14</lastmod><changefreq>yearly</changefreq></url>\n</urlset>`);
     s = s.replace('</urlset>', `  <url><loc>${SITE}/football/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq></url>\n</urlset>`);
     fs.writeFileSync(sm, s);
   }
