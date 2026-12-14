@@ -1,4 +1,4 @@
-// Engangsoppsett for Google-innleggene. Kjøres av Fredrik selv, på egen PC, når Google har godkjent API-tilgangen:
+// Engangsoppsett for Google-innleggene og ukesrapporten. Kjøres av Fredrik selv, på egen PC, når Google har godkjent API-tilgangen:
 //   node scripts/gbp-oppsett.mjs
 // Spør etter klient-ID og klienthemmelighet (fra Google Cloud), åpner Googles innlogging i nettleseren,
 // finner Kiras profil og lagrer nøklene rett som hemmeligheter i GitHub-depotet med gh. Ingenting skrives til disk.
@@ -6,11 +6,13 @@ import http from 'node:http';
 import { execFileSync, spawnSync } from 'node:child_process';
 import readline from 'node:readline/promises';
 
-const SCOPE = 'https://www.googleapis.com/auth/business.manage';
+// business.manage: innlegg, tall og anmeldelser på Kiras profil. gmail.send: ukesrapporten sendes fra Kiras Gmail (kan bare sende, ikke lese).
+const SCOPE = 'https://www.googleapis.com/auth/business.manage https://www.googleapis.com/auth/gmail.send';
 const REPO = 'fredrik01lund-max/kira-bar';
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 const clientId = (await rl.question('Klient-ID (OAuth-klient av typen Desktop app): ')).trim();
 const clientSecret = (await rl.question('Klienthemmelighet: ')).trim();
+const reportTo = (await rl.question('E-post som skal få ukesrapporten (flere med komma): ')).trim();
 rl.close();
 
 // Google sender koden tilbake til en midlertidig adresse på denne PC-en.
@@ -52,11 +54,13 @@ for (const a of accounts.accounts) {
 }
 if (!location) throw new Error('Fant ikke Kira blant profilene denne kontoen administrerer.');
 
+if (!String(tok.scope ?? '').includes('gmail.send')) console.log('Merk: Google ga ikke lov til å sende e-post. Kryss av for Gmail på samtykkesiden neste gang, ellers kommer ikke ukesrapporten.');
 const secrets = { GBP_CLIENT_ID: clientId, GBP_CLIENT_SECRET: clientSecret, GBP_REFRESH_TOKEN: tok.refresh_token, GBP_LOCATION: location };
+if (reportTo) secrets.GBP_REPORT_TO = reportTo;
 const hasGh = spawnSync('gh', ['--version']).status === 0;
 if (hasGh) {
   for (const [name, value] of Object.entries(secrets)) execFileSync('gh', ['secret', 'set', name, '--repo', REPO], { input: value, stdio: ['pipe', 'inherit', 'inherit'] });
-  console.log('\nFerdig: nøklene ligger i GitHub. Neste storkamp legges ut på Google automatisk etter morgenbyggingen.');
+  console.log('\nFerdig: nøklene ligger i GitHub. Neste storkamp legges ut på Google automatisk etter morgenbyggingen, og ukesrapporten kommer hver mandag.');
 } else {
   // Uten GitHub CLI: Fredrik limer inn de fire verdiene selv. De vises bare her i hans eget vindu.
   console.log(`\nLegg inn disse fire i GitHub: ${'https://github.com/' + REPO}/settings/secrets/actions → New repository secret.\n`);

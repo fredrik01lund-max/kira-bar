@@ -1,0 +1,49 @@
+name: Ukesrapport fra Google
+# Hver mandag: henter Kiras tall fra Google (visninger, veibeskrivelser, anrop, nettside, søkeord, nye anmeldelser)
+# og sender dem på e-post fra Kiras Gmail til adressene i hemmeligheten GBP_REPORT_TO. Se scripts/ukesrapport.mjs.
+# To tidspunkt fordi GitHub av og til hopper over planlagte kjøringer; en cache-markør per uke gjør at e-posten bare går én gang.
+# Stopp den: Actions → «Ukesrapport fra Google» → «Disable workflow».
+on:
+  schedule:
+    - cron: "23 2 * * 1"   # mandag 09:23 Samui-tid
+    - cron: "41 5 * * 1"   # mandag 12:41, reserve
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ukesrapport
+  cancel-in-progress: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - id: uke
+        run: echo "id=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - id: sendt
+        uses: actions/cache/restore@v4
+        with:
+          path: .ukesrapport-sendt
+          key: ukesrapport-${{ steps.uke.outputs.id }}
+          lookup-only: true
+      - if: steps.sendt.outputs.cache-hit == 'true' && github.event_name == 'schedule'
+        run: echo "Ukesrapporten for ${{ steps.uke.outputs.id }} er alt sendt." >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.sendt.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+      - if: steps.sendt.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.sendt.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
+        run: node scripts/ukesrapport.mjs --send
+        env:
+          GBP_CLIENT_ID: ${{ secrets.GBP_CLIENT_ID }}
+          GBP_CLIENT_SECRET: ${{ secrets.GBP_CLIENT_SECRET }}
+          GBP_REFRESH_TOKEN: ${{ secrets.GBP_REFRESH_TOKEN }}
+          GBP_LOCATION: ${{ secrets.GBP_LOCATION }}
+          GBP_REPORT_TO: ${{ secrets.GBP_REPORT_TO }}
+      - if: steps.sendt.outputs.cache-hit != 'true'
+        run: mkdir -p .ukesrapport-sendt && date -u > .ukesrapport-sendt/tid
+      - if: steps.sendt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ukesrapport-sendt
+          key: ukesrapport-${{ steps.uke.outputs.id }}
