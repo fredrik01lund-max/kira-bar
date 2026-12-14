@@ -1,14 +1,13 @@
 // Legger kveldens storkamp ut som innlegg på Kiras Google-bedriftsprofil.
-// Kjøres av .github/workflows/google-post.yml i to steg:
-//   --forslag   leser post.json fra nettsiden og viser bilde + tekst i GitHub (venter på godkjenning)
-//   --publiser  kjøres først når Fredrik har godkjent; poster til Google
+// Kjøres av .github/workflows/google-post.yml etter morgenbyggingen, uten godkjenning (bare kampoversikt):
+//   --publiser  leser post.json fra nettsiden og poster til Google, med mindre innlegget alt ligger ute
 // Lokalt: node scripts/gbp-post.mjs --dry [--fil dist/football/post.json]  viser nøyaktig hva som ville blitt sendt.
 // Trenger ingen pakker, bare Node 22.
 import fs from 'node:fs';
 
 const SITE = 'https://kirabarrestaurant.com';
 const args = process.argv.slice(2);
-const mode = args.includes('--publiser') ? 'publiser' : args.includes('--forslag') ? 'forslag' : 'dry';
+const mode = args.includes('--publiser') ? 'publiser' : 'dry';
 const fileArg = args.includes('--fil') ? args[args.indexOf('--fil') + 1] : null;
 const env = process.env;
 const summaryFile = env.GITHUB_STEP_SUMMARY;
@@ -57,52 +56,17 @@ async function token() {
   return j.access_token;
 }
 
-/** Sjekker at godkjenningen faktisk er slått på, så ingenting kan gå ut uten at Fredrik har sagt ja. */
-async function guardReview() {
-  const repo = env.GITHUB_REPOSITORY;
-  if (!repo) return true;
-  const r = await fetch(`https://api.github.com/repos/${repo}/environments/google-post`, {
-    headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${env.GITHUB_TOKEN}` },
-  });
-  const j = r.ok ? await r.json() : {};
-  const ok = (j.protection_rules ?? []).some((x) => x.type === 'required_reviewers' && x.reviewers?.length);
-  return ok;
-}
-
-/** Morgenbyggingen kjører flere ganger om dagen. Har en tidligere kjøring i dag allerede lagt fram et forslag, kommer det ikke et til. */
-async function alreadyProposed() {
-  const repo = env.GITHUB_REPOSITORY;
-  if (!repo) return false;
-  const h = { accept: 'application/vnd.github+json', authorization: `Bearer ${env.GITHUB_TOKEN}` };
-  const since = new Date(Date.now() - 20 * 3600e3).toISOString();
-  const runs = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/google-post.yml/runs?per_page=20&created=>=${since}`, { headers: h }).then((r) => r.json());
-  for (const run of runs.workflow_runs ?? []) {
-    if (String(run.id) === String(env.GITHUB_RUN_ID)) continue;
-    if (run.status === 'waiting') return true;
-    const jobs = await fetch(run.jobs_url, { headers: h }).then((r) => r.json());
-    if ((jobs.jobs ?? []).some((j) => j.name === 'publiser' && j.conclusion !== 'skipped')) return true;
-  }
-  return false;
-}
-
 async function main() {
   const p = await loadPost();
   if (p.none) { say(`Ingen storkamp i kveld (${p.night}). Ingenting å legge ut.`); output('post', 'no'); return; }
   if ((p.kickoff ?? p.start) <= Date.now()) { say(`Kampen har allerede startet (${p.title}). Legger ikke ut.`); output('post', 'no'); return; }
   const b = body(p);
 
-  if (mode === 'forslag') {
-    if (await alreadyProposed()) { say(`Forslaget for kvelden (${p.night}) er allerede lagt fram i en tidligere kjøring i dag.`); output('post', 'no'); return; }
-    if (!(await guardReview())) { say('Miljøet google-post har ingen godkjenner ennå. Legger ikke fram noe forslag, så ingenting kan gå ut uten ja.'); output('post', 'no'); return; }
-    say(`## Forslag til Google-innlegg\n\n![bilde](${p.image})\n\n**${p.title}**\n\n\`\`\`\n${p.summary}\n\`\`\`\n\nKnapp: Learn more → ${p.url}\n\nGodkjenn med «Review deployments» → google-post → Approve. Avvis hvis det ikke skal ut.`);
-    output('post', 'yes');
-    return;
-  }
   if (mode === 'dry') { console.log(JSON.stringify(b, null, 2)); return; }
 
   // publiser
   if (!env.GBP_CLIENT_ID || !env.GBP_CLIENT_SECRET || !env.GBP_REFRESH_TOKEN || !env.GBP_LOCATION) {
-    say('Google-innlegg er ikke satt opp ennå (mangler nøkler i miljøet google-post). Ingenting lagt ut.');
+    say('Google-innlegg er ikke satt opp ennå (mangler nøklene i GitHub; kjør scripts/gbp-oppsett.mjs). Ingenting lagt ut.');
     return;
   }
   const img = await fetch(p.image, { method: 'HEAD' });

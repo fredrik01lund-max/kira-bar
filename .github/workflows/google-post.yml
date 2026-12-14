@@ -1,8 +1,9 @@
 name: Google-innlegg om storkamp
 
-# Etter morgenbyggingen (09:00 Samui) ser denne om kvelden har en storkamp.
-# Har den det, venter innlegget på at Fredrik godkjenner det i GitHub (miljøet google-post).
-# Uten godkjenning går ingenting ut. Kvelder uten storkamp gir ingen forespørsel.
+# Etter morgenbyggingen ser denne om kvelden har en storkamp. Har den det, legges kampen ut
+# som hendelse på Kiras Google-profil automatisk (bare kampoversikt fra ESPN, ingen godkjenning).
+# Kvelder uten storkamp gir ingenting. Samme innlegg legges aldri ut to ganger.
+# Stopp det helt: Actions → «Google-innlegg om storkamp» → «Disable workflow».
 on:
   workflow_run:
     workflows: ["Deploy to GitHub Pages"]
@@ -11,33 +12,15 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: google-post
   cancel-in-progress: false
 
 jobs:
-  forslag:
+  publiser:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule')
     runs-on: ubuntu-latest
-    outputs:
-      post: ${{ steps.f.outputs.post }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - id: f
-        run: node scripts/gbp-post.mjs --forslag
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  publiser:
-    needs: forslag
-    if: needs.forslag.outputs.post == 'yes'
-    runs-on: ubuntu-latest
-    environment:
-      name: google-post
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

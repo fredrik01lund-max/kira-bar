@@ -1,7 +1,7 @@
 // Engangsoppsett for Google-innleggene. Kjøres av Fredrik selv, på egen PC, når Google har godkjent API-tilgangen:
 //   node scripts/gbp-oppsett.mjs
 // Spør etter klient-ID og klienthemmelighet (fra Google Cloud), åpner Googles innlogging i nettleseren,
-// finner Kiras profil og lagrer nøklene rett i GitHub-miljøet google-post med gh. Ingenting skrives til disk.
+// finner Kiras profil og lagrer nøklene rett som hemmeligheter i GitHub-depotet med gh. Ingenting skrives til disk.
 import http from 'node:http';
 import { execFileSync, spawnSync } from 'node:child_process';
 import readline from 'node:readline/promises';
@@ -55,10 +55,10 @@ if (!location) throw new Error('Fant ikke Kira blant profilene denne kontoen adm
 const secrets = { GBP_CLIENT_ID: clientId, GBP_CLIENT_SECRET: clientSecret, GBP_REFRESH_TOKEN: tok.refresh_token, GBP_LOCATION: location };
 const hasGh = spawnSync('gh', ['--version']).status === 0;
 if (hasGh) {
-  for (const [name, value] of Object.entries(secrets)) execFileSync('gh', ['secret', 'set', name, '--env', 'google-post', '--repo', REPO], { input: value, stdio: ['pipe', 'inherit', 'inherit'] });
-  console.log('\nFerdig: nøklene ligger i GitHub-miljøet google-post. Neste storkamp kommer som forespørsel til godkjenning.');
+  for (const [name, value] of Object.entries(secrets)) execFileSync('gh', ['secret', 'set', name, '--repo', REPO], { input: value, stdio: ['pipe', 'inherit', 'inherit'] });
+  console.log('\nFerdig: nøklene ligger i GitHub. Neste storkamp legges ut på Google automatisk etter morgenbyggingen.');
 } else {
   // Uten GitHub CLI: Fredrik limer inn de fire verdiene selv. De vises bare her i hans eget vindu.
-  console.log(`\nLegg inn disse fire i GitHub: ${'https://github.com/' + REPO}/settings/environments → google-post → Add environment secret.\n`);
+  console.log(`\nLegg inn disse fire i GitHub: ${'https://github.com/' + REPO}/settings/secrets/actions → New repository secret.\n`);
   for (const [name, value] of Object.entries(secrets)) console.log(`${name}\n${value}\n`);
 }

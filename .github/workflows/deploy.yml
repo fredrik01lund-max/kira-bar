@@ -7,7 +7,7 @@ on:
   # Bygger /football/ på nytt med de neste sju kveldenes kamper, om morgenen på Samui.
   # GitHub hopper ofte over eller forsinker planlagte kjøringer (14.12.2026: bare én kjøring på tre dager),
   # så den prøver fire ganger: 09:17, 10:43, 12:11 og 13:37 Samui-tid. Byggingen gir samme resultat hver gang,
-  # og Google-forslaget kommer bare én gang per kveld (se scripts/gbp-post.mjs).
+  # og Google-innlegget legges aldri ut to ganger (se scripts/gbp-post.mjs).
   schedule:
     - cron: "17 2 * * *"
     - cron: "43 3 * * *"
