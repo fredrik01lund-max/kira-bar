@@ -69,6 +69,22 @@ async function guardReview() {
   return ok;
 }
 
+/** Morgenbyggingen kjører flere ganger om dagen. Har en tidligere kjøring i dag allerede lagt fram et forslag, kommer det ikke et til. */
+async function alreadyProposed() {
+  const repo = env.GITHUB_REPOSITORY;
+  if (!repo) return false;
+  const h = { accept: 'application/vnd.github+json', authorization: `Bearer ${env.GITHUB_TOKEN}` };
+  const since = new Date(Date.now() - 20 * 3600e3).toISOString();
+  const runs = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/google-post.yml/runs?per_page=20&created=>=${since}`, { headers: h }).then((r) => r.json());
+  for (const run of runs.workflow_runs ?? []) {
+    if (String(run.id) === String(env.GITHUB_RUN_ID)) continue;
+    if (run.status === 'waiting') return true;
+    const jobs = await fetch(run.jobs_url, { headers: h }).then((r) => r.json());
+    if ((jobs.jobs ?? []).some((j) => j.name === 'publiser' && j.conclusion !== 'skipped')) return true;
+  }
+  return false;
+}
+
 async function main() {
   const p = await loadPost();
   if (p.none) { say(`Ingen storkamp i kveld (${p.night}). Ingenting å legge ut.`); output('post', 'no'); return; }
@@ -76,6 +92,7 @@ async function main() {
   const b = body(p);
 
   if (mode === 'forslag') {
+    if (await alreadyProposed()) { say(`Forslaget for kvelden (${p.night}) er allerede lagt fram i en tidligere kjøring i dag.`); output('post', 'no'); return; }
     if (!(await guardReview())) { say('Miljøet google-post har ingen godkjenner ennå. Legger ikke fram noe forslag, så ingenting kan gå ut uten ja.'); output('post', 'no'); return; }
     say(`## Forslag til Google-innlegg\n\n![bilde](${p.image})\n\n**${p.title}**\n\n\`\`\`\n${p.summary}\n\`\`\`\n\nKnapp: Learn more → ${p.url}\n\nGodkjenn med «Review deployments» → google-post → Approve. Avvis hvis det ikke skal ut.`);
     output('post', 'yes');
