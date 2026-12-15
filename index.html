@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1030">
+  <meta name="theme-color" content="#0a1e33">
   <title>Kira Bar &amp; Restaurant, Bophut, Koh Samui: sports bar with pool table, darts, karaoke and cocktails</title>
   <meta name="description" content="Sports bar on Main Road in Bophut, Koh Samui. Pool table, darts, karaoke and quiz nights, handmade cocktails and live football on TV. Open 14:00 to 02:00 every day.">
   <link rel="canonical" href="https://kirabarrestaurant.com/">
@@ -55,7 +55,7 @@
       <p id="open-chip" class="chip"></p>
       <div id="choices">
         <div>
-          <a id="normal" class="btn" href="/all/">Website</a>
+          <a id="normal" class="btn ghost" href="/all/">Website</a>
           <small>Menu, photos and map</small>
         </div>
         <div>
@@ -74,13 +74,16 @@
     </section>
 
     <div id="power" hidden><i></i></div>
-    <div id="spin-pick" hidden>
-      <div class="sp-ball" role="slider" aria-label="Where the cue hits the white ball"><i></i></div>
-      <p>Where the cue hits the white ball<small>High: it follows. Low: it comes back. Side: it bends off the cushion.</small></p>
-      <button type="button" class="btn ghost sp-mid">Middle</button>
+    <div id="spin-pick" hidden role="dialog" aria-modal="true" aria-labelledby="spin-label">
+      <div class="sp-sheet">
+      <button type="button" class="round" id="spin-close" aria-label="Close">✕</button>
+        <div class="sp-ball" role="slider" tabindex="0" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-label="Where the cue hits the white ball"><i></i></div>
+        <p><span id="spin-label">Where the cue hits the white ball</span><small>High: it follows. Low: it comes back. Side: it bends off the cushion.</small></p>
+        <button type="button" class="btn sp-mid">Middle</button>
+      </div>
     </div>
     <div id="how" role="note"><span class="trail"></span><span class="ring"></span><i class="hand"></i><p></p></div>
-      <p id="score" hidden aria-live="polite"></p>
+    <p id="score" hidden aria-live="polite"></p>
     <nav id="spots" aria-label="Things to try in the bar"></nav>
     <button id="pim-bubble" class="off"></button>
 
@@ -98,7 +101,7 @@
       </div>
     </section>
 
-    <div id="card" hidden role="dialog" aria-label="Your result">
+    <div id="card" hidden role="dialog" aria-modal="true" aria-label="Your result">
       <button id="card-close" class="round" aria-label="Close">✕</button>
       <img id="card-img" alt="">
       <div class="go"><button id="card-share" class="btn small">Share</button><button id="card-again" class="btn small ghost dark">Play again</button></div>

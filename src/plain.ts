@@ -20,10 +20,18 @@ export async function renderPlain(canTry3D: boolean) {
   const root = document.getElementById('plain')!;
   root.hidden = false;
   if (!root.querySelector('.v-home')) root.innerHTML = (await import('./plain-html')).plainHTML(canTry3D);
-  else if (!canTry3D) { root.querySelector('.v-3d')?.parentElement?.remove(); root.querySelector('.v-to3d')?.remove(); }
+  else if (!canTry3D) {
+    root.querySelector('.v-about .v-3d')?.parentElement?.remove();
+    root.querySelectorAll('.v-to3d').forEach(a => a.remove());
+  }
   // Hvert steg for seg: stopper ett i en gammel nettleser, skal de andre fortsatt virke.
   const steps: (() => void)[] = [
-    () => views(root), () => openNow(root), () => menu(root), () => photos(root), () => retry(root), () => starter(root),
+    () => views(root), () => {
+      openNow(root);
+      setInterval(() => openNow(root), 60_000);
+      addEventListener('pageshow', () => openNow(root));
+    },
+    () => menu(root), () => photos(root), () => retry(root), () => starter(root),
     () => { liveLine(root); later(() => root.querySelectorAll<HTMLElement>('[data-matches]').forEach(showMatches)); },
     () => neon(root),
   ];
@@ -60,12 +68,12 @@ function views(root: HTMLElement) {
     const h = location.hash.slice(1);
     const view = VIEWS.includes(h) ? h : ALIAS[h] ?? 'home';
     root.dataset.view = view;
-    if (first && view === 'home') return;
-    const target = ALIAS[h] ? document.getElementById(h) : null;
+    const target = ALIAS[h] || h === 'nav' ? document.getElementById(h) : null;
+    if (first && view === 'home' && !target) return;
     if (target) target.scrollIntoView();
     else scrollTo(0, 0);
     const head = view === 'home' ? root.querySelector<HTMLElement>('h1') : root.querySelector<HTMLElement>(`#${view} h2`);
-    if (!first) head?.focus({ preventScroll: true });
+    if (!first) (target ?? head)?.focus({ preventScroll: true });
   };
   addEventListener('hashchange', () => route(false));
   route(true);
@@ -75,15 +83,27 @@ function views(root: HTMLElement) {
 function menu(root: HTMLElement) {
   const groups = [...root.querySelectorAll<HTMLDetailsElement>('details.v-grp')];
   const wide = matchMedia('(min-width: 900px)');
-  const set = () => { if (wide.matches) groups.forEach(g => (g.open = true)); };
+  const set = () => {
+    root.querySelector('.v-grps')?.classList.toggle('expanded', wide.matches);
+    groups.forEach(g => {
+      g.open = wide.matches;
+      const summary = g.querySelector('summary')!;
+      summary.tabIndex = wide.matches ? -1 : 0;
+      summary.setAttribute('aria-disabled', String(wide.matches));
+    });
+  };
   if (wide.addEventListener) wide.addEventListener('change', set);
   else (wide as any).addListener?.(set); // eldre Safari
-  set();
+  if (wide.matches) set();
+  groups.forEach(g => g.querySelector('summary')!.addEventListener('click', e => {
+    if (wide.matches) e.preventDefault();
+  }));
   groups.forEach(g => g.addEventListener('toggle', () => {
-    if (!g.open || wide.matches) return;
+    if (wide.matches) { g.open = true; return; }
+    if (!g.open) return;
     groups.forEach(o => { if (o !== g) o.open = false; });
     const top = g.getBoundingClientRect().top;
-    if (top < 0) scrollBy(0, top - 12);
+    if (top < 0 || top > innerHeight - 260) scrollBy(0, top - 16);
   }));
 }
 

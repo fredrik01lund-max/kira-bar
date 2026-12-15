@@ -204,7 +204,7 @@ function pageBody({ nights, ok }, pics, INFO, out, tel) {
     </div>
     <footer class="v-foot">
       <p>${esc(INFO.name)}, ${esc(INFO.address.slice(0, 2).join(', '))}. Open ${esc(INFO.hours)}</p>
-      <p><a href="/all/">Kira Bar &amp; Restaurant</a> &nbsp; ${out(INFO.maps, 'Kira on Google Maps')}</p>
+      <p><a href="/all/">Kira Bar &amp; Restaurant</a> ${out(INFO.maps, 'Kira on Google Maps')}</p>
       <p class="v-note">Match times from ESPN, updated every morning.</p>
     </footer>
     <nav class="v-bar" aria-label="Contact">${tel('Call')}${out(INFO.maps, 'Map')}${out(INFO.messenger, 'Message')}</nav>
@@ -245,11 +245,11 @@ function shareBody(texts, pics) {
 const STYLE = `<style>
 #plain .f-top{position:relative;min-height:clamp(330px,62vw,440px);display:flex;align-items:flex-end;overflow:hidden;background:#1c4467}
 #plain .f-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%}
-#plain .f-top::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,30,51,.45) 0,rgba(10,30,51,0) 28%,rgba(10,30,51,.35) 55%,rgba(10,30,51,.85) 82%,var(--v-bg) 100%)}
-#plain .f-head{position:relative;z-index:2;padding:clamp(190px,52vw,260px) 20px 22px;width:100%}
+#plain .f-top::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,30,51,.45) 0,rgba(10,30,51,0) 28%,rgba(10,30,51,.6) 50%,rgba(10,30,51,.85) 82%,var(--v-bg) 100%)}
+#plain .f-head{position:relative;z-index:2;padding:clamp(155px,46vw,240px) 20px 22px;width:100%}
 #plain .f-head h1{font:800 clamp(30px,8.4vw,54px)/1.05 var(--v-font);letter-spacing:-.01em;margin:0;text-shadow:0 2px 18px rgba(0,0,0,.5)}
-#plain .f-head p{margin-top:10px;font-size:16px;line-height:1.45;color:rgba(255,255,255,.88);max-width:640px}
-#plain .f-head .f-next{display:inline-block;margin-top:14px;padding:9px 14px;border-radius:12px;background:rgba(255,217,138,.14);border:1px solid rgba(255,217,138,.45);color:#fff;font-size:15px}
+#plain .f-head p{margin-top:12px;font-size:17px;line-height:1.45;color:rgba(255,255,255,.88);max-width:640px}
+#plain .f-head .f-next{display:inline-block;margin-top:14px;padding:9px 14px;border-radius:12px;background:rgba(255,217,138,.14);border:1px solid rgba(255,217,138,.45);color:#fff;font-size:17px}
 #plain .f-head .f-next b{color:var(--v-gold)}
 #plain .f-body{padding:6px 14px 24px}
 #plain .f-days{display:grid;gap:14px}
@@ -258,7 +258,7 @@ const STYLE = `<style>
 #plain .f-day h2{font:700 18px/1.2 var(--v-font);color:#fff;margin:0 0 6px;letter-spacing:0}
 #plain .f-rel:not(:empty){display:inline-block;margin-right:8px;padding:3px 9px;border-radius:99px;background:var(--v-gold);color:var(--v-dark);font-size:13px;font-weight:800;vertical-align:2px;text-transform:uppercase;letter-spacing:.04em}
 #plain .f-games{list-style:none;margin:0;padding:0}
-#plain .f-games li{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--v-rule)}
+#plain .f-games li{display:grid;grid-template-columns:auto auto minmax(0,1fr);overflow-wrap:anywhere;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--v-rule)}
 #plain .f-games li:first-child{border-top:0}
 #plain .f-time{min-width:64px;text-align:center;padding:7px 8px;border-radius:9px;background:rgba(255,255,255,.1);font:800 19px/1 var(--v-font);font-variant-numeric:tabular-nums;color:#fff}
 #plain .f-big .f-time{background:var(--v-gold);color:var(--v-dark)}
@@ -266,14 +266,14 @@ const STYLE = `<style>
 #plain .f-bars i{width:5px;border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
 #plain .f-who b{display:block;font:700 18px/1.25 var(--v-font);color:#fff}
 #plain .f-who b i{font-style:normal;font-weight:400;color:var(--v-mute);padding:0 2px}
-#plain .f-who small{display:block;margin-top:2px;font-size:14px;color:var(--v-mute)}
+#plain .f-who small{display:block;margin-top:2px;font-size:16px;color:var(--v-mute)}
 #plain .f-who em{font-style:normal;font-weight:700;color:var(--v-gold)}
 #plain .f-none{padding:18px;border-radius:18px;background:var(--v-sheet);font-size:17px}
 #plain .f-more{margin-top:22px;display:grid;gap:18px}
 #plain .f-poster{display:flex;gap:14px;align-items:center;text-decoration:none;color:#fff;font-weight:600}
 #plain .f-poster img{width:96px;height:auto;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 #plain .f-poster span{text-decoration:underline;text-underline-offset:3px}
-#plain .f-info p{font-size:16px;line-height:1.5;color:var(--v-mute);margin-top:10px}
+#plain .f-info p{font-size:18px;line-height:1.5;color:var(--v-mute);margin-top:10px}
 #plain .f-info .v-do{margin-top:16px}
 @media (min-width:900px){
   #plain .f-top{min-height:500px}
@@ -285,11 +285,13 @@ const STYLE = `<style>
   #plain .f-days{grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:18px;align-items:start}
   #plain .f-day{padding:18px 20px 8px}
   #plain .f-day h2{font-size:20px}
-  #plain .f-more{grid-template-columns:200px 1fr;align-items:start;gap:30px;margin-top:34px}
+  #plain .f-more{grid-template-columns:200px minmax(0,1fr);align-items:start;gap:30px;margin-top:34px}
   #plain .f-poster{flex-direction:column;align-items:flex-start}
   #plain .f-poster img{width:200px}
   #plain .f-poster:hover img{transform:translateY(-2px)}
+  #plain .f-none,#plain .f-info:only-child{grid-column:1/-1}
   #plain .f-info{max-width:680px}
+  #plain .f-top-small .f-head,#plain .f-text{max-width:840px}
 }
 #plain .f-pic img,#plain .f-share img{height:auto;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #plain .f-share{margin-top:30px;max-width:460px}
@@ -298,10 +300,16 @@ const STYLE = `<style>
 #plain .f-share button.v-btn{cursor:pointer;background:none;color:#fff;border-color:rgba(255,255,255,.5)}
 #plain .f-top-small{min-height:0}
 #plain .f-top-small .f-head{padding-top:90px}
-#plain .f-text .f-day{padding:16px 18px 10px;max-width:760px}
-#plain .f-text .f-day p{font-size:16px;line-height:1.55;color:rgba(255,255,255,.86);margin:0 0 10px}
+#plain .f-text{display:grid;gap:16px;padding-bottom:40px}
+#plain .f-text .f-day{padding:20px 20px 10px;max-width:760px}
+#plain .f-text .f-day h2{color:var(--v-gold);font-size:22px}
+#plain .f-text .v-do .v-btn{flex:1 1 auto}
+@media(min-width:540px){#plain .f-text .v-do .v-btn{flex:none}}
+@media(max-width:899px){#plain .f-info .v-do .v-btn{flex:1 1 auto}}
+
+#plain .f-text .f-day p{font-size:18px;line-height:1.55;color:rgba(255,255,255,.86);margin:0 0 10px}
 #plain .f-text .f-day h2{margin-bottom:10px}
-#plain .f-text .f-upd{color:var(--v-mute);font-size:14px}
+#plain .f-text .f-day .f-upd{color:var(--v-mute);font-size:16px}
 #plain .f-share textarea{width:100%;font:15px/1.4 var(--v-font);border-radius:10px;padding:10px;background:#0a1e33;color:#fff;border:1px solid var(--v-rule)}
 </style>`;
 

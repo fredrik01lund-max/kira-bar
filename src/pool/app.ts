@@ -210,15 +210,16 @@ async function route() {
   }
   const [, page, id, sub, arg] = (location.hash.replace(/^#\/?/, '/') || '/').split('/');
   document.body.className = page === 'tv' ? 'tv' : '';
-  await D.me();
-  if (gen !== routeGen) return;
-  if (PREVIEW && page !== 'host' && !(await D.isHost())) {
+  if (PREVIEW && page !== 'host' && (!(await D.hasAccountSession()) || !(await D.isHost()))) {
     if (gen !== routeGen) return;
+    document.body.className = 'preview';
     return render(`${top('Host', '#/host')}<main class="wrap"><div class="card"><strong>Coming soon</strong>
       <p class="muted">Pool nights at Kira are being set up. Ask Pim at the bar.</p>
-      <a class="btn small ghost-dark" href="https://kirabarrestaurant.com/">Kira Bar &amp; Restaurant</a></div>
+      <a class="btn small ghost-dark" href="/">Kira Bar &amp; Restaurant</a></div>
       <a class="btn quiet on-dark" href="#/host">Team sign-in</a></main>`);
   }
+  await D.me();
+  if (gen !== routeGen) return;
   if (page === 't' && id) return player(id, sub === 'with' ? arg ?? '' : '');
   if (page === 'me') return mePage();
   if (page === 'host' && id) return hostTournament(id);

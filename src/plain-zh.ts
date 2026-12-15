@@ -1,6 +1,6 @@
 import { INFO, MENU, type Group } from './content';
 import { LOGO } from './logo';
-import { pic, out, lanterns } from './plain-html';
+import { pic, out, lanterns, homePhoto } from './plain-html';
 
 /**
  * /zh/: Kira på forenklet kinesisk, for gjester fra Kina. Ferdig HTML uten skript og uten Google-tjenester,
@@ -36,7 +36,7 @@ const sec = (id: string, img: string, pos: string, body: string) => `
 export function zhHTML() {
   return `
     <div class="v-home" id="top">
-      <div class="v-wall">${pic('bg-pool', 'first')}</div>
+      <div class="v-wall">${homePhoto()}</div>
       <header class="v-head">
         <h1 class="v-sign"><span class="v-sr">Kira Bar &amp; Restaurant</span>${LOGO.replace('role="img" aria-label="Kira Bar &amp; Restaurant"', 'aria-hidden="true"')}</h1>
         <p class="v-place">苏梅岛 波普（Bophut）</p>

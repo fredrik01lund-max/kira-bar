@@ -43,12 +43,12 @@
         var tr = range.getBoundingClientRect();
         if (tr.bottom > r2.top - 70) push = Math.max(0, Math.min(110, x - 40 - tr.right - 10));
       }
-      if (push >= 30) setTimeout(function () {
+      if (push >= 18) setTimeout(function () {
         if (!busy) return;
         // Raden låser seg ellers til neste kort; låsen er av mens katten dytter, og på igjen etterpå.
         row.style.scrollSnapType = 'none';
         row.scrollBy({ left: push, behavior: 'smooth' });
-        setTimeout(function () { row.scrollTo({ left: 0, behavior: 'smooth' }); }, 750);
+        setTimeout(function () { if (busy) row.scrollTo({ left: 0, behavior: 'smooth' }); }, 750);
         setTimeout(function () { row.style.scrollSnapType = ''; }, 1500);
       }, 1000);
       leaveIn(3300);

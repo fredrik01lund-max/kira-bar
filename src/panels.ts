@@ -8,7 +8,7 @@ import { showMatches } from './matches';
  */
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const ext = (href: string, label: string, cls = 'btn ghost dark') => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${label}</a>`;
-const call = (label = 'Call') => `<a class="btn small" href="${INFO.phoneHref}">${label}</a>`;
+const call = (label = 'Call') => `<a class="btn ghost" href="${INFO.phoneHref}">${label}</a>`;
 const msg = (label = 'Message Pim') => ext(INFO.messenger, label, 'btn small');
 
 export const openText = () => (isOpen(samuiHour()) ? 'Open now until 02:00' : 'Opens at 14:00, Pim is asleep');

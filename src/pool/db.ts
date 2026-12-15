@@ -39,6 +39,12 @@ export type MonthRow = { id: string; name: string; wins: number; losses: number 
 
 let user: User | null = null;
 let ready: Promise<User>;
+/** Forhåndsvisningen skal ikke opprette en anonym konto bare for å vise «Coming soon». */
+export async function hasAccountSession() {
+  await auth.authStateReady();
+  return !!auth.currentUser && !auth.currentUser.isAnonymous;
+}
+
 /** Gir en innlogget bruker; lager en anonym første gang. */
 export function me(): Promise<User> {
   ready ??= new Promise(res => {

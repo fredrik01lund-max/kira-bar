@@ -1,3 +1,4 @@
+@import '../kira.css';
 /* Kira Pool Nights: samme farger som baren. Marine bakgrunn, kremkort, Georgia i titler. */
 :root {
   --navy: #0b1030; --navy2: #141a45; --cream: #fff8ec; --ink: #2a1c14; --brown: #6b3f22; --soft: #5f4c3b;
@@ -252,3 +253,17 @@ select.pill.team { max-width: 46%; padding-right: 8px; }
 .remind .btn{width:100%;text-align:center}
 .remind .linkish{justify-self:center}
 .remind p{margin:0}
+
+/* Bare den åpne forhåndsvisningen. Turneringen og vertsvisningen beholder egne stiler. */
+body.preview { font: 18px/1.5 var(--v-font); background: var(--v-bg); color: var(--v-ink); }
+.preview .top { padding: max(24px, env(safe-area-inset-top)) 20px 16px; align-items: center; }
+.preview .brand { font: 800 24px/1.2 var(--v-font); }
+.preview .brand i { color: var(--v-gold); font: inherit; }
+.preview .sub, .preview .muted { color: var(--v-mute); }
+.preview .sub, .preview .btn.quiet { font-size: 16px; }
+.preview .wrap { padding-inline: 20px; }
+.preview .card { border-radius: 26px; background: var(--v-sheet); color: inherit; padding: 24px; gap: 12px; }
+.preview .card strong { font-size: 24px; }
+.preview .muted { margin: 0 0 8px; }
+.preview .card .btn { background: var(--v-gold); border: none; color: var(--v-dark); font-size: 18px; min-height: 52px; border-radius: 99px; }
+.preview :focus-visible { outline-color: var(--v-gold); }

@@ -41,7 +41,7 @@ self.addEventListener('message', e => {
     let url; try { url = new URL(raw, location.origin); } catch { return null; }
     const p = url.pathname;
     if (url.origin !== location.origin) return null;
-    const isPage = p === '/' || p === '/all/';
+    const isPage = p === '/' || p === '/all/' || p === '/experience/';
     if (!isPage && !p.startsWith('/assets/') && !p.startsWith('/img/') && !p.startsWith('/icons/')) return null;
     const key = url.origin + p;
     return caches.match(key).then(hit => hit || fetch(key).then(res => (ok(res) ? keep(key, res) : null))).catch(() => null);

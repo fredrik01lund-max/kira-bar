@@ -306,7 +306,7 @@ function refreshTableUI() {
   playBtn.textContent = game.over ? 'Play again' : 'Play Pim';
   scoreEl.hidden = !playing;
   spinBtn.hidden = !(game.active && game.turn === 'you');
-  if (spinBtn.hidden) spinPick.hidden = true;
+  if (spinBtn.hidden && !spinPick.hidden) closeSpin();
   if (playing) {
     const on = (who: 'you' | 'pim') => (game.active && game.turn === who ? ' class="on"' : '');
     scoreEl.innerHTML = `<span${on('you')}>You</span><b>${game.score.you}-${game.score.pim}</b><span${on('pim')}>Pim</span>`;
@@ -341,50 +341,76 @@ function wrapText(g: CanvasRenderingContext2D, s: string, x: number, y: number, 
   g.fillText(line, x, y);
   return y + lh;
 }
-function makeCard(youWon: boolean) {
+/** Ta utsnittet ved siste poeng, mens Pim ennå står ved bordet.
+ * Kortet kommer fortsatt opp etter at hun har fått reagere. */
+function cardPhoto() {
+  draw();
+  const src = renderer.domElement;
+  const width = Math.min(src.width * .88, src.height * .9), height = width / 2;
+  const x = Math.min(src.width - width, src.width * .58 - width / 2);
+  const y = Math.max(0, src.height * .36 - height / 2);
+  const photo = document.createElement('canvas');
+  photo.width = 1080;
+  photo.height = 540;
+  photo.getContext('2d')!.drawImage(src, x, y, width, height, 0, 0, photo.width, photo.height);
+  return photo;
+}
+function makeCard(youWon: boolean, photo: HTMLCanvasElement) {
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#0b1030'; g.fillRect(0, 0, W, H);
-  // øverst: et bilde av Pim ved bordet, akkurat slik det ser ut nå
-  draw();
-  const src = renderer.domElement, cw = Math.min(src.width * 0.74, src.height * 0.9), ch = cw * 0.5;
-  g.drawImage(src, (src.width - cw) / 2 + cw * 0.06, Math.max(0, src.height * 0.36 - ch * 0.55), cw, ch, 0, 0, W, W * 0.5);
+  const theme = getComputedStyle(document.documentElement);
+  const color = (name: string) => theme.getPropertyValue('--v-' + name).trim();
+  const text = (font: string, ink = 'ink') => {
+    g.font = `${font} ${color('font')}`;
+    g.fillStyle = color(ink);
+  };
+  g.fillStyle = color('sheet'); g.fillRect(0, 0, W, H);
+  g.drawImage(photo, 0, 0);
   const top = W * 0.5;
   const fade = g.createLinearGradient(0, top - 160, 0, top);
-  fade.addColorStop(0, 'rgba(11,16,48,0)'); fade.addColorStop(1, '#0b1030');
+  fade.addColorStop(0, 'transparent'); fade.addColorStop(1, color('sheet'));
   g.fillStyle = fade; g.fillRect(0, top - 160, W, 160);
   g.textAlign = 'center';
-  g.fillStyle = '#7fd4ff'; g.font = '600 34px Arial, sans-serif';
-  g.fillText('KIRA BAR & RESTAURANT, KOH SAMUI', W / 2, top + 40);
-  g.fillStyle = youWon ? '#ffd23f' : '#ff8fc0'; g.font = 'bold 92px Georgia, serif';
-  g.fillText(youWon ? 'I beat Pim at pool!' : 'Pim beat me at pool', W / 2, top + 160);
-  g.fillStyle = '#fff'; g.font = 'bold 150px Arial, sans-serif';
-  g.fillText(`${game.score.you}-${game.score.pim}`, W / 2, top + 330);
-  g.fillStyle = '#cfd8ff'; g.font = '600 36px Arial, sans-serif';
-  g.fillText('ME                         PIM', W / 2, top + 385);
-  g.fillStyle = '#fff5e6'; g.font = 'italic 48px Georgia, serif';
+  text('600 44px', 'mute');
+  g.fillText('KIRA BAR & RESTAURANT, KOH SAMUI', W / 2, top + 16, W - 96);
+  text('800 90px', 'gold');
+  g.fillText(youWon ? 'I beat Pim at pool!' : 'Pim beat me at pool', W / 2, top + 132, W - 92);
+  text('800 156px');
+  g.fillText(`${game.score.you}-${game.score.pim}`, W / 2, top + 300);
+  text('700 52px');
+  g.fillText('ME', 260, top + 268);
+  g.fillText('PIM', W - 260, top + 268);
+  text('600 52px');
   cardText = verdict(youWon);
-  const y = wrapText(g, `"${cardText}"`, W / 2, top + 500, W - 160, 64);
-  g.fillStyle = '#ff9a5a'; g.font = '600 36px Arial, sans-serif';
-  g.fillText('Pim', W / 2, y + 14);
+  const y = wrapText(g, `"${cardText}"`, W / 2, top + 390, W - 108, 62);
+  text('700 48px', 'gold');
+  g.fillText('Pim', W / 2, y + 6);
   const r = record();
-  g.fillStyle = '#9fb0e8'; g.font = '32px Arial, sans-serif';
-  g.fillText(`All time: me ${r.wins}-${r.losses} Pim. Can you beat her?`, W / 2, H - 92);
-  g.fillStyle = '#fff'; g.font = '600 32px Arial, sans-serif';
-  g.fillText(SITE.replace('https://', ''), W / 2, H - 44);
+  text('400 46px', 'mute');
+  g.fillText(`All time: me ${r.wins}-${r.losses} Pim. Can you beat her?`, W / 2, H - 118, W - 72);
+  text('600 46px');
+  g.fillText(SITE.replace('https://', ''), W / 2, H - 48);
   cardImg.src = c.toDataURL('image/jpeg', 0.9);
   cardImg.alt = `${youWon ? 'I beat Pim' : 'Pim beat me'} ${game.score.you}-${game.score.pim}. Pim says: ${cardText}`;
   cardBlob = null;
   c.toBlob(b => (cardBlob = b), 'image/jpeg', 0.9);
   cardNote.textContent = youWon ? 'Show this to Pim at the bar.' : 'Save it, share it or win it back.';
+  closeMenu();
   card.hidden = false;
+  history.pushState({ kira: 'result' }, '');
+  $('card-close').focus();
 }
-const closeCard = () => { card.hidden = true; };
+function closeCard() {
+  card.hidden = true;
+  playBtn.focus({ preventScroll: true });
+  if (history.state?.kira === 'result') history.back();
+}
 game.onEnd = youWon => {
   addGame(youWon);
   if (youWon) pim.react('surprise', clock, 2.2);
-  setTimeout(() => { if (game.over && mode === 'table') makeCard(youWon); }, 2600);
+  const photo = cardPhoto();
+  setTimeout(() => { if (game.over && mode === 'table') makeCard(youWon, photo); }, 2600);
 };
 $('card-close').addEventListener('click', closeCard);
 $('card-again').addEventListener('click', () => { closeCard(); startGame(); });
@@ -404,6 +430,7 @@ let bubbleUntil = 0;
 let sayNext: { s: string; secs: number; go?: boolean } | null = null;
 function say(s: string, secs = 2.5) {
   sayNext = null;
+  bubble.tabIndex = -1;
   bubble.textContent = s;
   bubble.classList.remove('off', 'go');
   bubble.removeAttribute('aria-label');
@@ -414,6 +441,7 @@ function say(s: string, secs = 2.5) {
 function invite(s: string, secs = 8) {
   sayNext = null;
   if (mode !== 'table') return;
+  bubble.tabIndex = 0;
   bubble.innerHTML = `<span>${amp(s)}</span><i aria-hidden="true">→</i>`;
   bubble.setAttribute('aria-label', `${s} Start a game against Pim`);
   bubble.classList.remove('off');
@@ -556,10 +584,17 @@ function closePage() {
 }
 
 // Tilbake-knappen på telefonen lukker det øverste laget (helside → stopp → bordet → gata) i stedet for å forlate siden
-const LEVEL: Record<string, number> = { in: 1, stop: 2, page: 3 };
-const level = () => (pageOpen ? 3 : mode === 'station' && !leaving ? 2 : wantIn ? 1 : 0);
+const LEVEL: Record<string, number> = { in: 1, stop: 2, spin: 2, result: 2, page: 3 };
+function level() {
+  if (pageOpen) return 3;
+  if (!spinPick.hidden || !card.hidden || (mode === 'station' && !leaving)) return 2;
+  return wantIn ? 1 : 0;
+}
 function closeTop() {
-  if (pageOpen) closePage(); else if (mode === 'station' && !leaving) closePanel(); else goOutside();
+  if (!spinPick.hidden) closeSpin();
+  else if (!card.hidden) closeCard();
+  else if (pageOpen) closePage();
+  else if (mode === 'station' && !leaving) closePanel(); else goOutside();
 }
 function back() {
   if (history.state?.kira) history.back(); else closeTop();
@@ -588,9 +623,18 @@ strip.addEventListener('pointerup', e => {
 });
 strip.addEventListener('pointercancel', () => { swipeX = null; });
 addEventListener('keydown', e => {
+  // Hold tastaturfokus i det åpne laget, også når det er rullbart.
+  const dialog = !card.hidden ? card : !spinPick.hidden ? spinPick : pageOpen ? panel : null;
+  if (dialog && e.key === 'Tab') {
+    const items = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex="0"]')];
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
   if (e.key !== 'Escape') return;
+  if (!spinPick.hidden) { closeSpin(); return; }
   if (!card.hidden) { closeCard(); return; }
-  if (!menu.hidden) closeMenu(); else if (mode === 'station') back();
+  if (!menu.hidden) { closeMenu(); menuBtn.focus(); } else if (mode === 'station') back();
 });
 
 // Begynner du å sikte uten at et parti er i gang, starter partiet av seg selv: første støt er åpningsstøtet.
@@ -626,7 +670,8 @@ function updateHow(dt: number) {
 // ---------- Skru: hvor køen treffer den hvite ----------
 function showSpin() {
   for (const el of [spinBtn, spBall]) { el.style.setProperty('--sx', table.spin.x.toFixed(3)); el.style.setProperty('--sy', table.spin.y.toFixed(3)); }
-  spBall.setAttribute('aria-valuetext', table.spin.lengthSq() ? `${table.spin.y > 0.25 ? 'high' : table.spin.y < -0.25 ? 'low' : 'middle'}${table.spin.x > 0.25 ? ', right' : table.spin.x < -0.25 ? ', left' : ''}` : 'middle');
+  spBall.setAttribute('aria-valuenow', String(Math.round(table.spin.x * 100)));
+  spBall.setAttribute('aria-valuetext', table.spin.lengthSq() ? `${table.spin.y > 0.1 ? 'high' : table.spin.y < -0.1 ? 'low' : 'middle'}${table.spin.x > 0.1 ? ', right' : table.spin.x < -0.1 ? ', left' : ''}` : 'middle');
 }
 table.onSpin = showSpin;
 let spinDown = false;
@@ -637,12 +682,34 @@ const setSpin = (e: PointerEvent) => {
   if (table.spin.length() < 0.12) table.spin.set(0, 0); // nær midten = midt på
   showSpin();
 };
-spinBtn.addEventListener('click', () => { spinPick.hidden = false; });
+function closeSpin() {
+  spinPick.hidden = true;
+  if (history.state?.kira === 'spin') history.back();
+  spinBtn.focus({ preventScroll: true });
+}
+spinBtn.addEventListener('click', () => {
+  spinPick.hidden = false;
+  history.pushState({ kira: 'spin' }, '');
+  showSpin();
+  spBall.focus({ preventScroll: true });
+});
+$('spin-close').addEventListener('click', closeSpin);
+spBall.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeSpin(); return; }
+  const x = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+  const y = Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown');
+  if (!x && !y) return;
+  e.preventDefault();
+  table.spin.set(table.spin.x + x * .2, table.spin.y + y * .2);
+  if (table.spin.length() > 1) table.spin.normalize();
+  showSpin();
+});
+spBall.addEventListener('pointercancel', () => { spinDown = false; });
 spBall.addEventListener('pointerdown', e => { spinDown = true; spBall.setPointerCapture(e.pointerId); setSpin(e); });
 spBall.addEventListener('pointermove', e => { if (spinDown) setSpin(e); });
-spBall.addEventListener('pointerup', () => { spinDown = false; setTimeout(() => { spinPick.hidden = true; }, 220); });
-spinPick.addEventListener('click', e => { if (e.target === spinPick) spinPick.hidden = true; });
-spinPick.querySelector('.sp-mid')!.addEventListener('click', () => { table.spin.set(0, 0); showSpin(); spinPick.hidden = true; });
+spBall.addEventListener('pointerup', () => { spinDown = false; setTimeout(closeSpin, 220); });
+spinPick.addEventListener('click', e => { if (e.target === spinPick) closeSpin(); });
+spinPick.querySelector('.sp-mid')!.addEventListener('click', () => { table.spin.set(0, 0); showSpin(); closeSpin(); });
 table.onPower = k => { powerEl.hidden = k < 0; if (k >= 0) powerEl.style.setProperty('--k', `${Math.round(k * 100)}%`); };
 table.onRest = () => {
   if (game.active) game.rest();
@@ -792,7 +859,8 @@ function place(el: HTMLElement, p: THREE.Vector3, keepIn = false) {
   if (keepIn) {
     const hw = el.offsetWidth / 2 + 8;
     x = Math.max(hw, Math.min(innerWidth - hw, x));
-    y = Math.max(el.offsetHeight + (scoreEl.hidden ? 56 : 106), y);
+    const above = scoreEl.hidden ? menuBtn : scoreEl;
+    y = Math.max(el.offsetHeight + above.getBoundingClientRect().bottom + 8, y);
   }
   el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
   if (el === bubble) { const hw = el.offsetWidth / 2 + 6; bubbleBox.set(x - hw, y - el.offsetHeight - 6, x + hw, y + 14); }

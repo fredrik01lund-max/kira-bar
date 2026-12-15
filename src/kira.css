@@ -1,0 +1,15 @@
+/* Samme farger og systemskrift på nettsiden og i grensesnittet til baren. */
+:root {
+  --v-bg: #0a1e33;
+  --v-sheet: #0d2741;
+  --v-ink: #fff;
+  --v-mute: rgba(255, 255, 255, .74);
+  --v-rule: rgba(255, 255, 255, .17);
+  --v-gold: #ffd98a;
+  --v-dark: #0e2a45;
+  --v-font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --v-blue: #1c4467;
+  --v-card: rgba(255, 255, 255, .07);
+  --v-glass: rgba(7, 22, 38, .82);
+  --v-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}

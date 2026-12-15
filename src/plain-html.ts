@@ -3,6 +3,7 @@ import { samuiHour, isOpen } from './tid';
 import { DIMS } from './photos';
 import { DIMS2 } from './photos-meny';
 import { LOGO } from './logo';
+import { streetPath } from './entrance';
 
 // All HTML til den vanlige nettsiden. Egen fil, så /all/ (som har HTML-en ferdig) slipper å laste menyen og logoen én gang til som skript.
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -103,7 +104,7 @@ const lantern = ([id, label, p]: [string, string, string], n: number, names?: Re
   `<a class="v-lan v-l${n % 3}" href="#${id}" style="--s:${[40, 78, 26, 54, 22, 62][n]}px;--r:${[2, -2, 1.5, -1.5, 1, -2][n]}deg;--d:${n * -0.7}s"><span>${pic(p, n < 3 ? 'now' : 'lazy', 300).replace('-300.webp', '-kule-300.webp')}</span><b>${names?.[id] ?? label}</b></a>` // kulebildet, se scripts/kulebilder.mjs;
 const row = (from: number, names?: Record<string, string>) => `<div class="v-row">${garland}${NAV.slice(from, from + 3).map((x, i) => lantern(x, from + i, names)).join('')}</div>`;
 /** Kulene med lysslynga på forsiden. names: andre navn på kulene (den kinesiske siden). */
-export const lanterns = (label: string, names?: Record<string, string>) => `<nav class="v-lanterns v-kuler" id="nav" aria-label="${label}">${row(0, names)}${row(3, names)}</nav>`;
+export const lanterns = (label: string, names?: Record<string, string>) => `<nav class="v-lanterns v-kuler" id="nav" tabindex="-1" aria-label="${label}">${row(0, names)}${row(3, names)}</nav>`;
 
 /** Toppen på hver skjerm: ett stort, ekte bilde fra akkurat den delen av Kira, og tilbake-lenken. Bildet hentes først når skjermen åpnes. */
 const cap = (hero: string, pos = '50% 50%', cls = '') => `
@@ -113,27 +114,30 @@ const cap = (hero: string, pos = '50% 50%', cls = '') => `
       </div>`;
 const tabs = (on: string) => `<nav class="v-tabs" aria-label="Sections">${NAV.map(([id, label]) => `<a href="#${id}"${id === on ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 
+export const homePhoto = () => `<picture><source media="(min-width: 900px)" srcset="${base()}img/real/bg-pool-wide.webp" width="${DIMS2['bg-pool-wide'][0]}" height="${DIMS2['bg-pool-wide'][1]}">${pic('bg-pool', 'first')}</picture>`;
+
 /** Innholdet på den vanlige siden. scripts/prerender.mjs legger det ferdig i /all/; i nettleseren bygges det bare når siden ikke er laget på forhånd (?plain, eller uten WebGL). */
 export function plainHTML(canTry3D: boolean) {
   const open = isOpen(samuiHour());
   const favourites = MENU.slice(0, 2).flatMap(g => g.items.filter(i => i.pick));
   return `
     <a class="p-skip" href="#nav">Skip to content</a>
-    ${canTry3D ? '<a class="v-to3d" href="/">Experience Kira</a>' : ''}
+    ${canTry3D ? `<a class="v-to3d v-inner-link" href="${streetPath}">Experience Kira</a>` : ''}
     <div class="v-home" id="top">
-      <div class="v-wall"><picture><source media="(min-width: 900px)" srcset="${base()}img/real/bg-pool-wide.webp" width="${DIMS2['bg-pool-wide'][0]}" height="${DIMS2['bg-pool-wide'][1]}">${pic('bg-pool', 'first')}</picture></div>
+      <div class="v-wall">${homePhoto()}</div>
       <header class="v-head">
         <h1 class="v-sign" tabindex="-1"><span class="v-sr">Kira Bar &amp; Restaurant</span>${LOGO.replace('role="img" aria-label="Kira Bar &amp; Restaurant"', 'aria-hidden="true"')}</h1>
         <p class="v-place">Bophut, Koh Samui</p>
         <p class="v-now"><b class="${open ? 'open' : 'closed'}" data-open>${open ? 'Open now until 02:00' : 'Opens at 14:00, Pim is asleep'}</b></p>
         <p class="v-live" data-live hidden></p>
         <p class="v-do">${tel(`Call ${INFO.phone}`, 'v-btn')}${out(INFO.maps, 'Map', 'v-btn ghost')}${out(INFO.messenger, 'Message Pim', 'v-btn ghost')}</p>
+        ${canTry3D ? `<a class="v-to3d" href="${streetPath}">Experience Kira<small>3D bar and games</small></a>` : ''}
       </header>
       ${lanterns('Sections')}
       <div class="v-about">
         <p class="v-big">A local sports bar for family and friends, where visitors and people who live here sit at the same bar.</p>
         <p>Sports bar and cocktail bar with a pool table, darts, karaoke and quiz nights, and live football.<br>${INFO.address.slice(0, 2).map(esc).join(', ')}.<br>Open ${INFO.hours}.</p>
-        ${canTry3D ? '<p><a class="v-3d" href="/">Try the interactive version: walk in and play pool in 3D</a></p>' : ''}
+        ${canTry3D ? `<p><a class="v-3d" href="${streetPath}">Try the interactive version: walk in and play pool in 3D</a></p>` : ''}
       </div>
     </div>
 
@@ -209,12 +213,12 @@ export function plainHTML(canTry3D: boolean) {
             <p class="v-do">${out(INFO.messenger, 'Message Pim', 'v-btn')}${tel('Call Pim', 'v-btn ghost')}</p>
           </section>
           <section>
-            <h3 id="s7">Karaoke &amp; quiz nights</h3>
+            <h3 id="s7" tabindex="-1">Karaoke &amp; quiz nights</h3>
             <p>Karaoke nights and quiz nights at Kira in Bophut. The days change, so check Facebook or ask Pim what is on this week.</p>
             <p class="v-do">${out(INFO.facebook, 'Facebook', 'v-btn ghost')}</p>
           </section>
           <section>
-            <h3 id="s5">Conversations</h3>
+            <h3 id="s5" tabindex="-1">Conversations</h3>
             <p>Kira is the place for the unusual conversations you didn't know you needed.</p>
             <p class="v-q"><small>Try this one at the bar</small> <span data-starter="${STARTERS.map(esc).join('|').replace(/"/g, '&quot;')}">${esc(STARTERS[0])}</span></p>
           </section>
@@ -241,9 +245,9 @@ export function plainHTML(canTry3D: boolean) {
 
     <footer class="v-foot">
       <p>${INFO.name}, ${INFO.address.slice(0, 2).join(', ')}. Open ${INFO.hours}</p>
-      <p>${out(INFO.tripadvisor, 'Kira on Tripadvisor')} &nbsp; ${out(INFO.maps, 'Kira on Google Maps')} &nbsp; <a href="/football/">Football this week</a> &nbsp; <a href="/zh/" lang="zh-Hans" hreflang="zh-Hans">中文</a></p>
+      <p>${out(INFO.tripadvisor, 'Kira on Tripadvisor')} ${out(INFO.maps, 'Kira on Google Maps')} <a href="/football/">Football this week</a> <a href="/zh/" lang="zh-Hans" hreflang="zh-Hans">中文</a></p>
       <p><button data-install hidden>Get the Kira app</button></p>
-      <p class="v-note">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <a href="${base()}licenses.txt">Credits</a> &nbsp; <a href="/privacy/">Privacy</a></p>
+      <p class="v-note">Weather on this site: MET Norway. Music: Bossa In my Heart by SergeQuadrado (Pixabay). <span class="v-credits"><a href="${base()}licenses.txt">Credits</a> <a href="/privacy/">Privacy</a></span></p>
       <p class="v-note">No cookies, no tracking. Your games against Pim are only saved on your own phone.</p>
     </footer>
     <nav class="v-bar" aria-label="Contact">${tel('Call')}${out(INFO.maps, 'Map')}${out(INFO.messenger, 'Message')}</nav>

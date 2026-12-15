@@ -1,7 +1,7 @@
 import { renderPlain } from './plain';
 import { refreshInstall } from './install';
+import { websiteFirst } from './entrance';
 
-// Velger utgave: 3D når nettleseren klarer det, ellers (eller med ?plain) den enkle siden.
 // ?debug skriver feil rett på skjermen, så et skjermbilde fra telefonen viser hva som gikk galt. Ingenting sendes noe sted.
 if (new URLSearchParams(location.search).has('debug')) {
   const box = document.createElement('pre');
@@ -13,9 +13,8 @@ if (new URLSearchParams(location.search).has('debug')) {
   put(navigator.userAgent);
 }
 
-const wantsPlain = new URLSearchParams(location.search).has('plain') || location.pathname.startsWith('/all');
-let webgl = false;
-try { webgl = !!document.createElement('canvas').getContext('webgl2'); } catch { /* ingen WebGL */ }
+const wantsPlain = new URLSearchParams(location.search).has('plain') || location.pathname.startsWith('/all')
+  || (websiteFirst && !location.pathname.startsWith('/experience'));
 
 /** Den vanlige siden. Kommer ikke innholdet fram (dårlig nett), sendes besøket til /all/, som har alt ferdig i HTML-en. */
 const plain = (can3D: boolean) => renderPlain(can3D).then(refreshInstall).catch(err => {
@@ -23,8 +22,14 @@ const plain = (can3D: boolean) => renderPlain(can3D).then(refreshInstall).catch(
   if (!location.pathname.startsWith('/all')) location.replace('/all/');
 });
 
-if (wantsPlain || !webgl) plain(webgl);
-else import('./main').then(refreshInstall, err => { console.error(err); plain(false); });
+// Vent med å starte GPU-en til gjesten har valgt 3D.
+if (wantsPlain) plain('WebGL2RenderingContext' in window);
+else {
+  let webgl = false;
+  try { webgl = !!document.createElement('canvas').getContext('webgl2'); } catch { /* ingen WebGL */ }
+  if (!webgl) plain(false);
+  else import('./main').then(refreshInstall, err => { console.error(err); plain(false); });
+}
 
 // Lagrer siden på telefonen (public/sw.js), så den åpner også når nettet er tregt eller borte. Ingenting sendes noe sted.
 // På egen maskin bare med ?sw, så andre prosjekter på samme port ikke får et gammelt lager i veien.

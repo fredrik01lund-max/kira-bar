@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kira – sammenlign skjermbilder</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #0a1e33; color: white; font: 17px/1.4 "Segoe UI", system-ui, sans-serif; }
+header { padding: 16px 20px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; border-bottom: 1px solid #ffffff30; }
+h1 { font-size: 22px; margin: 0; }
+nav { display: flex; gap: 10px; flex-wrap: wrap; }
+button, select { border: 1px solid #ffffff60; border-radius: 24px; font: inherit; padding: 8px 16px; min-height: 44px; max-width: 100%; cursor: pointer; color: white; background: #0d2741; }
+button:last-child { background: #ffd98a; color: #0e2a45; font-weight: 700; }
+:focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
+main { display: flex; justify-content: center; gap: 20px; padding: 16px 20px 0; }
+figure { margin: 0; min-width: 0; }
+figcaption { margin-bottom: 8px; font-weight: 700; text-align: center; }
+figure:last-child figcaption { color: #ffd98a; }
+img { display: block; width: auto; height: calc(100vh - 230px); max-width: 100%; object-fit: contain; object-position: center top; }
+.pc img { height: auto; max-height: calc(100vh - 230px); }
+p { margin: 16px auto; padding: 0 18px; max-width: 80ch; text-align: center; color: #d4e0ea; }
+@media(max-width:750px) {
+  header, nav { justify-content: center; }
+  #screen { width: 100%; }
+  main { gap: 8px; padding: 12px 6px; }
+  img { height: auto; }
+  main.pc { flex-direction: column; align-items: center; }
+}
+</style>
+<header>
+<h1>Kira · før og etter</h1>
+<nav aria-label="Bildevalg">
+<select id="size" aria-label="Skjermstørrelse"><option value="390">390 × 844</option><option value="360">360 × 650</option><option value="1440">1440 × 900</option></select>
+<select id="screen" aria-label="Skjerm"></select>
+<button id="prev">Forrige</button><button id="next">Neste</button>
+</nav>
+</header>
+<main>
+<figure><figcaption>Før</figcaption><a><img alt="Før"></a></figure>
+<figure><figcaption>Etter</figcaption><a><img alt="Etter"></a></figure>
+</main>
+<p id="note" aria-live="polite"></p>
+<p>Trykk på et bilde for å åpne det i full størrelse. Bruk piltastene for å bla. Kamper, vær, replikker, installasjonsknapp og spillresultat kan variere mellom opptakene.</p>
+<noscript><p>Åpne bildelenkene i LOGG.md for å se dem uten JavaScript.</p></noscript>
+<script>
+// Tittel og filnavn for mobil og PC. Alle bildene åpnes lokalt.
+const rows = [
+  ["A1 · Forside, åpent","A1-all-forside-aapent-mobil-1.jpg","A1-all-forside-aapent-pc-1.jpg"],
+  ["A1 · Forside, åpent (2)","A1-all-forside-aapent-mobil-2.jpg",null],
+  ["A2 · Forside, stengt","A2-all-forside-stengt-mobil-1.jpg","A2-all-forside-stengt-pc-1.jpg"],
+  ["A3 · Bunntekst","A3-all-bunntekst-mobil-1.jpg","A3-all-bunntekst-pc-1.jpg"],
+  ["A4 · Drikkemeny","A4-all-drinks-mobil-1.jpg","A4-all-drinks-pc-1.jpg"],
+  ["A4 · Drikkemeny (2)","A4-all-drinks-mobil-2.jpg","A4-all-drinks-pc-2.jpg"],
+  ["A4 · Drikkemeny (3)","A4-all-drinks-mobil-3.jpg","A4-all-drinks-pc-3.jpg"],
+  ["A5 · Mat","A5-all-food-mobil-1.jpg","A5-all-food-pc-1.jpg"],
+  ["A5 · Mat (2)","A5-all-food-mobil-2.jpg",null],
+  ["A6 · Biljard og dart","A6-all-pool-mobil-1.jpg","A6-all-pool-pc-1.jpg"],
+  ["A6 · Biljard og dart (2)","A6-all-pool-mobil-2.jpg",null],
+  ["A7 · Sport","A7-all-sport-mobil-1.jpg","A7-all-sport-pc-1.jpg"],
+  ["A7 · Sport (1b)","A7-all-sport-mobil-1b.jpg",null],
+  ["A7 · Sport (2)","A7-all-sport-mobil-2.jpg","A7-all-sport-pc-2.jpg"],
+  ["A7 · Sport (3)","A7-all-sport-mobil-3.jpg",null],
+  ["A8 · Arrangementer","A8-all-events-mobil-1.jpg","A8-all-events-pc-1.jpg"],
+  ["A8 · Arrangementer (2)","A8-all-events-mobil-2.jpg",null],
+  ["A9 · Veibeskrivelse","A9-all-findus-mobil-1.jpg","A9-all-findus-pc-1.jpg"],
+  ["A9 · Veibeskrivelse (2)","A9-all-findus-mobil-2.jpg","A9-all-findus-pc-2.jpg"],
+  ["A10 · Åpen menygruppe","A10-all-drinks-gruppe-aapen-mobil-1.jpg",null],
+  ["A11 · Stort bilde","A11-all-bildedialog-mobil-1.jpg","A11-all-bildedialog-pc-1.jpg"],
+  ["B1 · Gata om kvelden","B1-3d-gata-kveld-aapent-mobil.jpg","B1-3d-gata-kveld-aapent-pc.jpg"],
+  ["B2 · Gata om dagen","B2-3d-gata-dag-stengt-mobil.jpg","B2-3d-gata-dag-stengt-pc.jpg"],
+  ["B3 · Pims invitasjon","B3-3d-bordet-invitasjon-mobil.jpg","B3-3d-bordet-invitasjon-pc.jpg"],
+  ["B4 · Menyen i baren","B4-3d-meny-mobil.jpg","B4-3d-meny-pc.jpg"],
+  ["B5 · Bardisken","B5-3d-sted-bardisken-mobil.jpg","B5-3d-sted-bardisken-pc.jpg"],
+  ["B6 · Velg drink","B6-3d-velg-drink-mobil.jpg","B6-3d-velg-drink-pc.jpg"],
+  ["B7 · Pim lager en drink","B7-3d-pim-lager-drink-mobil.jpg","B7-3d-pim-lager-drink-pc.jpg"],
+  ["B8 · TV-en","B8-3d-sted-tv-mobil.jpg","B8-3d-sted-tv-pc.jpg"],
+  ["B9 · Dagens kamper","B9-3d-kamper-mobil.jpg","B9-3d-kamper-pc.jpg"],
+  ["B10 · Dartskiva","B10-3d-sted-dart-mobil.jpg","B10-3d-sted-dart-pc.jpg"],
+  ["B11 · Etter kastet","B11-3d-dart-kastet-mobil.jpg","B11-3d-dart-kastet-pc.jpg"],
+  ["B12 · Karaoke","B12-3d-sted-karaoke-mobil.jpg","B12-3d-sted-karaoke-pc.jpg"],
+  ["B13 · Sikting","B13-3d-sikter-mobil.jpg","B13-3d-sikter-pc.jpg"],
+  ["B14 · Pims tur","B14-3d-pims-tur-mobil.jpg","B14-3d-pims-tur-pc.jpg"],
+  ["B15 · Skru","B15-3d-skru-velger-mobil.jpg","B15-3d-skru-velger-pc.jpg"],
+  ["B16 · Resultatkort","B16-3d-resultatkort-mobil.jpg","B16-3d-resultatkort-pc.jpg"],
+  ["B17 · Før åpningstid","B17-3d-stengt-pim-sover-mobil.jpg","B17-3d-stengt-pim-sover-pc.jpg"],
+  ["C1 · Kinesisk","C1-zh-mobil-1.jpg","C1-zh-pc-1.jpg"],
+  ["C1 · Kinesisk (2)","C1-zh-mobil-2.jpg","C1-zh-pc-2.jpg"],
+  ["C1 · Kinesisk (3)","C1-zh-mobil-3.jpg",null],
+  ["D1 · Fotballuka","D1-football-mobil-1.jpg","D1-football-pc-1.jpg"],
+  ["D1 · Fotballuka (2)","D1-football-mobil-2.jpg","D1-football-pc-2.jpg"],
+  ["D1 · Fotballuka (3)","D1-football-mobil-3.jpg",null],
+  ["E1 · Personvern","E1-privacy-mobil-1.jpg","E1-privacy-pc-1.jpg"],
+  ["E1 · Personvern (2)","E1-privacy-mobil-2.jpg","E1-privacy-pc-2.jpg"],
+  ["E1 · Personvern (3)","E1-privacy-mobil-3.jpg",null],
+  ["F1 · Pool Nights","F1-pool-mobil-1.jpg","F1-pool-pc-1.jpg"],
+  ["G1 · Katten ved Sport",null,"G1-katt-bak-kule-pc-1.jpg"],
+  ["G2 · Katten ved Map",null,"G2-katt-bak-knapp-pc-1.jpg"],
+  ["G3 · Kattens sveipehint","G3-mobilkatt-sveipehint-1.jpg",null],
+  ["G3 · Kattens sveipehint (2)","G3-mobilkatt-sveipehint-2.jpg",null],
+  ["G4 · Katten ved Message","G4-mobilkatt-hjelp-1.jpg",null]
+];
+const extra = new Set(["B17-3d-stengt-pim-sover-pc.jpg","C1-zh-pc-2.jpg","E1-privacy-mobil-3.jpg","E1-privacy-pc-2.jpg"]);
+const size = document.querySelector('#size'), screenList = document.querySelector('#screen');
+const figures = document.querySelectorAll('figure');
+const file = row => row[size.value === '1440' ? 2 : 1];
+function fill() {
+  const selected = screenList.value;
+  screenList.replaceChildren(new Option('Inngangen på /', 'root'));
+  rows.forEach((row, i) => { if (file(row)) screenList.add(new Option(row[0], i)); });
+  screenList.value = selected;
+  if (screenList.selectedIndex < 0) screenList.selectedIndex = 0;
+  show();
+}
+function show() {
+  const small = size.value === '360', entry = screenList.value === 'root';
+  const after = file(entry ? rows[0] : rows[Number(screenList.value)]);
+  const before = entry ? file(rows.find(r => r[0].startsWith('B1 '))) : after;
+  const pair = small ? /^(A1-all-forside-aapent-mobil-1|B1-3d-gata-kveld-aapent-mobil)\.jpg$/.test(before) : !extra.has(before);
+  document.querySelector('main').className = size.value === '1440' ? 'pc' : '';
+  figures[0].hidden = !pair;
+  const paths = [small ? 'bilder/360/for/' : '../dagens-side/bilder/', small ? 'bilder/360/' : 'bilder/'];
+  figures.forEach((el,i) => {
+    if (el.hidden) return;
+    const url = paths[i] + (i ? after : before);
+    el.querySelector('img').src = url;
+    el.querySelector('a').href = url;
+  });
+  document.querySelector('#note').textContent = entry ? 'På / kommer åpningstid og snarveier først. «Experience Kira» åpner gata.' :
+    !pair ? 'Det finnes ikke noe førbilde for dette utsnittet i denne størrelsen.' :
+    /^G[12]-/.test(after) ? 'Førbildet viser et utsnitt. Etterbildet viser hele vinduet. Chrome tar ikke med musepekeren.' : '';
+}
+function step(delta) {
+  screenList.selectedIndex = (screenList.selectedIndex + delta + screenList.length) % screenList.length;
+  show();
+}
+size.onchange = fill;
+screenList.onchange = show;
+document.querySelector('#prev').onclick = () => step(-1);
+document.querySelector('#next').onclick = () => step(1);
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+fill();
+</script>
+</html>
